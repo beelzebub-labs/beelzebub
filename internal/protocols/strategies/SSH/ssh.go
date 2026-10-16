@@ -108,6 +108,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 }
 
 func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore) {
+	tr = tracer.WithContext(sess.Context(), tr)
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
@@ -242,7 +243,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 		}
 	}
 
-	tr.TraceEvent(tracer.Event{
+	tracer.TraceFinalEvent(sess.Context(), tr, tracer.Event{
 		Msg:      "End SSH Session",
 		Status:   tracer.End.String(),
 		ID:       uuidSession.String(),
@@ -251,6 +252,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 }
 
 func handlePassword(ctx ssh.Context, password string, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) bool {
+	tr = tracer.WithContext(ctx, tr)
 	host, port, _ := net.SplitHostPort(ctx.RemoteAddr().String())
 
 	tr.TraceEvent(tracer.Event{

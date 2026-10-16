@@ -43,6 +43,7 @@ type Builder struct {
 	logsFile                       *os.File
 	startedServices                []plugin.ServicePlugin
 	servicesCancel                 context.CancelFunc
+	durableEvents                  *plugins.DurableEvents
 
 	serviceGroup     *protocols.ServiceGroup
 	prometheusServer *http.Server
@@ -133,6 +134,12 @@ func (b *Builder) Close() error {
 		cancel()
 	}
 
+	// Close the spool once the protocol servers have drained, so events
+	// from their last sessions are still captured.
+	if b.durableEvents != nil {
+		b.durableEvents.Close()
+	}
+
 	if b.beelzebubCloud != nil {
 		b.beelzebubCloud.Stop()
 	}
@@ -174,11 +181,21 @@ func (b *Builder) Close() error {
 	return nil
 }
 
-func (b *Builder) Run() error {
+func (b *Builder) Run() (runErr error) {
 	deployConf := b.beelzebubCoreConfigurations.Core.MCPDeploy
 	if deployConf.Enabled && deployConf.AuthToken == "" {
 		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
 	}
+
+	if err := b.startDurableEvents(); err != nil {
+		return err
+	}
+
+	defer func() {
+		if runErr != nil && b.durableEvents != nil {
+			b.durableEvents.Close()
+		}
+	}()
 
 	if err := b.startPrometheus(); err != nil {
 		return err
@@ -205,6 +222,10 @@ func (b *Builder) Run() error {
 		if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
 			mcpStrategy.EnableDeploy(b.DeployService, deployConf.AuthToken)
 		}
+	}
+
+	if b.durableEvents != nil {
+		b.serviceGroup.SetTracer(tracer.NewDurableTracer(b.durableEvents.Enqueue))
 	}
 
 	var cloud *plugins.BeelzebubCloud
@@ -395,6 +416,23 @@ func (b *Builder) startPrometheus() error {
 			log.Errorf("Error serving Prometheus: %s", err.Error())
 		}
 	}()
+	return nil
+}
+
+func (b *Builder) startDurableEvents() error {
+	conf := b.beelzebubCoreConfigurations.Core.BeelzebubCloud
+	if !conf.Enabled || conf.EventSpoolDir == "" {
+		return nil
+	}
+
+	delivery, err := plugins.NewDurableEvents(conf.URI, conf.AuthToken, conf.EventSpoolDir, conf.EventSpoolMaxBytes, conf.EventSpoolMaxRecords)
+
+	if err != nil {
+		return fmt.Errorf("opening durable event spool: %w", err)
+	}
+
+	b.durableEvents = delivery
+	delivery.Start()
 	return nil
 }
 

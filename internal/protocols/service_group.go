@@ -39,6 +39,14 @@ func NewServiceGroupWithStrategies(pm *ProtocolManager, strategies map[string]Se
 	}
 }
 
+// SetTracer selects the capture boundary for services started from now on,
+// including later reloads.
+func (sg *ServiceGroup) SetTracer(capture tracer.Tracer) {
+	sg.mu.Lock()
+	defer sg.mu.Unlock()
+	sg.pm.SetTracer(capture)
+}
+
 // InitServices starts configs and returns how many of them are now running.
 // A TCP failure aborts with an error; any other failure is logged and the
 // config goes pending. A duplicate of a key already started or pending is

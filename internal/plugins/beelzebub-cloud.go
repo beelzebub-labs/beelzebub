@@ -19,6 +19,7 @@ import (
 type OnConfigChanged func(newConfigs []parser.BeelzebubServiceConfiguration, hash string) error
 
 type EventDTO struct {
+	EventKey        string `json:",omitempty"`
 	DateTime        string
 	RemoteAddr      string
 	Protocol        string
@@ -292,6 +293,7 @@ func (beelzebubCloud *BeelzebubCloud) waitForPollingInterval() bool {
 
 func (beelzebubCloud *BeelzebubCloud) mapToEventDTO(event tracer.Event) (EventDTO, error) {
 	eventDTO := EventDTO{
+		EventKey:        event.EventKey,
 		DateTime:        event.DateTime,
 		RemoteAddr:      event.RemoteAddr,
 		Protocol:        event.Protocol,
