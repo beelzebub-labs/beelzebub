@@ -3,6 +3,7 @@ package protocols
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,7 +31,10 @@ func TestProtocolManagerUsesSelectedDurableCapture(t *testing.T) {
 	want := tracer.Event{ID: "synthetic-session", Protocol: "HTTP"}
 	var got tracer.Event
 	service := capturingService{event: want}
-	manager := InitProtocolManager(func(tracer.Event) { t.Error("selected capture entered legacy strategy") }, service)
+	// The legacy strategy may become the process-wide tracer's strategy and
+	// outlive this test, so it records instead of failing the test.
+	var legacy atomic.Bool
+	manager := InitProtocolManager(func(tracer.Event) { legacy.Store(true) }, service)
 	manager.SetTracer(tracer.NewDurableTracer(func(ctx context.Context, event tracer.Event) error {
 		require.NoError(t, ctx.Err())
 		got = event
@@ -38,6 +42,7 @@ func TestProtocolManagerUsesSelectedDurableCapture(t *testing.T) {
 	}))
 
 	require.NoError(t, manager.InitService(parser.BeelzebubServiceConfiguration{}, service))
+	require.False(t, legacy.Load(), "selected capture entered legacy strategy")
 	require.Equal(t, want.ID, got.ID)
 	require.Equal(t, want.Protocol, got.Protocol)
 	require.NotEmpty(t, got.EventKey)

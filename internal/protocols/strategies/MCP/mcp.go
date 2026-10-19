@@ -72,7 +72,9 @@ func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bo
 // listenTCP is a test seam for injecting listener failures.
 var listenTCP = net.Listen
 
-func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+// newServer builds the service's MCP transport and the http.Server it runs
+// on, without a listener.
+func (mcpStrategy *MCPStrategy) newServer(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) (*server.StreamableHTTPServer, *http.Server) {
 	mcpServer := server.NewMCPServer(
 		servConf.Description,
 		"1.0.0",
@@ -155,6 +157,11 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", httpServer)
 	httpSrv.Handler = mux
+	return httpServer, httpSrv
+}
+
+func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+	httpServer, httpSrv := mcpStrategy.newServer(servConf, tr)
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
