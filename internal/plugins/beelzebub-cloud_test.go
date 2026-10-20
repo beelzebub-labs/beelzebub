@@ -3,8 +3,10 @@ package plugins
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -703,4 +705,39 @@ func TestInitBeelzebubCloud_NilOnChange(t *testing.T) {
 	assert.NotNil(t, bc.client)
 	assert.Equal(t, "http://localhost:9999", bc.URI)
 	assert.Equal(t, "test-token", bc.AuthToken)
+}
+
+func TestCloudStopCancelsActiveEventRequest(t *testing.T) {
+	entered, canceled := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		close(entered)
+		<-r.Context().Done()
+		close(canceled)
+	}))
+
+	defer server.Close()
+	cloud := InitBeelzebubCloud(server.URL, "synthetic-token", nil, 0, nil)
+	defer cloud.Stop()
+	done := make(chan error, 1)
+	go func() { _, err := cloud.SendEvent(tracer.Event{Protocol: "HTTP"}); done <- err }()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("event request did not start")
+	}
+
+	cloud.Stop()
+	select {
+	case err := <-done:
+		require.Error(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("shutdown did not cancel event HTTP request")
+	}
+
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("server did not observe request cancellation")
+	}
 }

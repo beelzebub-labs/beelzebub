@@ -122,13 +122,12 @@ func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error
 	}
 
 	response, err := beelzebubCloud.client.R().
+		SetContext(beelzebubCloud.ctx).
 		SetHeader("Content-Type", "application/json").
 		SetBody(requestJson).
 		SetHeader("Authorization", beelzebubCloud.AuthToken).
 		SetResult(&tracer.Event{}).
 		Post(fmt.Sprintf("%s/events", beelzebubCloud.URI))
-
-	log.Debug(response)
 
 	if err != nil {
 		return false, err
@@ -143,6 +142,7 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 	}
 
 	response, err := beelzebubCloud.client.R().
+		SetContext(beelzebubCloud.ctx).
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Authorization", beelzebubCloud.AuthToken).
 		SetResult([]HoneypotConfigResponseDTO{}).
@@ -225,6 +225,7 @@ func (beelzebubCloud *BeelzebubCloud) alreadyWarned(key string) bool {
 
 func (beelzebubCloud *BeelzebubCloud) Stop() {
 	beelzebubCloud.cancel()
+	beelzebubCloud.client.GetClient().CloseIdleConnections()
 }
 
 // checkConfigurationsChanged fetches the configurations and reports whether

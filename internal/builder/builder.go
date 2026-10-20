@@ -30,15 +30,28 @@ const RabbitmqQueueName = "event"
 
 var (
 	amqpDial            = amqp.Dial
-	amqpCloseChannel    = func(ch *amqp.Channel) error { return ch.Close() }
+	amqpCloseChannel    = func(ch eventChannel) error { return ch.Close() }
 	amqpCloseConnection = func(conn *amqp.Connection) error { return conn.Close() }
 )
+
+// eventChannel is the AMQP surface used for delivery; the real channel and
+// test publishers share the same routing and resource-lifetime contract.
+type eventChannel interface {
+	QueueDeclare(string, bool, bool, bool, bool, amqp.Table) (amqp.Queue, error)
+	PublishWithContext(context.Context, string, string, bool, bool, amqp.Publishing) error
+	Close() error
+}
+
+type cloudEventSender interface {
+	SendEvent(tracer.Event) (bool, error)
+	Stop()
+}
 
 type Builder struct {
 	beelzebubServicesConfiguration []parser.BeelzebubServiceConfiguration
 	beelzebubCoreConfigurations    *parser.BeelzebubCoreConfigurations
 	traceStrategy                  tracer.Strategy
-	rabbitMQChannel                *amqp.Channel
+	rabbitMQChannel                eventChannel
 	rabbitMQConnection             *amqp.Connection
 	logsFile                       *os.File
 	startedServices                []plugin.ServicePlugin
@@ -48,6 +61,7 @@ type Builder struct {
 	serviceGroup     *protocols.ServiceGroup
 	prometheusServer *http.Server
 	beelzebubCloud   *plugins.BeelzebubCloud
+	cloudSender      cloudEventSender
 
 	reloadMu sync.Mutex
 	closing  atomic.Bool
@@ -139,6 +153,9 @@ func (b *Builder) Close() error {
 	if b.durableEvents != nil {
 		b.durableEvents.Close()
 	}
+	if b.cloudSender != nil {
+		b.cloudSender.Stop()
+	}
 
 	if b.beelzebubCloud != nil {
 		b.beelzebubCloud.Stop()
@@ -194,6 +211,9 @@ func (b *Builder) Run() (runErr error) {
 	defer func() {
 		if runErr != nil && b.durableEvents != nil {
 			b.durableEvents.Close()
+		}
+		if runErr != nil && b.beelzebubCloud != nil {
+			b.beelzebubCloud.Stop()
 		}
 	}()
 
@@ -445,6 +465,7 @@ func (b *Builder) build() *Builder {
 		traceStrategy:                  b.traceStrategy,
 		beelzebubCoreConfigurations:    b.beelzebubCoreConfigurations,
 		prometheusServer:               b.prometheusServer,
+		cloudSender:                    b.cloudSender,
 	}
 }
 
