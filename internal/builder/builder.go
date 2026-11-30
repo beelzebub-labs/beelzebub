@@ -271,6 +271,9 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 	}
 
 	key := cfg.Protocol + ":" + cfg.Address
+	if prom := b.beelzebubCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(strings.TrimSpace(prom.Port), cfg.Address) {
+		return fmt.Errorf("service %s conflicts with the prometheus listener on %s", key, prom.Port)
+	}
 	for _, existing := range b.beelzebubServicesConfiguration {
 		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
 			return fmt.Errorf("service %s already exists (address %s in use by %s)", key, existing.Address, strings.ToLower(existing.Protocol))
@@ -331,8 +334,10 @@ func validateDeployAddress(address string) error {
 	if host != "" && net.ParseIP(host) == nil {
 		return fmt.Errorf("invalid address %q: host must be an IP address", address)
 	}
-	if n, err := strconv.Atoi(port); err != nil || n < 0 || n > 65535 {
-		return fmt.Errorf("invalid address %q: port must be numeric", address)
+	// Port 0 is rejected: the stored address would not match the port the
+	// OS picks, so later overlap checks could not see it.
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return fmt.Errorf("invalid address %q: port must be a number from 1 to 65535", address)
 	}
 	return nil
 }

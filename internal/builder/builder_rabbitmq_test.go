@@ -313,10 +313,11 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 }
 
 func TestBuilderMCP_DeployCallback(t *testing.T) {
+	addr := freeLoopbackAddr(t)
 	b := NewBuilder()
 	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
 	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
-		{Protocol: "mcp", Address: "127.0.0.1:0"},
+		{Protocol: "mcp", Address: addr},
 	}
 	b.traceStrategy = func(event tracer.Event) {}
 
@@ -326,7 +327,7 @@ func TestBuilderMCP_DeployCallback(t *testing.T) {
 
 	cfg := parser.BeelzebubServiceConfiguration{
 		Protocol: "mcp",
-		Address:  "127.0.0.1:0",
+		Address:  addr,
 	}
 	err = b.DeployService(cfg)
 	require.Error(t, err)

@@ -621,7 +621,7 @@ func TestBuilderDeployService_Success(t *testing.T) {
 
 	cfg := parser.BeelzebubServiceConfiguration{
 		Protocol: "http",
-		Address:  "127.0.0.1:0",
+		Address:  freeLoopbackAddr(t),
 	}
 	err := b.DeployService(cfg)
 	require.NoError(t, err)
@@ -878,7 +878,7 @@ func TestBuilderDeployService_NormalizesProtocol(t *testing.T) {
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	require.NoError(t, b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "HTTP", Address: "127.0.0.1:0"}))
+	require.NoError(t, b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "HTTP", Address: freeLoopbackAddr(t)}))
 	require.Len(t, b.beelzebubServicesConfiguration, 1)
 	assert.Equal(t, "http", b.beelzebubServicesConfiguration[0].Protocol)
 }
@@ -993,10 +993,10 @@ func TestBuilderDeployService_RejectsSpecificIPOverWildcard(t *testing.T) {
 }
 
 func TestValidateDeployAddress(t *testing.T) {
-	for _, ok := range []string{":8080", "127.0.0.1:8080", "[::1]:8080", "0.0.0.0:0"} {
+	for _, ok := range []string{":8080", "127.0.0.1:8080", "[::1]:8080", "0.0.0.0:1", "127.0.0.1:65535"} {
 		assert.NoError(t, validateDeployAddress(ok), ok)
 	}
-	for _, bad := range []string{"localhost:8080", "example.com:80", "127.0.0.1:http", "127.0.0.1", "127.0.0.1:99999", ""} {
+	for _, bad := range []string{"127.0.0.1:0", ":0", "localhost:8080", "example.com:80", "127.0.0.1:http", "127.0.0.1", "127.0.0.1:99999", ""} {
 		assert.Error(t, validateDeployAddress(bad), bad)
 	}
 }
@@ -1008,8 +1008,25 @@ func TestBuilderDeployService_RejectsHostname(t *testing.T) {
 	require.NoError(t, b.Run())
 	defer b.Close()
 
-	err := b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "localhost:0"})
+	err := b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "localhost:8080"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "must be an IP address")
+	assert.Empty(t, b.beelzebubServicesConfiguration)
+}
+
+func TestBuilderDeployService_RejectsPrometheusPort(t *testing.T) {
+	_, port, err := net.SplitHostPort(freeLoopbackAddr(t))
+	require.NoError(t, err)
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubCoreConfigurations.Core.Prometheus = parser.Prometheus{Enabled: true, Path: "/metrics", Port: ":" + port}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	err = b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:" + port})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "prometheus")
 	assert.Empty(t, b.beelzebubServicesConfiguration)
 }

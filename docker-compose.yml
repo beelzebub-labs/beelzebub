@@ -25,7 +25,8 @@ services:
       # Key for the OpenRouter host used by the sample LLM services
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       # Operator-only beelzebub:deploy MCP tool (off unless set)
-      BEELZEBUB_MCP_DEPLOY_ENABLED: ${BEELZEBUB_MCP_DEPLOY_ENABLED:-false}
+      # Empty by default so core.mcp-deploy.enabled in beelzebub.yaml still applies
+      BEELZEBUB_MCP_DEPLOY_ENABLED: ${BEELZEBUB_MCP_DEPLOY_ENABLED:-}
       BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN: ${BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN:-}
       # Beelzebub Cloud (from .env, written by install.sh)
       BEELZEBUB_CLOUD_ENABLED: ${BEELZEBUB_CLOUD_ENABLED:-false}
