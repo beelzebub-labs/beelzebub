@@ -52,9 +52,13 @@ func (v *LLMPluginValidator) Validate(config parser.BeelzebubServiceConfiguratio
 	}
 
 	if config.Plugin.LLMProvider == "openai" && sendsEnvKeyToCustomHost(config.Plugin.OpenAISecretKey, config.Plugin.Host) {
+		message := fmt.Sprintf("OPEN_AI_SECRET_KEY overrides openAISecretKey and is sent to custom host %q; this is deprecated: reference that provider's key with openAISecretKey: \"${PROVIDER_API_KEY}\", or %q to keep sending the OpenAI key on purpose", config.Plugin.Host, openAIKeyEnvRef)
+		if name, ok := parser.EnvRef(config.Plugin.OpenAISecretKey); ok {
+			message = fmt.Sprintf("openAISecretKey references env var %s, which is unset, so OPEN_AI_SECRET_KEY is sent to custom host %q instead; set %s", name, config.Plugin.Host, name)
+		}
 		issues = append(issues, parser.ValidationIssue{
 			Level:   parser.LevelWarning,
-			Message: fmt.Sprintf("OPEN_AI_SECRET_KEY overrides openAISecretKey and is sent to custom host %q; this is deprecated: reference that provider's key with openAISecretKey: \"${PROVIDER_API_KEY}\", or %q to keep sending the OpenAI key on purpose", config.Plugin.Host, openAIKeyEnvRef),
+			Message: message,
 		})
 	}
 
