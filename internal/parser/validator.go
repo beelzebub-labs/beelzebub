@@ -241,7 +241,7 @@ func validatePluginConfig(svc BeelzebubServiceConfiguration) []ValidationIssue {
 	if _, isRef := EnvRef(svc.Plugin.OpenAISecretKey); IsEnvRefSyntax(svc.Plugin.OpenAISecretKey) && !isRef {
 		issues = append(issues, ValidationIssue{
 			Level:   LevelWarning,
-			Message: fmt.Sprintf("openAISecretKey %q is not expanded: only ${OPEN_AI_SECRET_KEY} and ${*_API_KEY} references are read from the environment, so it would be sent literally", strings.TrimSpace(svc.Plugin.OpenAISecretKey)),
+			Message: fmt.Sprintf("openAISecretKey %q is not expanded: only ${OPEN_AI_SECRET_KEY} and ${*_API_KEY} references are read from the environment, so this variable is never read", strings.TrimSpace(svc.Plugin.OpenAISecretKey)),
 		})
 	} else if svc.Plugin.OpenAISecretKey != "" && !isRef {
 		issues = append(issues, ValidationIssue{

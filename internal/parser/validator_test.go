@@ -335,7 +335,7 @@ func TestValidateNonAllowlistedEnvRefSecretKey(t *testing.T) {
 	svc.Plugin.OpenAISecretKey = "${GROQ_TOKEN}"
 	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
 	issues := findIssues(result, "test.yaml")
-	assert.True(t, hasIssue(issues, LevelWarning, `openAISecretKey "${GROQ_TOKEN}" is not expanded: only ${OPEN_AI_SECRET_KEY} and ${*_API_KEY} references are read from the environment, so it would be sent literally`))
+	assert.True(t, hasIssue(issues, LevelWarning, `openAISecretKey "${GROQ_TOKEN}" is not expanded: only ${OPEN_AI_SECRET_KEY} and ${*_API_KEY} references are read from the environment, so this variable is never read`))
 	for _, issue := range issues {
 		assert.NotContains(t, issue.Message, "set inline")
 	}
