@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -169,8 +170,17 @@ func resolveOpenAIKey(configKey, host string) string {
 	return configKey
 }
 
+// isDefaultOpenAIHost reports whether host is empty or an https URL on
+// api.openai.com (any path or trailing slash).
 func isDefaultOpenAIHost(host string) bool {
-	return host == "" || host == openAIEndpoint
+	if strings.TrimSpace(host) == "" {
+		return true
+	}
+	u, err := url.Parse(strings.TrimSpace(host))
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, "https") && strings.EqualFold(u.Hostname(), "api.openai.com") && u.Port() == "" && u.User == nil
 }
 
 func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {

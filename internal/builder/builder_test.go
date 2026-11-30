@@ -961,6 +961,11 @@ func TestAddressesOverlap(t *testing.T) {
 		{":8080", ":8081", false},
 		{"127.0.0.1:8080", "127.0.0.1:8081", false},
 		{"bad", ":8080", false},
+		{"localhost:8080", ":8080", true},
+		{"localhost:8080", "127.0.0.1:8080", true},
+		{"127.0.0.1:http", ":80", true},
+		{"[::1]:8080", "[0:0:0:0:0:0:0:1]:8080", true},
+		{"localhost:8080", "localhost:8081", false},
 	}
 	for _, tt := range tests {
 		assert.Equal(t, tt.want, addressesOverlap(tt.a, tt.b), "%s vs %s", tt.a, tt.b)
@@ -985,4 +990,26 @@ func TestBuilderDeployService_RejectsSpecificIPOverWildcard(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "already exists")
 	assert.Len(t, b.beelzebubServicesConfiguration, 1)
+}
+
+func TestValidateDeployAddress(t *testing.T) {
+	for _, ok := range []string{":8080", "127.0.0.1:8080", "[::1]:8080", "0.0.0.0:0"} {
+		assert.NoError(t, validateDeployAddress(ok), ok)
+	}
+	for _, bad := range []string{"localhost:8080", "example.com:80", "127.0.0.1:http", "127.0.0.1", "127.0.0.1:99999", ""} {
+		assert.Error(t, validateDeployAddress(bad), bad)
+	}
+}
+
+func TestBuilderDeployService_RejectsHostname(t *testing.T) {
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	err := b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "localhost:0"})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "must be an IP address")
+	assert.Empty(t, b.beelzebubServicesConfiguration)
 }

@@ -47,7 +47,7 @@ tools:
         description: "Deploy token"
 ```
 
-A call without the right `auth_token` gets the tool's `handler` like any decoy tool, and the token is redacted from traces. Deployed services cannot reuse an address already in use (a wildcard host such as `:8080` covers every interface on that port) and cannot set `plugin.host`.
+A call without the right `auth_token` gets the tool's `handler` like any decoy tool, and the token is redacted from traces. Deployed services must use an IP address (or an empty host) and a numeric port, cannot reuse an address already in use (a wildcard host such as `:8080` covers every interface on that port), and cannot set `plugin.host`.
 
 ## Service Fields
 

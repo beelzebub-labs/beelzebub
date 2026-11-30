@@ -158,3 +158,13 @@ func TestLLMPluginValidator_CustomHostWithEnvRef(t *testing.T) {
 
 	assert.Empty(t, (&LLMPluginValidator{}).Validate(config))
 }
+
+func TestLLMPluginValidator_EnvRefUnset(t *testing.T) {
+	t.Setenv("OPENROUTER_API_KEY", "")
+	config := makeLLMService("openai", "gpt-4o", "${OPENROUTER_API_KEY}")
+	config.Plugin.Host = "https://openrouter.ai/api/v1/chat/completions"
+
+	issues := (&LLMPluginValidator{}).Validate(config)
+	assert.Len(t, issues, 1)
+	assert.Equal(t, "openAISecretKey references env var OPENROUTER_API_KEY, which is unset", issues[0].Message)
+}

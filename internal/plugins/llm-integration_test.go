@@ -1075,3 +1075,20 @@ func TestExecuteModelCustomHostDoesNotReceiveEnvKey(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "Bearer cfg-key", auth)
 }
+
+func TestIsDefaultOpenAIHost(t *testing.T) {
+	for _, h := range []string{"", "  ", openAIEndpoint, "https://api.openai.com/v1/chat/completions/", "HTTPS://API.OPENAI.COM/v1/chat/completions"} {
+		assert.True(t, isDefaultOpenAIHost(h), h)
+	}
+	for _, h := range []string{
+		"http://api.openai.com/v1/chat/completions",
+		"https://api.openai.com.evil.test/v1/chat/completions",
+		"https://evil.test/api.openai.com",
+		"https://api.openai.com:8443/v1/chat/completions",
+		"https://user@api.openai.com/v1/chat/completions",
+		"https://openrouter.ai/api/v1/chat/completions",
+		"::bad",
+	} {
+		assert.False(t, isDefaultOpenAIHost(h), h)
+	}
+}

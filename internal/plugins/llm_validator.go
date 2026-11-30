@@ -42,8 +42,10 @@ func (v *LLMPluginValidator) Validate(config parser.BeelzebubServiceConfiguratio
 
 	if config.Plugin.LLMProvider == "openai" && resolveOpenAIKey(config.Plugin.OpenAISecretKey, config.Plugin.Host) == "" {
 		message := "openAISecretKey is empty for openai provider, set OPEN_AI_SECRET_KEY env var at runtime or openAISecretKey in config"
-		if !isDefaultOpenAIHost(config.Plugin.Host) {
-			message = fmt.Sprintf("openAISecretKey is empty for custom host %q: OPEN_AI_SECRET_KEY is not sent to custom hosts; set openAISecretKey to a \"${VAR}\" reference to that provider's key, or %q to opt in", config.Plugin.Host, openAIKeyEnvRef)
+		if name, ok := parser.EnvRef(config.Plugin.OpenAISecretKey); ok {
+			message = fmt.Sprintf("openAISecretKey references env var %s, which is unset", name)
+		} else if !isDefaultOpenAIHost(config.Plugin.Host) {
+			message = fmt.Sprintf("openAISecretKey is empty for custom host %q: OPEN_AI_SECRET_KEY is not sent to custom hosts; set openAISecretKey to a \"${PROVIDER_API_KEY}\" reference to that provider's key, or %q to opt in", config.Plugin.Host, openAIKeyEnvRef)
 		}
 		issues = append(issues, parser.ValidationIssue{
 			Level:   parser.LevelWarning,

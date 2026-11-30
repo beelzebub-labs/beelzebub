@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -265,6 +266,10 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 		return errors.New("plugin.host cannot be set on deployed services")
 	}
 
+	if err := validateDeployAddress(cfg.Address); err != nil {
+		return err
+	}
+
 	key := cfg.Protocol + ":" + cfg.Address
 	for _, existing := range b.beelzebubServicesConfiguration {
 		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
@@ -290,16 +295,46 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 // same traffic. A wildcard host ("", 0.0.0.0, ::) overlaps every host on the
 // same port: BSD/macOS let a specific-IP bind succeed next to a wildcard one,
 // so relying on the OS to refuse the second bind is not enough.
+// Hostnames (e.g. "localhost") and named ports are treated conservatively:
+// a hostname overlaps any host on the same port.
 func addressesOverlap(a, b string) bool {
 	if a == b {
 		return true
 	}
 	hostA, portA, errA := net.SplitHostPort(a)
 	hostB, portB, errB := net.SplitHostPort(b)
-	if errA != nil || errB != nil || portA != portB {
+	if errA != nil || errB != nil {
 		return false
 	}
-	return hostA == hostB || isWildcardHost(hostA) || isWildcardHost(hostB)
+	numA, errA := net.LookupPort("tcp", portA)
+	numB, errB := net.LookupPort("tcp", portB)
+	if errA != nil || errB != nil || numA != numB {
+		return false
+	}
+	if isWildcardHost(hostA) || isWildcardHost(hostB) {
+		return true
+	}
+	ipA, ipB := net.ParseIP(hostA), net.ParseIP(hostB)
+	if ipA == nil || ipB == nil {
+		return true
+	}
+	return ipA.Equal(ipB)
+}
+
+// validateDeployAddress requires a deployed address to be an IP literal (or
+// empty host) with a numeric port, so overlap checks are exact.
+func validateDeployAddress(address string) error {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("invalid address %q: %w", address, err)
+	}
+	if host != "" && net.ParseIP(host) == nil {
+		return fmt.Errorf("invalid address %q: host must be an IP address", address)
+	}
+	if n, err := strconv.Atoi(port); err != nil || n < 0 || n > 65535 {
+		return fmt.Errorf("invalid address %q: port must be numeric", address)
+	}
+	return nil
 }
 
 func isWildcardHost(host string) bool {

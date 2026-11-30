@@ -719,6 +719,12 @@ func readFileBytesByFilePath(filePath string) ([]byte, error) {
 // envRefPattern matches a value that is exactly "${VAR}".
 var envRefPattern = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
 
+// IsEnvRefSyntax reports whether value looks like a "${VAR}" reference,
+// whether or not VAR is allowed by EnvRef.
+func IsEnvRefSyntax(value string) bool {
+	return envRefPattern.MatchString(strings.TrimSpace(value))
+}
+
 // EnvRef reports whether value is a "${VAR}" reference to an environment
 // variable that a service config may read. Only OPEN_AI_SECRET_KEY and names
 // ending in _API_KEY are allowed, so a service config cannot pull other

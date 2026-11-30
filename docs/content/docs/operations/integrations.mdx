@@ -28,7 +28,7 @@ After startup, Cloud polling or reload errors are logged, the current configurat
 
 RabbitMQ is configured under `core.tracings.rabbit-mq`.
 
-LLM providers are configured per service. OpenAI uses `OPEN_AI_SECRET_KEY`; Ollama uses a configured `host`. Keep provider egress allowlisted and document what captured input is sent to each provider.
+LLM providers are configured per service. OpenAI uses `OPEN_AI_SECRET_KEY`, which is sent only to the default OpenAI endpoint; an OpenAI-compatible `host` such as OpenRouter needs its own key referenced as `openAISecretKey: "${OPENROUTER_API_KEY}"` (see the configuration reference). Ollama uses a configured `host`. Keep provider egress allowlisted and document what captured input is sent to each provider.
 
 These integrations are optional and are not required for a local static-handler deployment.
 

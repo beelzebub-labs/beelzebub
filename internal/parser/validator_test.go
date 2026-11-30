@@ -328,6 +328,19 @@ func TestValidateEnvRefSecretKeyIsNotInline(t *testing.T) {
 	}
 }
 
+func TestValidateNonAllowlistedEnvRefSecretKey(t *testing.T) {
+	svc := makeService("test.yaml", "http", ":8080", []Command{
+		{RegexStr: "test", Plugin: "LLMHoneypot"},
+	})
+	svc.Plugin.OpenAISecretKey = "${GROQ_TOKEN}"
+	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+	issues := findIssues(result, "test.yaml")
+	assert.True(t, hasIssue(issues, LevelWarning, `openAISecretKey "${GROQ_TOKEN}" is not expanded: only ${OPEN_AI_SECRET_KEY} and ${*_API_KEY} references are read from the environment, so it would be sent literally`))
+	for _, issue := range issues {
+		assert.NotContains(t, issue.Message, "set inline")
+	}
+}
+
 func TestEnvRef(t *testing.T) {
 	tests := []struct {
 		value string
