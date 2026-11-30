@@ -105,7 +105,7 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `llmModel` | string | Non-empty model name required with an LLM command |
 | `host` | string | Provider endpoint, commonly used for Ollama |
 | `prompt` | string | System behavior for generated responses |
-| `openAISecretKey` | string | Compatibility field; use `OPEN_AI_SECRET_KEY` instead |
+| `openAISecretKey` | string | Compatibility field; use `OPEN_AI_SECRET_KEY` instead. With a custom `host`, set it to `${OPEN_AI_SECRET_KEY}` to send the env key to that host on purpose |
 | `inputValidationEnabled` / `outputValidationEnabled` | boolean | Enable the corresponding LLM safety check |
 | `inputValidationPrompt` / `outputValidationPrompt` | string | Prompt used by the corresponding safety check |
 | `rateLimitEnabled` | boolean | Enable per-client request limiting |

@@ -140,11 +140,35 @@ func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
 	// Inject the dependencies
 	config.client = resty.New()
 
-	if os.Getenv("OPEN_AI_SECRET_KEY") != "" {
-		config.OpenAIKey = os.Getenv("OPEN_AI_SECRET_KEY")
-	}
+	config.OpenAIKey = resolveOpenAIKey(config.OpenAIKey, config.Host)
 
 	return &config
+}
+
+// openAIKeyEnvRef is the placeholder an operator writes in openAISecretKey to
+// explicitly send OPEN_AI_SECRET_KEY to a custom host.
+const openAIKeyEnvRef = "${OPEN_AI_SECRET_KEY}"
+
+// resolveOpenAIKey decides which key is sent to host. OPEN_AI_SECRET_KEY is an
+// OpenAI credential, so it is used implicitly only for the default OpenAI
+// endpoint. Any other host gets the key written in the service config, or the
+// env key only when the config asks for it with "${OPEN_AI_SECRET_KEY}".
+func resolveOpenAIKey(configKey, host string) string {
+	envKey := os.Getenv("OPEN_AI_SECRET_KEY")
+
+	if strings.TrimSpace(configKey) == openAIKeyEnvRef {
+		return envKey
+	}
+
+	if isDefaultOpenAIHost(host) && envKey != "" {
+		return envKey
+	}
+
+	return configKey
+}
+
+func isDefaultOpenAIHost(host string) bool {
+	return host == "" || host == openAIEndpoint
 }
 
 func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {

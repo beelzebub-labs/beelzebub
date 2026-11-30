@@ -1015,3 +1015,56 @@ func TestExecuteModelPassAllValidations(t *testing.T) {
 	//Then
 	assert.Nil(t, err)
 }
+
+func TestResolveOpenAIKey(t *testing.T) {
+	const custom = "https://llm.example.test/v1/chat/completions"
+	tests := []struct {
+		name      string
+		env       string
+		configKey string
+		host      string
+		want      string
+	}{
+		{"default host, env wins", "env-key", "cfg-key", "", "env-key"},
+		{"explicit openai endpoint, env wins", "env-key", "cfg-key", openAIEndpoint, "env-key"},
+		{"default host, no env", "", "cfg-key", "", "cfg-key"},
+		{"custom host never gets env implicitly", "env-key", "", custom, ""},
+		{"custom host uses config key", "env-key", "cfg-key", custom, "cfg-key"},
+		{"custom host opts in to env", "env-key", openAIKeyEnvRef, custom, "env-key"},
+		{"opt-in with env unset", "", openAIKeyEnvRef, custom, ""},
+		{"opt-in on default host", "env-key", openAIKeyEnvRef, "", "env-key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("OPEN_AI_SECRET_KEY", tt.env)
+			assert.Equal(t, tt.want, resolveOpenAIKey(tt.configKey, tt.host))
+		})
+	}
+}
+
+// The env key must not reach a custom host unless the config opts in.
+func TestExecuteModelCustomHostDoesNotReceiveEnvKey(t *testing.T) {
+	const custom = "https://llm.example.test/v1/chat/completions"
+	t.Setenv("OPEN_AI_SECRET_KEY", "env-key")
+
+	hp := InitLLMHoneypot(LLMHoneypot{
+		Histories: make([]Message, 0),
+		OpenAIKey: "cfg-key",
+		Protocol:  tracer.SSH,
+		Model:     "gpt-4o",
+		Provider:  OpenAI,
+		Host:      custom,
+	})
+	httpmock.ActivateNonDefault(hp.client.GetClient())
+	defer httpmock.DeactivateAndReset()
+
+	var auth string
+	httpmock.RegisterResponder("POST", custom, func(req *http.Request) (*http.Response, error) {
+		auth = req.Header.Get("Authorization")
+		return httpmock.NewJsonResponse(200, &Response{Choices: []Choice{{Message: Message{Role: SYSTEM.String(), Content: "ok"}}}})
+	})
+
+	_, err := hp.ExecuteModel("ls", "127.0.0.1")
+	assert.NoError(t, err)
+	assert.Equal(t, "Bearer cfg-key", auth)
+}

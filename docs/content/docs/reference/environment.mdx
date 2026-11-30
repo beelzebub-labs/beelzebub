@@ -20,7 +20,7 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `BEELZEBUB_CLOUD_URI` | string | Cloud endpoint |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON array | Replace service-directory loading with inline service objects |
-| `OPEN_AI_SECRET_KEY` | secret string | OpenAI credential used by the LLM integration |
+| `OPEN_AI_SECRET_KEY` | secret string | OpenAI credential used by the LLM integration. Sent only to the default OpenAI endpoint; a service with a custom `plugin.host` receives it only when its `openAISecretKey` is `${OPEN_AI_SECRET_KEY}` |
 | `BEELZEBUB_GITHUB_TOKEN` | secret string | Private GitHub repository credential for plugin commands and the installer |
 | `NO_COLOR` | presence flag | Disable colored CLI output |
 

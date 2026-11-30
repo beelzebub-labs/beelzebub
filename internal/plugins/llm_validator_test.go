@@ -138,3 +138,23 @@ func TestLLMPluginValidator_FallbackCommand(t *testing.T) {
 	assert.Equal(t, parser.LevelError, issues[1].Level)
 	assert.Contains(t, issues[1].Message, "requires llmModel")
 }
+
+func TestLLMPluginValidator_CustomHostIgnoresEnvKey(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "test-only-key")
+	config := makeLLMService("openai", "gpt-4o", "")
+	config.Plugin.Host = "https://llm.example.test/v1/chat/completions"
+
+	issues := (&LLMPluginValidator{}).Validate(config)
+	assert.Len(t, issues, 1)
+	assert.Equal(t, parser.LevelWarning, issues[0].Level)
+	assert.Contains(t, issues[0].Message, "custom host")
+	assert.Contains(t, issues[0].Message, openAIKeyEnvRef)
+}
+
+func TestLLMPluginValidator_CustomHostWithEnvRef(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "test-only-key")
+	config := makeLLMService("openai", "gpt-4o", openAIKeyEnvRef)
+	config.Plugin.Host = "https://llm.example.test/v1/chat/completions"
+
+	assert.Empty(t, (&LLMPluginValidator{}).Validate(config))
+}
