@@ -40,7 +40,7 @@ func (v *LLMPluginValidator) Validate(config parser.BeelzebubServiceConfiguratio
 		})
 	}
 
-	if config.Plugin.LLMProvider == "openai" && resolveOpenAIKey(config.Plugin.OpenAISecretKey, config.Plugin.Host) == "" {
+	if config.Plugin.LLMProvider == "openai" && resolveOpenAIKey(config.Plugin.OpenAISecretKey) == "" {
 		message := "openAISecretKey is empty for openai provider, set OPEN_AI_SECRET_KEY env var at runtime or openAISecretKey in config"
 		if name, ok := parser.EnvRef(config.Plugin.OpenAISecretKey); ok {
 			message = fmt.Sprintf("openAISecretKey references env var %s, which is unset", name)

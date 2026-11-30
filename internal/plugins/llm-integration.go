@@ -141,7 +141,7 @@ func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
 	// Inject the dependencies
 	config.client = resty.New()
 
-	config.OpenAIKey = resolveOpenAIKey(config.OpenAIKey, config.Host)
+	config.OpenAIKey = resolveOpenAIKey(config.OpenAIKey)
 
 	return &config
 }
@@ -159,7 +159,7 @@ const openAIKeyEnvRef = "${OPEN_AI_SECRET_KEY}"
 //  2. Otherwise the historical behaviour is kept: OPEN_AI_SECRET_KEY, when
 //     set, overrides the configured key for any host. Sending it to a custom
 //     host is deprecated and reported by the LLM validator.
-func resolveOpenAIKey(configKey, host string) string {
+func resolveOpenAIKey(configKey string) string {
 	if name, ok := parser.EnvRef(configKey); ok {
 		if v := os.Getenv(name); v != "" {
 			return v

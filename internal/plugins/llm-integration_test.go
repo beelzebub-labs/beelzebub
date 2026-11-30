@@ -1022,7 +1022,7 @@ func TestResolveOpenAIKey(t *testing.T) {
 		name      string
 		env       string
 		configKey string
-		host      string
+		host      string // documents the scenario; precedence does not depend on it
 		want      string
 	}{
 		// Historical behaviour, unchanged: OPEN_AI_SECRET_KEY overrides the config key.
@@ -1045,7 +1045,7 @@ func TestResolveOpenAIKey(t *testing.T) {
 			t.Setenv("OTHER_PROVIDER_API_KEY", "other-key")
 			t.Setenv("UNSET_PROVIDER_API_KEY", "")
 			t.Setenv("BEELZEBUB_CLOUD_AUTH_TOKEN", "cloud-secret")
-			assert.Equal(t, tt.want, resolveOpenAIKey(tt.configKey, tt.host))
+			assert.Equal(t, tt.want, resolveOpenAIKey(tt.configKey))
 		})
 	}
 }
