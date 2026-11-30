@@ -1033,15 +1033,17 @@ func TestResolveOpenAIKey(t *testing.T) {
 		{"custom host opts in to env", "env-key", openAIKeyEnvRef, custom, "env-key"},
 		{"opt-in with env unset", "", openAIKeyEnvRef, custom, ""},
 		{"opt-in on default host", "env-key", openAIKeyEnvRef, "", "env-key"},
-		{"custom host with provider-specific var", "env-key", "${OTHER_PROVIDER_KEY}", custom, "other-key"},
-		{"provider-specific var unset", "env-key", "${UNSET_PROVIDER_KEY}", custom, ""},
-		{"not a full reference stays literal", "env-key", "pre-${OTHER_PROVIDER_KEY}", custom, "pre-${OTHER_PROVIDER_KEY}"},
+		{"custom host with provider-specific var", "env-key", "${OTHER_PROVIDER_API_KEY}", custom, "other-key"},
+		{"provider-specific var unset", "env-key", "${UNSET_PROVIDER_API_KEY}", custom, ""},
+		{"not a full reference stays literal", "env-key", "pre-${OTHER_PROVIDER_API_KEY}", custom, "pre-${OTHER_PROVIDER_API_KEY}"},
+		{"non-allowlisted var is not expanded", "env-key", "${BEELZEBUB_CLOUD_AUTH_TOKEN}", custom, "${BEELZEBUB_CLOUD_AUTH_TOKEN}"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("OPEN_AI_SECRET_KEY", tt.env)
-			t.Setenv("OTHER_PROVIDER_KEY", "other-key")
-			t.Setenv("UNSET_PROVIDER_KEY", "")
+			t.Setenv("OTHER_PROVIDER_API_KEY", "other-key")
+			t.Setenv("UNSET_PROVIDER_API_KEY", "")
+			t.Setenv("BEELZEBUB_CLOUD_AUTH_TOKEN", "cloud-secret")
 			assert.Equal(t, tt.want, resolveOpenAIKey(tt.configKey, tt.host))
 		})
 	}

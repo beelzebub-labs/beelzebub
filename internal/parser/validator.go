@@ -238,10 +238,10 @@ func validatePluginConfig(svc BeelzebubServiceConfiguration) []ValidationIssue {
 		})
 	}
 
-	if svc.Plugin.OpenAISecretKey != "" {
+	if _, isRef := EnvRef(svc.Plugin.OpenAISecretKey); svc.Plugin.OpenAISecretKey != "" && !isRef {
 		issues = append(issues, ValidationIssue{
 			Level:   LevelWarning,
-			Message: "openAISecretKey is set inline in config — prefer using the OPEN_AI_SECRET_KEY environment variable to avoid exposing secrets in version control",
+			Message: "openAISecretKey is set inline in config — prefer OPEN_AI_SECRET_KEY, or a \"${PROVIDER_API_KEY}\" reference for a custom host, to avoid exposing secrets in version control",
 		})
 	}
 	return issues
@@ -380,6 +380,14 @@ func ValidateCore(config *BeelzebubCoreConfigurations, filename string) Validate
 				Filename: filename,
 			})
 		}
+	}
+
+	if config.Core.MCPDeploy.Enabled && config.Core.MCPDeploy.AuthToken == "" {
+		issues = append(issues, ValidationIssue{
+			Level:    LevelError,
+			Message:  "mcp-deploy is enabled but auth-token is empty",
+			Filename: filename,
+		})
 	}
 
 	if config.Core.Prometheus.Enabled {

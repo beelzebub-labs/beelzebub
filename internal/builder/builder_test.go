@@ -946,3 +946,43 @@ func TestBuilderRun_DeployEnabledWithToken(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, mcpStrategy.DeployEnabled())
 }
+
+func TestAddressesOverlap(t *testing.T) {
+	tests := []struct {
+		a, b string
+		want bool
+	}{
+		{":8080", ":8080", true},
+		{":8080", "127.0.0.1:8080", true},
+		{"0.0.0.0:8080", "10.0.0.5:8080", true},
+		{"[::]:8080", "127.0.0.1:8080", true},
+		{"127.0.0.1:8080", "127.0.0.1:8080", true},
+		{"127.0.0.1:8080", "10.0.0.5:8080", false},
+		{":8080", ":8081", false},
+		{"127.0.0.1:8080", "127.0.0.1:8081", false},
+		{"bad", ":8080", false},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, addressesOverlap(tt.a, tt.b), "%s vs %s", tt.a, tt.b)
+		assert.Equal(t, tt.want, addressesOverlap(tt.b, tt.a), "%s vs %s", tt.b, tt.a)
+	}
+}
+
+// A specific-IP deploy must not shadow a running wildcard service on the same
+// port (BSD/macOS allow the second bind).
+func TestBuilderDeployService_RejectsSpecificIPOverWildcard(t *testing.T) {
+	_, port, err := net.SplitHostPort(freeLoopbackAddr(t))
+	require.NoError(t, err)
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{{Protocol: "http", Address: ":" + port}}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	err = b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:" + port})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "already exists")
+	assert.Len(t, b.beelzebubServicesConfiguration, 1)
+}

@@ -312,7 +312,43 @@ func TestValidateInlineSecretKey(t *testing.T) {
 	svc.Plugin.OpenAISecretKey = "sk-12345"
 	result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
 	issues := findIssues(result, "test.yaml")
-	assert.True(t, hasIssue(issues, LevelWarning, "openAISecretKey is set inline in config — prefer using the OPEN_AI_SECRET_KEY environment variable to avoid exposing secrets in version control"))
+	assert.True(t, hasIssue(issues, LevelWarning, "openAISecretKey is set inline in config — prefer OPEN_AI_SECRET_KEY, or a \"${PROVIDER_API_KEY}\" reference for a custom host, to avoid exposing secrets in version control"))
+}
+
+func TestValidateEnvRefSecretKeyIsNotInline(t *testing.T) {
+	for _, ref := range []string{"${OPEN_AI_SECRET_KEY}", "${OPENROUTER_API_KEY}"} {
+		svc := makeService("test.yaml", "http", ":8080", []Command{
+			{RegexStr: "test", Plugin: "LLMHoneypot"},
+		})
+		svc.Plugin.OpenAISecretKey = ref
+		result := Validate([]BeelzebubServiceConfiguration{svc}, nil)
+		for _, issue := range findIssues(result, "test.yaml") {
+			assert.NotContains(t, issue.Message, "set inline", ref)
+		}
+	}
+}
+
+func TestEnvRef(t *testing.T) {
+	tests := []struct {
+		value string
+		name  string
+		ok    bool
+	}{
+		{"${OPEN_AI_SECRET_KEY}", "OPEN_AI_SECRET_KEY", true},
+		{" ${OPENROUTER_API_KEY} ", "OPENROUTER_API_KEY", true},
+		{"${BEELZEBUB_CLOUD_AUTH_TOKEN}", "", false},
+		{"${BEELZEBUB_GITHUB_TOKEN}", "", false},
+		{"${AWS_SECRET_ACCESS_KEY}", "", false},
+		{"pre-${OPENROUTER_API_KEY}", "", false},
+		{"$OPENROUTER_API_KEY", "", false},
+		{"sk-literal", "", false},
+		{"", "", false},
+	}
+	for _, tt := range tests {
+		name, ok := EnvRef(tt.value)
+		assert.Equal(t, tt.ok, ok, tt.value)
+		assert.Equal(t, tt.name, name, tt.value)
+	}
 }
 
 func TestValidateDeadlineTimeout(t *testing.T) {
@@ -495,6 +531,22 @@ func TestValidateCore(t *testing.T) {
 		assert.Equal(t, 1, result.TotalErrors)
 		assert.Equal(t, "/custom/path/core.yaml", result.Results[0].Filename)
 		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "rabbitMQ is enabled but URI is empty"))
+	})
+
+	t.Run("mcp-deploy enabled without auth-token", func(t *testing.T) {
+		config := &BeelzebubCoreConfigurations{}
+		config.Core.MCPDeploy.Enabled = true
+		result := ValidateCore(config, "beelzebub.yaml")
+		assert.Equal(t, 1, result.TotalErrors)
+		assert.True(t, hasIssue(result.Results[0].Issues, LevelError, "mcp-deploy is enabled but auth-token is empty"))
+	})
+
+	t.Run("mcp-deploy enabled with auth-token", func(t *testing.T) {
+		config := &BeelzebubCoreConfigurations{}
+		config.Core.MCPDeploy.Enabled = true
+		config.Core.MCPDeploy.AuthToken = "s3cret"
+		result := ValidateCore(config, "beelzebub.yaml")
+		assert.Equal(t, 0, result.TotalErrors)
 	})
 
 	t.Run("rabbitmq enabled with empty URI", func(t *testing.T) {

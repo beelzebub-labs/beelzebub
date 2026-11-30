@@ -269,7 +269,8 @@ func (bp configurationsParser) ReadConfigurationsCore() (*BeelzebubCoreConfigura
 //	BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP, BEELZEBUB_LOGGING_LOGS_PATH,
 //	BEELZEBUB_RABBITMQ_ENABLED, BEELZEBUB_RABBITMQ_URI,
 //	BEELZEBUB_PROMETHEUS_ENABLED, BEELZEBUB_PROMETHEUS_PATH, BEELZEBUB_PROMETHEUS_PORT,
-//	BEELZEBUB_CLOUD_ENABLED, BEELZEBUB_CLOUD_URI, BEELZEBUB_CLOUD_AUTH_TOKEN
+//	BEELZEBUB_CLOUD_ENABLED, BEELZEBUB_CLOUD_URI, BEELZEBUB_CLOUD_AUTH_TOKEN,
+//	BEELZEBUB_MCP_DEPLOY_ENABLED, BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN
 func applyEnvOverrides(cfg *BeelzebubCoreConfigurations) error {
 	parse := func(name, value string) (bool, error) {
 		parsed, err := strconv.ParseBool(value)
@@ -337,6 +338,16 @@ func applyEnvOverrides(cfg *BeelzebubCoreConfigurations) error {
 	}
 	if v := os.Getenv("BEELZEBUB_CLOUD_AUTH_TOKEN"); v != "" {
 		cfg.Core.BeelzebubCloud.AuthToken = v
+	}
+	if v := os.Getenv("BEELZEBUB_MCP_DEPLOY_ENABLED"); v != "" {
+		parsed, err := parse("BEELZEBUB_MCP_DEPLOY_ENABLED", v)
+		if err != nil {
+			return err
+		}
+		cfg.Core.MCPDeploy.Enabled = parsed
+	}
+	if v := os.Getenv("BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN"); v != "" {
+		cfg.Core.MCPDeploy.AuthToken = v
 	}
 	return nil
 }
@@ -703,4 +714,23 @@ func gelAllFilesNameByDirName(dirName string) ([]string, error) {
 
 func readFileBytesByFilePath(filePath string) ([]byte, error) {
 	return os.ReadFile(filePath)
+}
+
+// envRefPattern matches a value that is exactly "${VAR}".
+var envRefPattern = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
+
+// EnvRef reports whether value is a "${VAR}" reference to an environment
+// variable that a service config may read. Only OPEN_AI_SECRET_KEY and names
+// ending in _API_KEY are allowed, so a service config cannot pull other
+// runtime secrets (e.g. BEELZEBUB_CLOUD_AUTH_TOKEN) and send them to its host.
+func EnvRef(value string) (name string, ok bool) {
+	m := envRefPattern.FindStringSubmatch(strings.TrimSpace(value))
+	if m == nil {
+		return "", false
+	}
+	name = m[1]
+	if name == "OPEN_AI_SECRET_KEY" || strings.HasSuffix(name, "_API_KEY") {
+		return name, true
+	}
+	return "", false
 }

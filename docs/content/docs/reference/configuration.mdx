@@ -24,6 +24,30 @@ All core settings are nested below `core`.
 | `beelzebub-cloud.uri` | string | empty | Cloud endpoint |
 | `beelzebub-cloud.auth-token` | string | empty | Cloud credential; prefer an environment secret |
 | `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Seconds between Cloud configuration polls; values less than or equal to zero use the default |
+| `mcp-deploy.enabled` | boolean | `false` | Enable the operator-only `beelzebub:deploy` MCP tool; requires `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | string | empty | Token every `beelzebub:deploy` call must send as `auth_token`; prefer an environment secret |
+
+### Runtime Deploy Tool
+
+`beelzebub:deploy` starts a new service from a YAML configuration without restarting the runtime. It is an operator feature: anyone who can call it can open listeners on the host. It is off by default and never declared in the shipped decoys.
+
+To use it, set `core.mcp-deploy.enabled: true` and a long random `auth-token` (or `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`), then declare the tool only on an MCP service bound to a management address, never on an internet-facing decoy:
+
+```yaml
+protocol: "mcp"
+address: "127.0.0.1:8001"
+description: "Beelzebub management"
+tools:
+  - name: "beelzebub:deploy"
+    description: "Deploy a honeypot service at runtime"
+    params:
+      - name: "config_yaml"
+        description: "Full service configuration in YAML"
+      - name: "auth_token"
+        description: "Deploy token"
+```
+
+A call without the right `auth_token` gets the tool's `handler` like any decoy tool, and the token is redacted from traces. Deployed services cannot reuse an address already in use (a wildcard host such as `:8080` covers every interface on that port) and cannot set `plugin.host`.
 
 ## Service Fields
 
@@ -105,7 +129,7 @@ MCP tools require a non-empty `name`. They may include `description`, a static `
 | `llmModel` | string | Non-empty model name required with an LLM command |
 | `host` | string | Provider endpoint, commonly used for Ollama |
 | `prompt` | string | System behavior for generated responses |
-| `openAISecretKey` | string | Compatibility field; use `OPEN_AI_SECRET_KEY` instead. A value of the form `${VAR}` is read from the environment; with a custom `host`, use that provider's variable, for example `${OPENROUTER_API_KEY}` |
+| `openAISecretKey` | string | Compatibility field; use `OPEN_AI_SECRET_KEY` instead. A value of exactly `${VAR}` is read from the environment when `VAR` is `OPEN_AI_SECRET_KEY` or ends in `_API_KEY`; with a custom `host`, use that provider's variable, for example `${OPENROUTER_API_KEY}` |
 | `inputValidationEnabled` / `outputValidationEnabled` | boolean | Enable the corresponding LLM safety check |
 | `inputValidationPrompt` / `outputValidationPrompt` | string | Prompt used by the corresponding safety check |
 | `rateLimitEnabled` | boolean | Enable per-client request limiting |

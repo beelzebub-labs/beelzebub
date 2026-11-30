@@ -135,7 +135,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 				SourcePort:    port,
 				ID:            uuid.New().String(),
 				Description:   servConf.Description,
-				Command:       fmt.Sprintf("%s|%s", request.Params.Name, request.Params.Arguments),
+				Command:       fmt.Sprintf("%s|%s", request.Params.Name, redactDeployToken(toolConfig.Name, request.Params.Arguments)),
 				CommandOutput: toolConfig.Handler,
 			})
 			return mcp.NewToolResultText(toolConfig.Handler), nil
@@ -227,6 +227,25 @@ func (mcpStrategy *MCPStrategy) Stop(servConf parser.BeelzebubServiceConfigurati
 	delete(mcpStrategy.servers, servConf.Address)
 	delete(mcpStrategy.listeners, servConf.Address)
 	return nil
+}
+
+// redactDeployToken hides auth_token in traces of beelzebub:deploy calls that
+// fall through to the decoy handler (deploy disabled or wrong token), so an
+// operator's real token is never written to logs.
+func redactDeployToken(toolName string, arguments any) any {
+	args, ok := arguments.(map[string]any)
+	if toolName != deployDeployToolName || !ok {
+		return arguments
+	}
+	if _, has := args["auth_token"]; !has {
+		return arguments
+	}
+	redacted := make(map[string]any, len(args))
+	for k, v := range args {
+		redacted[k] = v
+	}
+	redacted["auth_token"] = "[REDACTED]"
+	return redacted
 }
 
 func (mcpStrategy *MCPStrategy) handleDeploy(ctx context.Context, request mcp.CallToolRequest, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, host, port string) (*mcp.CallToolResult, error) {

@@ -267,8 +267,8 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 
 	key := cfg.Protocol + ":" + cfg.Address
 	for _, existing := range b.beelzebubServicesConfiguration {
-		if strings.TrimSpace(existing.Address) == cfg.Address {
-			return fmt.Errorf("service %s already exists (address in use by %s)", key, strings.ToLower(existing.Protocol))
+		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
+			return fmt.Errorf("service %s already exists (address %s in use by %s)", key, existing.Address, strings.ToLower(existing.Protocol))
 		}
 	}
 
@@ -284,6 +284,30 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 	b.beelzebubServicesConfiguration = append(b.beelzebubServicesConfiguration, cfg)
 	log.Infof("Deployed %s %s", strings.ToUpper(cfg.Protocol), cfg.Address)
 	return nil
+}
+
+// addressesOverlap reports whether two listen addresses would compete for the
+// same traffic. A wildcard host ("", 0.0.0.0, ::) overlaps every host on the
+// same port: BSD/macOS let a specific-IP bind succeed next to a wildcard one,
+// so relying on the OS to refuse the second bind is not enough.
+func addressesOverlap(a, b string) bool {
+	if a == b {
+		return true
+	}
+	hostA, portA, errA := net.SplitHostPort(a)
+	hostB, portB, errB := net.SplitHostPort(b)
+	if errA != nil || errB != nil || portA != portB {
+		return false
+	}
+	return hostA == hostB || isWildcardHost(hostA) || isWildcardHost(hostB)
+}
+
+func isWildcardHost(host string) bool {
+	if host == "" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsUnspecified()
 }
 
 func (b *Builder) startPrometheus() error {

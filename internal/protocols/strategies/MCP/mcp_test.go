@@ -488,8 +488,22 @@ func TestMCPStrategy_Init_DeployRequiresToken(t *testing.T) {
 
 	require.Len(t, tr.events, 2)
 	assert.Equal(t, "New MCP tool invocation", tr.events[0].Msg)
+	assert.NotContains(t, tr.events[0].Command, "wrong")
+	assert.Contains(t, tr.events[0].Command, "[REDACTED]")
 	assert.Equal(t, "Deployed honeypot via MCP", tr.events[1].Msg)
 	assert.NotContains(t, tr.events[1].Command, "s3cret")
+}
+
+func TestRedactDeployToken(t *testing.T) {
+	args := map[string]any{"config_yaml": "x", "auth_token": "s3cret"}
+	got := redactDeployToken(deployDeployToolName, args)
+	assert.Equal(t, map[string]any{"config_yaml": "x", "auth_token": "[REDACTED]"}, got)
+	assert.Equal(t, "s3cret", args["auth_token"], "input must not be mutated")
+
+	assert.Equal(t, args, redactDeployToken("tool:other", args))
+	noToken := map[string]any{"config_yaml": "x"}
+	assert.Equal(t, noToken, redactDeployToken(deployDeployToolName, noToken))
+	assert.Equal(t, "raw", redactDeployToken(deployDeployToolName, "raw"))
 }
 
 func TestMCPStrategy_Init_InvokesToolHandler(t *testing.T) {

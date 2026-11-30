@@ -19,6 +19,7 @@ core:
   # Operator-only beelzebub:deploy MCP tool. Keep it off on public decoys.
   # When enabled, declare the tool (params: config_yaml, auth_token) only on an
   # MCP service bound to a management address, never on an internet-facing one.
+  # Prefer BEELZEBUB_MCP_DEPLOY_ENABLED / BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN.
   mcp-deploy:
     enabled: false
     auth-token: ""

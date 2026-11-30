@@ -146,11 +146,9 @@ func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
 }
 
 // openAIKeyEnvRef is the placeholder an operator writes in openAISecretKey to
-// explicitly send OPEN_AI_SECRET_KEY to a custom host. Any other variable can
-// be referenced the same way, e.g. "${OPENROUTER_API_KEY}".
+// explicitly send OPEN_AI_SECRET_KEY to a custom host. Provider keys can be
+// referenced the same way, e.g. "${OPENROUTER_API_KEY}" (see parser.EnvRef).
 const openAIKeyEnvRef = "${OPEN_AI_SECRET_KEY}"
-
-var envRefPattern = regexp.MustCompile(`^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$`)
 
 // resolveOpenAIKey decides which key is sent to host. OPEN_AI_SECRET_KEY is an
 // OpenAI credential, so it is used implicitly only for the default OpenAI
@@ -160,8 +158,8 @@ func resolveOpenAIKey(configKey, host string) string {
 	envKey := os.Getenv("OPEN_AI_SECRET_KEY")
 
 	// An explicit "${VAR}" reference always resolves to that variable.
-	if m := envRefPattern.FindStringSubmatch(strings.TrimSpace(configKey)); m != nil {
-		return os.Getenv(m[1])
+	if name, ok := parser.EnvRef(configKey); ok {
+		return os.Getenv(name)
 	}
 
 	if isDefaultOpenAIHost(host) && envKey != "" {
