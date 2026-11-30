@@ -147,27 +147,44 @@ func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
 }
 
 // openAIKeyEnvRef is the placeholder an operator writes in openAISecretKey to
-// explicitly send OPEN_AI_SECRET_KEY to a custom host. Provider keys can be
-// referenced the same way, e.g. "${OPENROUTER_API_KEY}" (see parser.EnvRef).
+// read OPEN_AI_SECRET_KEY explicitly. Provider keys can be referenced the same
+// way, e.g. "${OPENROUTER_API_KEY}" (see parser.EnvRef).
 const openAIKeyEnvRef = "${OPEN_AI_SECRET_KEY}"
 
-// resolveOpenAIKey decides which key is sent to host. OPEN_AI_SECRET_KEY is an
-// OpenAI credential, so it is used implicitly only for the default OpenAI
-// endpoint. Any other host gets the key written in the service config, or an
-// env var only when the config names it explicitly with "${VAR}".
+// resolveOpenAIKey decides which key is sent to the LLM host.
+//
+//  1. An explicit "${VAR}" reference (allowlisted by parser.EnvRef) wins when
+//     VAR is set, so a provider-specific key never gets replaced by the
+//     OpenAI one.
+//  2. Otherwise the historical behaviour is kept: OPEN_AI_SECRET_KEY, when
+//     set, overrides the configured key for any host. Sending it to a custom
+//     host is deprecated and reported by the LLM validator.
 func resolveOpenAIKey(configKey, host string) string {
-	envKey := os.Getenv("OPEN_AI_SECRET_KEY")
-
-	// An explicit "${VAR}" reference always resolves to that variable.
 	if name, ok := parser.EnvRef(configKey); ok {
-		return os.Getenv(name)
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+		// An unset reference is not a key: never send the "${VAR}" text.
+		configKey = ""
 	}
 
-	if isDefaultOpenAIHost(host) && envKey != "" {
+	if envKey := os.Getenv("OPEN_AI_SECRET_KEY"); envKey != "" {
 		return envKey
 	}
 
 	return configKey
+}
+
+// sendsEnvKeyToCustomHost reports the deprecated case where OPEN_AI_SECRET_KEY
+// is sent implicitly to a host other than the default OpenAI endpoint.
+func sendsEnvKeyToCustomHost(configKey, host string) bool {
+	if isDefaultOpenAIHost(host) || os.Getenv("OPEN_AI_SECRET_KEY") == "" {
+		return false
+	}
+	if name, ok := parser.EnvRef(configKey); ok {
+		return name != "OPEN_AI_SECRET_KEY" && os.Getenv(name) == ""
+	}
+	return true
 }
 
 // isDefaultOpenAIHost reports whether host is empty or an https URL on

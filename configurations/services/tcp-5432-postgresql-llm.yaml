@@ -10,9 +10,6 @@ deadlineTimeoutSeconds: 120
 serverName: "pg-master"
 plugin:
   llmProvider: "openai"
-  host: "https://openrouter.ai/api/v1/chat/completions"
-  llmModel: "openai/gpt-4o"
-  # OpenRouter key, read from the environment. Do not put an OpenAI key here:
-  # OPEN_AI_SECRET_KEY is sent only to the default OpenAI endpoint.
-  openAISecretKey: "${OPENROUTER_API_KEY}"
+  llmModel: "gpt-4o"
+  openAISecretKey: "sk-proj-YOUR_KEY_HERE"
   prompt: "You are simulating a PostgreSQL 15.3 server. Respond to incoming TCP data as a PostgreSQL server would, using the PostgreSQL wire protocol format where possible. Be concise and realistic."

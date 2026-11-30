@@ -1025,18 +1025,19 @@ func TestResolveOpenAIKey(t *testing.T) {
 		host      string
 		want      string
 	}{
+		// Historical behaviour, unchanged: OPEN_AI_SECRET_KEY overrides the config key.
 		{"default host, env wins", "env-key", "cfg-key", "", "env-key"},
 		{"explicit openai endpoint, env wins", "env-key", "cfg-key", openAIEndpoint, "env-key"},
 		{"default host, no env", "", "cfg-key", "", "cfg-key"},
-		{"custom host never gets env implicitly", "env-key", "", custom, ""},
-		{"custom host uses config key", "env-key", "cfg-key", custom, "cfg-key"},
-		{"custom host opts in to env", "env-key", openAIKeyEnvRef, custom, "env-key"},
-		{"opt-in with env unset", "", openAIKeyEnvRef, custom, ""},
-		{"opt-in on default host", "env-key", openAIKeyEnvRef, "", "env-key"},
-		{"custom host with provider-specific var", "env-key", "${OTHER_PROVIDER_API_KEY}", custom, "other-key"},
-		{"provider-specific var unset", "env-key", "${UNSET_PROVIDER_API_KEY}", custom, ""},
-		{"not a full reference stays literal", "env-key", "pre-${OTHER_PROVIDER_API_KEY}", custom, "pre-${OTHER_PROVIDER_API_KEY}"},
-		{"non-allowlisted var is not expanded", "env-key", "${BEELZEBUB_CLOUD_AUTH_TOKEN}", custom, "${BEELZEBUB_CLOUD_AUTH_TOKEN}"},
+		{"custom host, env still wins (deprecated)", "env-key", "cfg-key", custom, "env-key"},
+		{"custom host, no env", "", "cfg-key", custom, "cfg-key"},
+		// Explicit references.
+		{"provider reference wins over env", "env-key", "${OTHER_PROVIDER_API_KEY}", custom, "other-key"},
+		{"openai reference", "env-key", openAIKeyEnvRef, custom, "env-key"},
+		{"unset reference falls back to env", "env-key", "${UNSET_PROVIDER_API_KEY}", custom, "env-key"},
+		{"unset reference and no env is empty", "", "${UNSET_PROVIDER_API_KEY}", custom, ""},
+		{"partial reference stays literal", "", "pre-${OTHER_PROVIDER_API_KEY}", custom, "pre-${OTHER_PROVIDER_API_KEY}"},
+		{"non-allowlisted var is not expanded", "", "${BEELZEBUB_CLOUD_AUTH_TOKEN}", custom, "${BEELZEBUB_CLOUD_AUTH_TOKEN}"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1049,14 +1050,33 @@ func TestResolveOpenAIKey(t *testing.T) {
 	}
 }
 
-// The env key must not reach a custom host unless the config opts in.
-func TestExecuteModelCustomHostDoesNotReceiveEnvKey(t *testing.T) {
+func TestSendsEnvKeyToCustomHost(t *testing.T) {
 	const custom = "https://llm.example.test/v1/chat/completions"
 	t.Setenv("OPEN_AI_SECRET_KEY", "env-key")
+	t.Setenv("OTHER_PROVIDER_API_KEY", "other-key")
+	t.Setenv("UNSET_PROVIDER_API_KEY", "")
+
+	assert.True(t, sendsEnvKeyToCustomHost("cfg-key", custom))
+	assert.True(t, sendsEnvKeyToCustomHost("", custom))
+	assert.True(t, sendsEnvKeyToCustomHost("${UNSET_PROVIDER_API_KEY}", custom))
+	assert.False(t, sendsEnvKeyToCustomHost("${OTHER_PROVIDER_API_KEY}", custom))
+	assert.False(t, sendsEnvKeyToCustomHost(openAIKeyEnvRef, custom), "explicit opt-in")
+	assert.False(t, sendsEnvKeyToCustomHost("cfg-key", ""))
+	assert.False(t, sendsEnvKeyToCustomHost("cfg-key", openAIEndpoint))
+
+	t.Setenv("OPEN_AI_SECRET_KEY", "")
+	assert.False(t, sendsEnvKeyToCustomHost("cfg-key", custom))
+}
+
+// A provider reference must reach its host instead of the OpenAI env key.
+func TestExecuteModelCustomHostReceivesProviderKey(t *testing.T) {
+	const custom = "https://llm.example.test/v1/chat/completions"
+	t.Setenv("OPEN_AI_SECRET_KEY", "env-key")
+	t.Setenv("OTHER_PROVIDER_API_KEY", "provider-key")
 
 	hp := InitLLMHoneypot(LLMHoneypot{
 		Histories: make([]Message, 0),
-		OpenAIKey: "cfg-key",
+		OpenAIKey: "${OTHER_PROVIDER_API_KEY}",
 		Protocol:  tracer.SSH,
 		Model:     "gpt-4o",
 		Provider:  OpenAI,
@@ -1073,7 +1093,7 @@ func TestExecuteModelCustomHostDoesNotReceiveEnvKey(t *testing.T) {
 
 	_, err := hp.ExecuteModel("ls", "127.0.0.1")
 	assert.NoError(t, err)
-	assert.Equal(t, "Bearer cfg-key", auth)
+	assert.Equal(t, "Bearer provider-key", auth)
 }
 
 func TestIsDefaultOpenAIHost(t *testing.T) {
