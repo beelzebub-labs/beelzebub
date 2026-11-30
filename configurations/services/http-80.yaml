@@ -312,4 +312,6 @@ plugin:
   llmProvider: "openai"
   host: "https://openrouter.ai/api/v1/chat/completions"
   llmModel: "gpt-4o"
-  openAISecretKey: "${OPEN_AI_SECRET_KEY}"
+  # OpenRouter key, read from the environment. Do not put an OpenAI key here:
+  # OPEN_AI_SECRET_KEY is sent only to the default OpenAI endpoint.
+  openAISecretKey: "${OPENROUTER_API_KEY}"
