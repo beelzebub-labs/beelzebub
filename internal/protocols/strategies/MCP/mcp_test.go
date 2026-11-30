@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -389,13 +390,106 @@ func TestMCPStrategy_handleDeploy_ConfigYAMLNotString(t *testing.T) {
 	assert.Contains(t, result.Content[0].(mcp.TextContent).Text, "config_yaml must be a string")
 }
 
-func TestMCPStrategy_SetDeployFn(t *testing.T) {
+func TestMCPStrategy_EnableDeploy(t *testing.T) {
 	strategy := &MCPStrategy{}
 	assert.Nil(t, strategy.deployFn)
 
 	fn := func(cfg parser.BeelzebubServiceConfiguration) error { return nil }
-	strategy.SetDeployFn(fn)
+	strategy.EnableDeploy(fn, "s3cret")
 	assert.NotNil(t, strategy.deployFn)
+	assert.Equal(t, "s3cret", strategy.deployToken)
+}
+
+func TestMCPStrategy_deployAuthorized(t *testing.T) {
+	fn := func(cfg parser.BeelzebubServiceConfiguration) error { return nil }
+	req := func(args any) mcp.CallToolRequest {
+		r := mcp.CallToolRequest{}
+		r.Params.Arguments = args
+		return r
+	}
+
+	enabled := &MCPStrategy{}
+	enabled.EnableDeploy(fn, "s3cret")
+	assert.True(t, enabled.deployAuthorized(req(map[string]any{"auth_token": "s3cret"})))
+	assert.False(t, enabled.deployAuthorized(req(map[string]any{"auth_token": "wrong"})))
+	assert.False(t, enabled.deployAuthorized(req(map[string]any{})))
+	assert.False(t, enabled.deployAuthorized(req(map[string]any{"auth_token": 42})))
+	assert.False(t, enabled.deployAuthorized(req("not a map")))
+
+	noToken := &MCPStrategy{}
+	noToken.EnableDeploy(fn, "")
+	assert.False(t, noToken.deployAuthorized(req(map[string]any{"auth_token": ""})))
+
+	assert.False(t, (&MCPStrategy{}).deployAuthorized(req(map[string]any{"auth_token": "s3cret"})))
+}
+
+// Calls without the right token must never reach deployFn: they get the
+// decoy handler like any other tool. Valid calls deploy and the token is not
+// written to the trace.
+func TestMCPStrategy_Init_DeployRequiresToken(t *testing.T) {
+	var deployed []parser.BeelzebubServiceConfiguration
+	strategy := &MCPStrategy{}
+	strategy.EnableDeploy(func(cfg parser.BeelzebubServiceConfiguration) error {
+		deployed = append(deployed, cfg)
+		return nil
+	}, "s3cret")
+	tr := &mockTracer{}
+	config := parser.BeelzebubServiceConfiguration{
+		Address:     "127.0.0.1:0",
+		Description: "deploy auth test",
+		Protocol:    "mcp",
+		Tools: []parser.Tool{{
+			Name:    deployDeployToolName,
+			Handler: "decoy response",
+			Params: []parser.Param{
+				{Name: "config_yaml", Description: "config"},
+				{Name: "auth_token", Description: "token"},
+			},
+		}},
+	}
+	require.NoError(t, strategy.Init(config, tr))
+	defer strategy.StopAll()
+
+	ts := httptest.NewServer(strategy.servers[config.Address])
+	defer ts.Close()
+	post := func(body string, session string) string {
+		req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", bytes.NewBufferString(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if session != "" {
+			req.Header.Set("Mcp-Session-Id", session)
+		}
+		resp, err := ts.Client().Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		if session == "" {
+			_, _ = io.Copy(io.Discard, resp.Body)
+			return resp.Header.Get("Mcp-Session-Id")
+		}
+		b, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return string(b)
+	}
+	session := post(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+mcp.LATEST_PROTOCOL_VERSION+`","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`, "")
+	require.NotEmpty(t, session)
+
+	call := func(id int, token string) string {
+		return post(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":{"name":"%s","arguments":{"config_yaml":"protocol: ssh\naddress: \":2222\"\n","auth_token":"%s"}}}`, id, deployDeployToolName, token), session)
+	}
+
+	body := call(2, "wrong")
+	assert.Contains(t, body, "decoy response")
+	assert.Empty(t, deployed)
+
+	body = call(3, "s3cret")
+	assert.Contains(t, body, "deployed ssh honeypot")
+	require.Len(t, deployed, 1)
+
+	require.Len(t, tr.events, 2)
+	assert.Equal(t, "New MCP tool invocation", tr.events[0].Msg)
+	assert.Equal(t, "Deployed honeypot via MCP", tr.events[1].Msg)
+	assert.NotContains(t, tr.events[1].Command, "s3cret")
 }
 
 func TestMCPStrategy_Init_InvokesToolHandler(t *testing.T) {

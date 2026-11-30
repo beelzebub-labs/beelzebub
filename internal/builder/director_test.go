@@ -66,6 +66,7 @@ func TestBeelzebubCloudStrategy_SendEventError(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			BeelzebubCloud: parser.BeelzebubCloud{
 				Enabled:   true,
@@ -99,6 +100,7 @@ func TestBeelzebubCloudStrategy_SendEventSuccess(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			BeelzebubCloud: parser.BeelzebubCloud{
 				Enabled:   true,

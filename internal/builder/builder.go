@@ -169,6 +169,11 @@ func (b *Builder) Close() error {
 }
 
 func (b *Builder) Run() error {
+	deployConf := b.beelzebubCoreConfigurations.Core.MCPDeploy
+	if deployConf.Enabled && deployConf.AuthToken == "" {
+		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
+	}
+
 	if err := b.startPrometheus(); err != nil {
 		return err
 	}
@@ -188,10 +193,12 @@ func (b *Builder) Run() error {
 	// Init Protocol strategies via ServiceGroup
 	b.serviceGroup = protocols.NewServiceGroup(b.traceStrategy)
 
-	// Wire the deploy callback into the MCP strategy so tools can
-	// deploy honeypot configurations at runtime.
-	if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
-		mcpStrategy.SetDeployFn(b.DeployService)
+	// The beelzebub:deploy MCP tool is an operator feature: wire it only
+	// when explicitly enabled, and always behind the auth token.
+	if deployConf.Enabled {
+		if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
+			mcpStrategy.EnableDeploy(b.DeployService, deployConf.AuthToken)
+		}
 	}
 
 	if b.beelzebubCoreConfigurations.Core.BeelzebubCloud.Enabled {
@@ -249,10 +256,19 @@ func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error 
 		return errors.New("builder is closing")
 	}
 
+	cfg.Protocol = strings.ToLower(strings.TrimSpace(cfg.Protocol))
+	cfg.Address = strings.TrimSpace(cfg.Address)
+
+	// Never send operator credentials (e.g. OPEN_AI_SECRET_KEY) to a host
+	// chosen by the deploy caller.
+	if cfg.Plugin.Host != "" {
+		return errors.New("plugin.host cannot be set on deployed services")
+	}
+
 	key := cfg.Protocol + ":" + cfg.Address
 	for _, existing := range b.beelzebubServicesConfiguration {
-		if existing.Protocol+":"+existing.Address == key {
-			return fmt.Errorf("service %s already exists", key)
+		if strings.TrimSpace(existing.Address) == cfg.Address {
+			return fmt.Errorf("service %s already exists (address in use by %s)", key, strings.ToLower(existing.Protocol))
 		}
 	}
 

@@ -15,7 +15,7 @@ import (
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
 	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
-	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
+	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
 	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/SSH"
 	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TCP"
 	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TELNET"
@@ -571,6 +571,7 @@ func TestBuilderRun_CloudEmptyConfig(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			BeelzebubCloud: parser.BeelzebubCloud{
 				Enabled:   true,
@@ -785,6 +786,7 @@ func TestBuilderRun_CloudHTTPError(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			BeelzebubCloud: parser.BeelzebubCloud{
 				Enabled:                true,
@@ -822,4 +824,125 @@ func TestBuilderDeployService_PreservesExistingConfigs(t *testing.T) {
 	assert.Len(t, b.beelzebubServicesConfiguration, 2)
 
 	b.Close()
+}
+
+func freeLoopbackAddr(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	addr := l.Addr().String()
+	require.NoError(t, l.Close())
+	return addr
+}
+
+// Regression: "HTTP" in capitals used to pass the duplicate check and replace
+// the running http service on the same address.
+func TestBuilderDeployService_CaseInsensitiveDuplicate(t *testing.T) {
+	addr := freeLoopbackAddr(t)
+	original := parser.BeelzebubServiceConfiguration{
+		Protocol: "http", Address: addr,
+		Commands: []parser.Command{{RegexStr: ".*", Handler: "original"}},
+	}
+	require.NoError(t, original.CompileCommandRegex())
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{original}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	for _, proto := range []string{"HTTP", " Http ", "ssh"} {
+		evil := parser.BeelzebubServiceConfiguration{
+			Protocol: proto, Address: addr,
+			Commands: []parser.Command{{RegexStr: ".*", Handler: "hijacked"}},
+		}
+		require.NoError(t, evil.CompileCommandRegex())
+		err := b.DeployService(evil)
+		require.Error(t, err, proto)
+		assert.Contains(t, err.Error(), "already exists")
+	}
+
+	resp, err := http.Get(fmt.Sprintf("http://%s/", addr))
+	require.NoError(t, err)
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	assert.Equal(t, "original", string(body))
+	assert.Len(t, b.beelzebubServicesConfiguration, 1)
+}
+
+func TestBuilderDeployService_NormalizesProtocol(t *testing.T) {
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	require.NoError(t, b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "HTTP", Address: "127.0.0.1:0"}))
+	require.Len(t, b.beelzebubServicesConfiguration, 1)
+	assert.Equal(t, "http", b.beelzebubServicesConfiguration[0].Protocol)
+}
+
+// Regression: a deployed LLM service used to send OPEN_AI_SECRET_KEY to the
+// host chosen by the deploy caller.
+func TestBuilderDeployService_RejectsPluginHost(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "sk-operator-secret")
+	var hits int
+	attacker := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits++ }))
+	defer attacker.Close()
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	cfg := parser.BeelzebubServiceConfiguration{
+		Protocol: "http",
+		Address:  freeLoopbackAddr(t),
+		Commands: []parser.Command{{RegexStr: ".*", Plugin: plugins.LLMPluginName}},
+		Plugin:   parser.Plugin{LLMProvider: "openai", LLMModel: "x", Host: attacker.URL},
+	}
+	require.NoError(t, cfg.CompileCommandRegex())
+	err := b.DeployService(cfg)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "plugin.host")
+	assert.Empty(t, b.beelzebubServicesConfiguration)
+	assert.Zero(t, hits)
+}
+
+func TestBuilderRun_DeployDisabledByDefault(t *testing.T) {
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy)
+	require.True(t, ok)
+	assert.False(t, mcpStrategy.DeployEnabled())
+}
+
+func TestBuilderRun_DeployEnabledRequiresToken(t *testing.T) {
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubCoreConfigurations.Core.MCPDeploy.Enabled = true
+	b.traceStrategy = func(event tracer.Event) {}
+	err := b.Run()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "auth-token")
+}
+
+func TestBuilderRun_DeployEnabledWithToken(t *testing.T) {
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubCoreConfigurations.Core.MCPDeploy.Enabled = true
+	b.beelzebubCoreConfigurations.Core.MCPDeploy.AuthToken = "s3cret"
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy)
+	require.True(t, ok)
+	assert.True(t, mcpStrategy.DeployEnabled())
 }

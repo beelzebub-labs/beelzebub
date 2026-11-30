@@ -2,6 +2,7 @@ package MCP
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"net"
@@ -24,13 +25,38 @@ type remoteAddrCtxKey struct{}
 type DeployFunc func(cfg parser.BeelzebubServiceConfiguration) error
 
 type MCPStrategy struct {
-	servers   map[string]*server.StreamableHTTPServer
-	listeners map[string]net.Listener
-	deployFn  DeployFunc
+	servers     map[string]*server.StreamableHTTPServer
+	listeners   map[string]net.Listener
+	deployFn    DeployFunc
+	deployToken string
 }
 
-func (mcpStrategy *MCPStrategy) SetDeployFn(fn DeployFunc) {
+// EnableDeploy turns on the operator-only beelzebub:deploy tool. Calls are
+// honoured only when they carry authToken in the auth_token argument; any
+// other call is answered like an ordinary decoy tool.
+func (mcpStrategy *MCPStrategy) EnableDeploy(fn DeployFunc, authToken string) {
 	mcpStrategy.deployFn = fn
+	mcpStrategy.deployToken = authToken
+}
+
+// DeployEnabled reports whether the deploy tool is wired with a token.
+func (mcpStrategy *MCPStrategy) DeployEnabled() bool {
+	return mcpStrategy.deployFn != nil && mcpStrategy.deployToken != ""
+}
+
+func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bool {
+	if !mcpStrategy.DeployEnabled() {
+		return false
+	}
+	args, ok := request.Params.Arguments.(map[string]any)
+	if !ok {
+		return false
+	}
+	token, ok := args["auth_token"].(string)
+	if !ok {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(token), []byte(mcpStrategy.deployToken)) == 1
 }
 
 func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
@@ -96,7 +122,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 		mcpServer.AddTool(tool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			host, port, _ := net.SplitHostPort(ctx.Value(remoteAddrCtxKey{}).(string))
 
-			if toolConfig.Name == deployDeployToolName && mcpStrategy.deployFn != nil {
+			if toolConfig.Name == deployDeployToolName && mcpStrategy.deployAuthorized(request) {
 				return mcpStrategy.handleDeploy(ctx, request, servConf, tr, host, port)
 			}
 
@@ -242,15 +268,16 @@ func (mcpStrategy *MCPStrategy) handleDeploy(ctx context.Context, request mcp.Ca
 	}
 
 	tr.TraceEvent(tracer.Event{
-		Msg:           "Deployed honeypot via MCP",
-		Protocol:      tracer.MCP.String(),
-		Status:        tracer.Stateless.String(),
-		RemoteAddr:    remoteAddr,
-		SourceIp:      host,
-		SourcePort:    port,
-		ID:            uuid.New().String(),
-		Description:   servConf.Description,
-		Command:       fmt.Sprintf("%s|%s", request.Params.Name, request.Params.Arguments),
+		Msg:         "Deployed honeypot via MCP",
+		Protocol:    tracer.MCP.String(),
+		Status:      tracer.Stateless.String(),
+		RemoteAddr:  remoteAddr,
+		SourceIp:    host,
+		SourcePort:  port,
+		ID:          uuid.New().String(),
+		Description: servConf.Description,
+		// Log only the deployed config: the arguments also carry auth_token.
+		Command:       fmt.Sprintf("%s|config_yaml=%s", request.Params.Name, configYAML),
 		CommandOutput: fmt.Sprintf("deployed %s on %s", cfg.Protocol, cfg.Address),
 	})
 

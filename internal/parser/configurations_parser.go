@@ -25,7 +25,15 @@ type BeelzebubCoreConfigurations struct {
 		Tracings       Tracings       `yaml:"tracings"`
 		Prometheus     Prometheus     `yaml:"prometheus"`
 		BeelzebubCloud BeelzebubCloud `yaml:"beelzebub-cloud"`
+		MCPDeploy      MCPDeploy      `yaml:"mcp-deploy"`
 	}
+}
+
+// MCPDeploy controls the operator-only beelzebub:deploy MCP tool.
+// It is disabled by default; when enabled, every call must carry AuthToken.
+type MCPDeploy struct {
+	Enabled   bool   `yaml:"enabled"`
+	AuthToken string `yaml:"auth-token"`
 }
 
 // Logging is the struct that contains the configurations of the logging

@@ -252,6 +252,7 @@ func TestBuilderClose_CloudAndRabbitMQ(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
@@ -291,6 +292,7 @@ func TestBuilderRun_CloudWithValidConfig(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			BeelzebubCloud: parser.BeelzebubCloud{
 				Enabled:                true,
@@ -398,6 +400,7 @@ func TestBuilderCloud_CallbackInvoked(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			BeelzebubCloud: parser.BeelzebubCloud{
 				Enabled:                true,
@@ -486,6 +489,7 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 			Tracings       parser.Tracings       `yaml:"tracings"`
 			Prometheus     parser.Prometheus     `yaml:"prometheus"`
 			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
 		}{
 			Tracings: parser.Tracings{
 				RabbitMQ: parser.RabbitMQ{
