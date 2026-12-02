@@ -166,9 +166,12 @@ func buildConfigMap(configs []parser.BeelzebubServiceConfiguration) map[string]p
 	return m
 }
 
+// hashConfig is a test seam for injecting HashCode failures.
+var hashConfig = parser.BeelzebubServiceConfiguration.HashCode
+
 func configChanged(oldCfg, newCfg parser.BeelzebubServiceConfiguration) bool {
-	oldHash, err1 := oldCfg.HashCode()
-	newHash, err2 := newCfg.HashCode()
+	oldHash, err1 := hashConfig(oldCfg)
+	newHash, err2 := hashConfig(newCfg)
 	if err1 != nil || err2 != nil {
 		return true
 	}

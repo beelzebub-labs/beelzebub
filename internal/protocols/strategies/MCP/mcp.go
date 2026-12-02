@@ -59,6 +59,9 @@ func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bo
 	return subtle.ConstantTimeCompare([]byte(token), []byte(mcpStrategy.deployToken)) == 1
 }
 
+// listenTCP is a test seam for injecting listener failures.
+var listenTCP = net.Listen
+
 func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
 	if oldServer, ok := mcpStrategy.servers[servConf.Address]; ok {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -154,7 +157,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	mux.Handle("/mcp", httpServer)
 	httpSrv.Handler = mux
 
-	listener, err := net.Listen("tcp", servConf.Address)
+	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
 		return fmt.Errorf("error binding MCP server on %s: %w", servConf.Address, err)
 	}

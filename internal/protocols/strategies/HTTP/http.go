@@ -21,6 +21,9 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
+// listenTCP is a test seam for injecting listener failures.
+var listenTCP = net.Listen
+
 type HTTPStrategy struct {
 	servers   map[string]*http.Server
 	listeners map[string]net.Listener
@@ -54,7 +57,7 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 		Handler: serverMux,
 	}
 
-	listener, err := net.Listen("tcp", servConf.Address)
+	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
 		return fmt.Errorf("error binding HTTP server on %s: %w", servConf.Address, err)
 	}

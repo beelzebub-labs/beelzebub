@@ -41,6 +41,9 @@ func (l *readyListener) Accept() (net.Conn, error) {
 	return l.Listener.Accept()
 }
 
+// serveSSH is a test seam for injecting Serve failures.
+var serveSSH = (*ssh.Server).Serve
+
 func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
 	sshStrategy.serversMu.RLock()
 	oldServer, ok := sshStrategy.servers[servConf.Address]
@@ -92,7 +95,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 
 	go func() {
 		defer readyOnce.Do(func() { close(ready) })
-		err := server.Serve(&readyListener{Listener: ln, ready: ready, readyOnce: readyOnce})
+		err := serveSSH(server, &readyListener{Listener: ln, ready: ready, readyOnce: readyOnce})
 		if err != nil {
 			if errors.Is(err, ssh.ErrServerClosed) {
 				log.Debugf("SSH server on %s stopped: %s", servConf.Address, err.Error())

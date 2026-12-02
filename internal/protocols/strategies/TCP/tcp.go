@@ -144,7 +144,7 @@ func applyPatches(buf []byte, patches []parser.Patch) []byte {
 				continue
 			}
 			randomBytes := make([]byte, p.Length)
-			if _, err := rand.Read(randomBytes); err != nil {
+			if _, err := randRead(randomBytes); err != nil {
 				log.Errorf("random patch: crypto/rand read failed: %v", err)
 			} else {
 				copy(out[p.Offset:p.Offset+p.Length], randomBytes)
@@ -230,14 +230,14 @@ func newTLSCertificateState(servConf parser.BeelzebubServiceConfiguration) (*tls
 }
 
 func loadTLSKeyPair(certPath, keyPath string) (*tls.Certificate, error) {
-	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
+	cert, err := loadX509KeyPair(certPath, keyPath)
 	if err != nil {
 		return nil, fmt.Errorf("loading TLS certificate and key: %w", err)
 	}
 	if len(cert.Certificate) == 0 {
 		return nil, errors.New("loading TLS certificate and key: certificate chain is empty")
 	}
-	cert.Leaf, err = x509.ParseCertificate(cert.Certificate[0])
+	cert.Leaf, err = parseCertificate(cert.Certificate[0])
 	if err != nil {
 		return nil, fmt.Errorf("parsing TLS leaf certificate: %w", err)
 	}
@@ -252,12 +252,12 @@ func generateSelfSignedCert(commonName string) (*tls.Certificate, error) {
 	if commonName == "" {
 		commonName = "localhost"
 	}
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := generateECDSAKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return nil, err
 	}
 	serialLimit := new(big.Int).Lsh(big.NewInt(1), 128)
-	serialNumber, err := rand.Int(rand.Reader, serialLimit)
+	serialNumber, err := randInt(rand.Reader, serialLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -277,12 +277,12 @@ func generateSelfSignedCert(commonName string) (*tls.Certificate, error) {
 	} else {
 		template.DNSNames = []string{commonName}
 	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	der, err := createCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
 		return nil, err
 	}
 	// Populate Leaf so callers can check NotAfter without re-parsing the DER.
-	leaf, err := x509.ParseCertificate(der)
+	leaf, err := parseCertificate(der)
 	if err != nil {
 		return nil, err
 	}
@@ -290,6 +290,17 @@ func generateSelfSignedCert(commonName string) (*tls.Certificate, error) {
 }
 
 var listenTCP = net.Listen
+
+// Test seams for injecting crypto and certificate failures. They default to
+// the standard library implementations.
+var (
+	randRead          = rand.Read
+	randInt           = rand.Int
+	generateECDSAKey  = ecdsa.GenerateKey
+	createCertificate = x509.CreateCertificate
+	parseCertificate  = x509.ParseCertificate
+	loadX509KeyPair   = tls.LoadX509KeyPair
+)
 
 func (tcpStrategy *TCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
 	if tcpStrategy.Sessions == nil {

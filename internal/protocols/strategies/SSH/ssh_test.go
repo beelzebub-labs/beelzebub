@@ -966,13 +966,16 @@ func TestSSHStrategy_Stop_ShutdownError(t *testing.T) {
 	server := &ssh.Server{
 		Handler: ssh.Handler(func(s ssh.Session) {}),
 	}
+	// Wait until Serve tracks the listener (first Accept) instead of sleeping:
+	// host-key generation can take longer than a fixed delay under -race.
+	ready := make(chan struct{})
 	go func() {
-		server.Serve(failL)
+		server.Serve(&readyListener{Listener: failL, ready: ready, readyOnce: &sync.Once{}})
 	}()
-	time.Sleep(50 * time.Millisecond)
 
 	strategy := &SSHStrategy{}
 	strategy.servers = map[string]*ssh.Server{"test:0": server}
+	strategy.serverReady = map[string]<-chan struct{}{"test:0": ready}
 
 	servConf := parser.BeelzebubServiceConfiguration{
 		Address: "test:0",

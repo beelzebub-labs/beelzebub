@@ -125,9 +125,6 @@ func (r *connReader) nextFramed() ([]byte, error) {
 		return r.nextVarintLengthFrame()
 	}
 
-	if f.LengthOffset > maxFrameSize-f.LengthSize {
-		return nil, errInvalidFrame
-	}
 	headerEnd := f.LengthOffset + f.LengthSize
 	if err := r.fillUntil(headerEnd); err != nil {
 		return r.takeBuffer(), err
@@ -262,9 +259,6 @@ func (r *connReader) nextOpportunistic(commands []parser.Command) ([]byte, error
 		// io.EOF must still be processed.
 		if err := r.fill(); err != nil && len(r.buf) == 0 {
 			return nil, err
-		}
-		if len(r.buf) > maxOpportunisticBufferSize {
-			return nil, errOpportunisticBufferExceeded
 		}
 	}
 	for !matchesAny(r.buf, commands, r.wireEncoding) {
