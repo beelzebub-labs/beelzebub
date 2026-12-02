@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -54,6 +55,11 @@ type BeelzebubCloud struct {
 	ctx             context.Context
 	cancel          context.CancelFunc
 	onChange        OnConfigChanged
+
+	// warnedMu guards warned, the configs whose validation issues were
+	// already logged, so each poll does not repeat the same warning.
+	warnedMu sync.Mutex
+	warned   map[string]struct{}
 }
 
 type HoneypotConfigResponseDTO struct {
@@ -148,6 +154,7 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 
 	var servicesConfiguration = make([]parser.BeelzebubServiceConfiguration, 0)
 	var localHashBuilder strings.Builder
+	warnedNow := make(map[string]struct{})
 
 	for _, honeypotConfig := range honeypotsConfig {
 		var honeypotsConfig parser.BeelzebubServiceConfiguration
@@ -173,8 +180,12 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 					}
 				}
 			}
-			log.Warnf("cloud service config %s %s (id %s) has validation issues, loading it anyway: %s",
-				honeypotsConfig.Protocol, honeypotsConfig.Address, honeypotConfig.ID, strings.Join(messages, "; "))
+			key := honeypotConfig.ID + "\x00" + honeypotConfig.Config
+			warnedNow[key] = struct{}{}
+			if !beelzebubCloud.alreadyWarned(key) {
+				log.Warnf("cloud service config %s %s (id %s) has validation issues, loading it anyway: %s",
+					honeypotsConfig.Protocol, honeypotsConfig.Address, honeypotConfig.ID, strings.Join(messages, "; "))
+			}
 		}
 		servicesConfiguration = append(servicesConfiguration, honeypotsConfig)
 
@@ -186,7 +197,20 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 
 	}
 
+	beelzebubCloud.warnedMu.Lock()
+	beelzebubCloud.warned = warnedNow
+	beelzebubCloud.warnedMu.Unlock()
+
 	return servicesConfiguration, localHashBuilder.String(), nil
+}
+
+// alreadyWarned reports whether the last successful fetch already logged the
+// validation issues of the config identified by key.
+func (beelzebubCloud *BeelzebubCloud) alreadyWarned(key string) bool {
+	beelzebubCloud.warnedMu.Lock()
+	defer beelzebubCloud.warnedMu.Unlock()
+	_, ok := beelzebubCloud.warned[key]
+	return ok
 }
 
 func (beelzebubCloud *BeelzebubCloud) Stop() {

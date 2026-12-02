@@ -36,11 +36,23 @@ func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfigurat
 			continue
 		}
 		if err := sg.pm.InitService(cfg, strategy); err != nil {
-			return fmt.Errorf("error during init %s: %w", cfg.Protocol, err)
+			if abortsStartup(cfg.Protocol) {
+				return fmt.Errorf("error during init %s: %w", cfg.Protocol, err)
+			}
+			log.Errorf("error during init %s %s, continuing without it: %s", cfg.Protocol, cfg.Address, err.Error())
+			continue
 		}
 		log.Info(serviceReadyMessage(cfg))
 	}
 	return nil
+}
+
+// abortsStartup reports whether an init error for protocol stops startup.
+// It mirrors the behaviour before hot reload: TCP bound synchronously and
+// failed fast, while HTTP, SSH, TELNET and MCP bound in the background and
+// only logged the error, leaving the other services running.
+func abortsStartup(protocol string) bool {
+	return strings.EqualFold(protocol, "tcp")
 }
 
 func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceConfiguration) error {
@@ -57,7 +69,12 @@ func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceC
 	for key, oldCfg := range oldMap {
 		newCfg, exists := newMap[key]
 		if !exists || configChanged(oldCfg, newCfg) {
-			if err := sg.pm.StopService(oldCfg, sg.strategyForProtocol(oldCfg.Protocol)); err != nil {
+			strategy := sg.strategyForProtocol(oldCfg.Protocol)
+			if strategy == nil {
+				// Never started (protocol not managed): nothing to stop.
+				continue
+			}
+			if err := sg.pm.StopService(oldCfg, strategy); err != nil {
 				log.Errorf("error stopping %s: %s", key, err.Error())
 			}
 			stoppedServices = append(stoppedServices, oldCfg)

@@ -2,6 +2,7 @@ package protocols
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -76,12 +77,58 @@ func TestServiceGroup_InitServices_strategyError(t *testing.T) {
 	strategy := &mockStrategy{initErr: errors.New("init failure")}
 	sg := NewServiceGroupWithStrategies(
 		InitProtocolManager(func(tracer.Event) {}, strategy),
-		map[string]ServiceStrategy{"ssh": strategy},
+		map[string]ServiceStrategy{"tcp": strategy},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":22"}})
+	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{{Protocol: "tcp", Address: ":22"}})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "error during init ssh")
+	assert.Contains(t, err.Error(), "error during init tcp")
+}
+
+// Before hot reload, HTTP, SSH, TELNET and MCP bound in the background, so a
+// port clash only logged an error. Startup must keep the other services.
+func TestServiceGroup_InitServices_nonTCPErrorDoesNotAbort(t *testing.T) {
+	for _, protocol := range []string{"http", "ssh", "telnet", "mcp", "SSH"} {
+		t.Run(protocol, func(t *testing.T) {
+			failing := &mockStrategy{initErr: errors.New("address already in use")}
+			ok := &mockStrategy{}
+			sg := NewServiceGroupWithStrategies(
+				InitProtocolManager(func(tracer.Event) {}, failing, ok),
+				map[string]ServiceStrategy{strings.ToLower(protocol): failing, "other": ok},
+			)
+
+			err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+				{Protocol: protocol, Address: ":22"},
+				{Protocol: "other", Address: ":23"},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, ":23", ok.initCfg.Address, "later services still start")
+		})
+	}
+}
+
+// A config whose protocol has no strategy is kept in the stored list; removing
+// or changing it on reload must not call Stop on a nil strategy.
+func TestServiceGroup_Reload_unmanagedProtocolRemovedOrChanged(t *testing.T) {
+	ssh := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, ssh),
+		map[string]ServiceStrategy{"ssh": ssh},
+	)
+	old := []parser.BeelzebubServiceConfiguration{
+		{Protocol: "ssh", Address: ":2222"},
+		{Protocol: "ftp", Address: ":21"},
+	}
+	require.NoError(t, sg.InitServices(old))
+
+	changed := []parser.BeelzebubServiceConfiguration{
+		{Protocol: "ssh", Address: ":2222"},
+		{Protocol: "ftp", Address: ":21", Description: "changed"},
+	}
+	require.NotPanics(t, func() { require.NoError(t, sg.Reload(old, changed)) })
+
+	removed := []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}}
+	require.NotPanics(t, func() { require.NoError(t, sg.Reload(changed, removed)) })
 }
 
 func TestServiceGroup_Reload_noChanges(t *testing.T) {

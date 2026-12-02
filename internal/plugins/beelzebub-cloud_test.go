@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,8 @@ import (
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/go-resty/resty/v2"
 	"github.com/jarcoal/httpmock"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -481,6 +484,43 @@ func TestGetHoneypotsConfigurations_ValidationIssuesDoNotBlock(t *testing.T) {
 	assert.Equal(t, "unknown", configs[0].Protocol)
 	assert.Equal(t, "tcp", configs[1].Protocol)
 	assert.Equal(t, "http", configs[2].Protocol)
+}
+
+// The validation warning is logged once per config content, not on every poll,
+// and again only when the config changes.
+func TestGetHoneypotsConfigurations_ValidationWarningOncePerChange(t *testing.T) {
+	client := resty.New()
+	httpmock.ActivateNonDefault(client.GetClient())
+	defer httpmock.DeactivateAndReset()
+
+	config := "apiVersion: \"v1\"\nprotocol: \"unknown\"\naddress: \":2222\"\n"
+	httpmock.RegisterResponder("GET", "http://localhost:8081/honeypots", func(req *http.Request) (*http.Response, error) {
+		return httpmock.NewJsonResponse(200, []HoneypotConfigResponseDTO{{ID: "bad", Config: config}})
+	})
+
+	hook := logtest.NewGlobal()
+	defer hook.Reset()
+	warnings := func() int {
+		n := 0
+		for _, e := range hook.AllEntries() {
+			if e.Level == log.WarnLevel && strings.Contains(e.Message, "has validation issues") {
+				n++
+			}
+		}
+		return n
+	}
+
+	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", nil, 0, client)
+	for i := 0; i < 3; i++ {
+		_, _, err := cloud.GetHoneypotsConfigurations()
+		require.NoError(t, err)
+	}
+	assert.Equal(t, 1, warnings(), "same config polled three times warns once")
+
+	config = "apiVersion: \"v1\"\nprotocol: \"unknown\"\naddress: \":2223\"\n"
+	_, _, err := cloud.GetHoneypotsConfigurations()
+	require.NoError(t, err)
+	assert.Equal(t, 2, warnings(), "changed config warns again")
 }
 
 // Broken YAML stays fatal, as before validation existed.
