@@ -43,7 +43,6 @@ func TestBeelzebubCloud_InvalidRemoteConfigurations(t *testing.T) {
 	}{
 		{name: "invalid command regex", config: "apiVersion: v1\nprotocol: ssh\naddress: ':22'\npasswordRegex: '.*'\ncommands:\n  - regex: '['\n    handler: ok\n", want: "invalid regex"},
 		{name: "invalid trusted proxy", config: "apiVersion: v1\nprotocol: ssh\naddress: ':22'\npasswordRegex: '.*'\ntrustedProxies: ['not-an-ip']\ncommands:\n  - regex: '.*'\n    handler: ok\n", want: "TrustedProxies"},
-		{name: "schema validation", config: "apiVersion: v1\nprotocol: ftp\naddress: ':22'\n", want: "validation failed"},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {

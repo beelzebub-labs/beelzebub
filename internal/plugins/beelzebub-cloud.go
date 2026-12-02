@@ -161,6 +161,9 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 		if err := honeypotsConfig.CompileTrustedProxies(); err != nil {
 			return nil, "", fmt.Errorf("unable to load service config from cloud: TrustedProxies %v", err)
 		}
+		// Validation findings are reported but do not block loading: Cloud
+		// configs were never validated before, and rejecting one would drop
+		// the whole set (startup failure or no further reloads).
 		if validation := parser.Validate([]parser.BeelzebubServiceConfiguration{honeypotsConfig}, nil); validation.TotalErrors > 0 {
 			var messages []string
 			for _, result := range validation.Results {
@@ -170,7 +173,8 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 					}
 				}
 			}
-			return nil, "", fmt.Errorf("unable to load service config from cloud: validation failed: %s", strings.Join(messages, "; "))
+			log.Warnf("cloud service config %s %s (id %s) has validation issues, loading it anyway: %s",
+				honeypotsConfig.Protocol, honeypotsConfig.Address, honeypotConfig.ID, strings.Join(messages, "; "))
 		}
 		servicesConfiguration = append(servicesConfiguration, honeypotsConfig)
 

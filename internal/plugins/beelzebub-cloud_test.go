@@ -14,6 +14,7 @@ import (
 	"github.com/go-resty/resty/v2"
 	"github.com/jarcoal/httpmock"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func validSSHConfig(address string) string {
@@ -453,21 +454,48 @@ func TestVerifyConfigurationsChanged_RetriesFailedCallback(t *testing.T) {
 	}
 }
 
-func TestGetHoneypotsConfigurations_RejectsUnknownProtocol(t *testing.T) {
+// Validation issues in Cloud configs are logged, not fatal: one bad config
+// must not drop the whole set (same outcome as before validation existed).
+func TestGetHoneypotsConfigurations_ValidationIssuesDoNotBlock(t *testing.T) {
 	client := resty.New()
 	httpmock.ActivateNonDefault(client.GetClient())
 	defer httpmock.DeactivateAndReset()
 
 	httpmock.RegisterResponder("GET", "http://localhost:8081/honeypots", func(req *http.Request) (*http.Response, error) {
 		return httpmock.NewJsonResponse(200, []HoneypotConfigResponseDTO{{
+			ID:     "bad",
 			Config: "apiVersion: \"v1\"\nprotocol: \"unknown\"\naddress: \":2222\"\n",
+		}, {
+			ID:     "unknown-field",
+			Config: "apiVersion: \"v1\"\nprotocol: \"tcp\"\naddress: \":3389\"\ncommands:\n  - regex: \".*\"\n    handler: \"x\"\n    messageIDEcho: true\n",
+		}, {
+			ID:     "good",
+			Config: "apiVersion: \"v1\"\nprotocol: \"http\"\naddress: \":8080\"\ncommands:\n  - regex: \".*\"\n    handler: \"ok\"\n",
 		}})
+	})
+
+	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", nil, 0, client)
+	configs, _, err := cloud.GetHoneypotsConfigurations()
+	require.NoError(t, err)
+	require.Len(t, configs, 3)
+	assert.Equal(t, "unknown", configs[0].Protocol)
+	assert.Equal(t, "tcp", configs[1].Protocol)
+	assert.Equal(t, "http", configs[2].Protocol)
+}
+
+// Broken YAML stays fatal, as before validation existed.
+func TestGetHoneypotsConfigurations_InvalidYAMLStillFails(t *testing.T) {
+	client := resty.New()
+	httpmock.ActivateNonDefault(client.GetClient())
+	defer httpmock.DeactivateAndReset()
+
+	httpmock.RegisterResponder("GET", "http://localhost:8081/honeypots", func(req *http.Request) (*http.Response, error) {
+		return httpmock.NewJsonResponse(200, []HoneypotConfigResponseDTO{{Config: "protocol: [unclosed"}})
 	})
 
 	cloud := InitBeelzebubCloud("http://localhost:8081", "test-token", nil, 0, client)
 	_, _, err := cloud.GetHoneypotsConfigurations()
 	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "validation failed")
 }
 
 func TestVerifyConfigurationsChanged_DetectsEmptyToNonEmpty(t *testing.T) {
