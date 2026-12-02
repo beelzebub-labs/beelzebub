@@ -24,7 +24,7 @@ On a detected change, Beelzebub applies an in-process hot-reload. Unchanged serv
 - removed or changed services are stopped;
 - if a changed service cannot start, the runtime attempts to stop the newly started services and restore the previous configuration.
 
-After startup, Cloud polling or reload errors are logged, the current configuration remains active, and the next poll retries the synchronization. An error during the initial Cloud load prevents startup. Stopping the runtime also stops the Cloud polling loop. Validate configurations before publishing them to Cloud with `beelzebub validate`. Invalid YAML, regular expressions, or trusted proxies reject the whole response; other validation issues (for example unknown fields or unsupported protocol settings) are logged as warnings and the configuration is still loaded, so one imperfect service does not block the others.
+After startup, Cloud polling or reload errors are logged, the current configuration remains active, and the next poll retries the synchronization. An error during the initial Cloud load prevents startup. Stopping the runtime also stops the Cloud polling loop. Validate configurations before publishing them to Cloud with `beelzebub validate`. Invalid YAML, regular expressions, or trusted proxies reject the whole response; other validation issues (for example an unsupported protocol or an empty command regex) are logged as warnings; unknown YAML keys are ignored, as before, and the configuration is still loaded, so one imperfect service does not block the others.
 
 RabbitMQ is configured under `core.tracings.rabbit-mq`.
 
