@@ -138,11 +138,11 @@ func (b *Builder) Close() error {
 	}
 
 	if b.prometheusServer != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		if err := b.prometheusServer.Shutdown(ctx); err != nil {
-			log.Errorf("error shutting down Prometheus server: %s", err.Error())
+		// Close, not Shutdown, as on main: an in-flight /metrics request
+		// must not hold up shutdown past the protocol deadline.
+		if err := b.prometheusServer.Close(); err != nil {
+			log.Errorf("error closing Prometheus server: %s", err.Error())
 		}
-		cancel()
 		b.prometheusServer = nil
 	}
 

@@ -2,6 +2,8 @@ package builder
 
 import (
 	"context"
+	"net"
+	"net/http"
 	"testing"
 	"time"
 
@@ -81,4 +83,41 @@ func TestBuilder_Close_inFlightDeployDoesNotHang(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("DeployService hung")
 	}
+}
+
+// Close must not wait for an in-flight /metrics request: as on main, the
+// Prometheus server is closed, not gracefully shut down.
+func TestBuilder_Close_hungMetricsRequestDoesNotBlock(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	srv := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(entered)
+		<-release
+	})}
+	go srv.Serve(l)
+
+	go func() {
+		resp, err := http.Get("http://" + l.Addr().String() + "/metrics")
+		if err == nil {
+			resp.Body.Close()
+		}
+	}()
+	<-entered
+
+	b := NewBuilder()
+	b.prometheusServer = srv
+	closed := make(chan error, 1)
+	start := time.Now()
+	go func() { closed <- b.Close() }()
+	select {
+	case err := <-closed:
+		require.NoError(t, err)
+		assert.Less(t, time.Since(start), 500*time.Millisecond)
+	case <-time.After(time.Second):
+		t.Fatal("Close waited for the in-flight metrics request")
+	}
+	assert.Nil(t, b.prometheusServer)
 }
