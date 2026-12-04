@@ -493,7 +493,10 @@ func TestServiceGroup_Reload_failureWithoutFallback_goesPending(t *testing.T) {
 	_, err := sg.InitServices(old)
 	require.NoError(t, err)
 
-	b.initErr = errors.New("bind failure")
+	b.initErrs = map[string]error{
+		"b-new": errors.New("new bind failure"),
+		"b-old": errors.New("old bind failure"),
+	}
 	hook := captureLogs(t)
 	newCfgs := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
 	sg.Reload(old, newCfgs)
@@ -507,8 +510,8 @@ func TestServiceGroup_Reload_failureWithoutFallback_goesPending(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{
-		"error starting b::2: bind failure",
-		"previous config for b::2 also failed, service down: bind failure",
+		"error starting b::2: new bind failure",
+		"previous config for b::2 also failed, service down: old bind failure",
 	}, errs)
 
 	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": newCfgs[0]}, sg.pending)
@@ -756,4 +759,60 @@ func TestServiceGroup_RetryPending_strategyGone(t *testing.T) {
 	require.NotPanics(t, sg.RetryPending)
 
 	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"http::80": cfg}, sg.pending)
+}
+
+// A duplicate of a key whose first copy went pending is ignored, like Reload
+// keeps the first copy, instead of overwriting the pending config.
+func TestServiceGroup_InitServices_duplicateOfPendingIgnored(t *testing.T) {
+	b := &mockStrategy{initErrs: map[string]error{"first": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	cfgs := []parser.BeelzebubServiceConfiguration{
+		{Protocol: "b", Address: ":2", Description: "first"},
+		{Protocol: "b", Address: ":2", Description: "second"},
+	}
+	hook := captureLogs(t)
+	started, err := sg.InitServices(cfgs)
+	require.NoError(t, err)
+	assert.Zero(t, started)
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": cfgs[0]}, sg.pending)
+	assert.Empty(t, sg.running)
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{cfgs[0]}, b.inits, "the duplicate is not started")
+	assert.Equal(t, 1, countLevel(hook, log.WarnLevel))
+}
+
+func TestServiceGroup_InitServices_runningKeyDropsStalePending(t *testing.T) {
+	b := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	cfg := parser.BeelzebubServiceConfiguration{Protocol: "b", Address: ":2"}
+	sg.running["b::2"] = cfg
+	sg.pending["b::2"] = cfg
+
+	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{cfg})
+	require.NoError(t, err)
+	assert.Zero(t, started)
+	assert.Empty(t, sg.pending)
+	assert.Equal(t, cfg, sg.running["b::2"])
+	assert.Empty(t, b.inits)
+}
+
+func TestServiceGroup_RetryPending_runningKeyDropsStalePending(t *testing.T) {
+	b := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	cfg := parser.BeelzebubServiceConfiguration{Protocol: "b", Address: ":2"}
+	sg.running["b::2"] = cfg
+	sg.pending["b::2"] = cfg
+
+	sg.RetryPending()
+	assert.Empty(t, sg.pending)
+	assert.Equal(t, cfg, sg.running["b::2"])
+	assert.Empty(t, b.inits)
 }

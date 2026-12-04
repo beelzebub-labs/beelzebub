@@ -41,8 +41,8 @@ func NewServiceGroupWithStrategies(pm *ProtocolManager, strategies map[string]Se
 
 // InitServices starts configs and returns how many of them are now running.
 // A TCP failure aborts with an error; any other failure is logged and the
-// config goes pending. A duplicate of a key already started is ignored, like
-// Reload ignores it.
+// config goes pending. A duplicate of a key already started or pending is
+// ignored, like Reload keeps only the first copy.
 func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfiguration) (started int, err error) {
 	sg.mu.Lock()
 	defer sg.mu.Unlock()
@@ -55,6 +55,12 @@ func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfigurat
 		}
 		key := serviceKey(cfg)
 		if _, exists := sg.running[key]; exists {
+			// A running config wins over a stale pending one.
+			delete(sg.pending, key)
+			log.Warnf("duplicate service %s in config, ignoring duplicate", key)
+			continue
+		}
+		if _, exists := sg.pending[key]; exists {
 			log.Warnf("duplicate service %s in config, ignoring duplicate", key)
 			continue
 		}
@@ -145,15 +151,16 @@ func (sg *ServiceGroup) replace(key string, newCfg parser.BeelzebubServiceConfig
 	}
 	log.Errorf("error starting %s: %v", key, err)
 
-	if wasRunning && sg.pm.InitService(previous, strategy) == nil {
-		sg.running[key] = previous
-		sg.fallback[key] = newCfg
-		delete(sg.pending, key)
-		log.Warnf("running previous config for %s: %v", key, err)
-		return
-	}
 	if wasRunning {
-		log.Errorf("previous config for %s also failed, service down: %v", key, err)
+		fallbackErr := sg.pm.InitService(previous, strategy)
+		if fallbackErr == nil {
+			sg.running[key] = previous
+			sg.fallback[key] = newCfg
+			delete(sg.pending, key)
+			log.Warnf("running previous config for %s: %v", key, err)
+			return
+		}
+		log.Errorf("previous config for %s also failed, service down: %v", key, fallbackErr)
 	}
 	sg.pending[key] = newCfg
 	delete(sg.fallback, key)
@@ -169,6 +176,8 @@ func (sg *ServiceGroup) RetryPending() {
 
 	for key, cfg := range sg.pending {
 		if _, exists := sg.running[key]; exists {
+			// Already running: the pending config is stale.
+			delete(sg.pending, key)
 			continue
 		}
 		strategy := sg.strategyForProtocol(cfg.Protocol)
