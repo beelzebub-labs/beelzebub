@@ -27,6 +27,7 @@ func TestBeelzebubCloud_InitCallbackError(t *testing.T) {
 	cloud := InitBeelzebubCloud("", "", func([]parser.BeelzebubServiceConfiguration, string) error {
 		return errors.New("callback failed")
 	}, time.Millisecond, resty.New())
+	cloud.StartPolling("", nil)
 	time.Sleep(10 * time.Millisecond)
 	cloud.Stop()
 }

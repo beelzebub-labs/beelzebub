@@ -86,14 +86,23 @@ func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, polling
 		cancel:          cancel,
 		onChange:        onChange,
 	}
-	if onChange != nil {
-		go func() {
-			if err := beelzebubCloud.verifyConfigurationsChanged(); err != nil {
-				log.Errorf("Error verify configurations changed: %s", err.Error())
-			}
-		}()
-	}
 	return beelzebubCloud
+}
+
+// StartPolling starts the change-detection loop seeded with baselineHash, the
+// hash of the configuration the services were started with, so a change made
+// while they were starting is detected on the first poll. onPoll (optional)
+// runs after every successful fetch, after onChange when there was a change.
+// It does nothing when there is no onChange callback.
+func (beelzebubCloud *BeelzebubCloud) StartPolling(baselineHash string, onPoll func()) {
+	if beelzebubCloud.onChange == nil {
+		return
+	}
+	go func() {
+		if err := beelzebubCloud.verifyConfigurationsChanged(baselineHash, onPoll); err != nil {
+			log.Errorf("Error verify configurations changed: %s", err.Error())
+		}
+	}()
 }
 
 func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error) {
@@ -229,9 +238,9 @@ func (beelzebubCloud *BeelzebubCloud) checkConfigurationsChangedWithState(lastHa
 	return configs, configurationsHash, initialized && lastHash != configurationsHash, nil
 }
 
-func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged() error {
-	var lastHash = ""
-	initialized := false
+func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash string, onPoll func()) error {
+	lastHash := baselineHash
+	initialized := true
 	for {
 		select {
 		case <-beelzebubCloud.ctx.Done():
@@ -261,6 +270,9 @@ func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged() error {
 		}
 		lastHash = newHash
 		initialized = true
+		if onPoll != nil {
+			onPoll()
+		}
 		if !beelzebubCloud.waitForPollingInterval() {
 			return nil
 		}

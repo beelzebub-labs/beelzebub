@@ -207,17 +207,20 @@ func (b *Builder) Run() error {
 		}
 	}
 
+	var cloud *plugins.BeelzebubCloud
+	var cloudHash string
 	if b.beelzebubCoreConfigurations.Core.BeelzebubCloud.Enabled {
 		conf := b.beelzebubCoreConfigurations.Core.BeelzebubCloud
 
-		cloud := plugins.InitBeelzebubCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
+		cloud = plugins.InitBeelzebubCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
 
 		b.beelzebubCloud = cloud
 
-		if honeypotsConfiguration, _, err := cloud.GetHoneypotsConfigurations(); err != nil {
+		if honeypotsConfiguration, hash, err := cloud.GetHoneypotsConfigurations(); err != nil {
 			return err
 		} else {
 			b.beelzebubServicesConfiguration = honeypotsConfiguration
+			cloudHash = hash
 		}
 	}
 
@@ -227,6 +230,11 @@ func (b *Builder) Run() error {
 	}
 
 	log.Infof("Started %d of %d service(s)", started, len(b.beelzebubServicesConfiguration))
+
+	// Poll only once the services are up, seeded with the hash they started from.
+	if cloud != nil {
+		cloud.StartPolling(cloudHash, b.retryPendingServices)
+	}
 	return nil
 }
 

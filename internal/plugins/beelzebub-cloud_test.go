@@ -366,10 +366,11 @@ func TestVerifyConfigurationsChanged_StopsOnDone(t *testing.T) {
 		onChangeCalled <- struct{}{}
 		return nil
 	}, 50*time.Millisecond, client)
+	beelzebubCloud.StartPolling("startup-hash", nil)
 
 	select {
 	case <-onChangeCalled:
-		assert.Greater(t, callCount, 1)
+		assert.GreaterOrEqual(t, callCount, 1)
 	case <-time.After(2 * time.Second):
 		t.Fatal("timeout waiting for onChange callback")
 	}
@@ -410,10 +411,11 @@ func TestVerifyConfigurationsChanged_RetriesHTTPError(t *testing.T) {
 		return nil
 	}, 10*time.Millisecond, client)
 	defer beelzebubCloud.Stop()
+	beelzebubCloud.StartPolling("startup-hash", nil)
 
 	select {
 	case <-changed:
-		assert.GreaterOrEqual(t, callCount, 3)
+		assert.GreaterOrEqual(t, callCount, 2)
 	case <-time.After(2 * time.Second):
 		t.Fatal("timeout waiting for retry callback")
 	}
@@ -447,11 +449,12 @@ func TestVerifyConfigurationsChanged_RetriesFailedCallback(t *testing.T) {
 		return nil
 	}, 10*time.Millisecond, client)
 	defer cloud.Stop()
+	cloud.StartPolling("startup-hash", nil)
 
 	select {
 	case <-callbackDone:
 		assert.Equal(t, 2, callbackCount)
-		assert.GreaterOrEqual(t, callCount, 3)
+		assert.GreaterOrEqual(t, callCount, 2)
 	case <-time.After(2 * time.Second):
 		t.Fatal("timeout waiting for callback retry")
 	}
@@ -560,6 +563,7 @@ func TestVerifyConfigurationsChanged_DetectsEmptyToNonEmpty(t *testing.T) {
 		return nil
 	}, 10*time.Millisecond, client)
 	defer cloud.Stop()
+	cloud.StartPolling("", nil)
 
 	select {
 	case <-changed:
@@ -597,7 +601,7 @@ func TestVerifyConfigurationsChanged_StopsOnContextAtTopOfLoop(t *testing.T) {
 
 	done := make(chan error, 1)
 	go func() {
-		done <- beelzebubCloud.verifyConfigurationsChanged()
+		done <- beelzebubCloud.verifyConfigurationsChanged("", nil)
 	}()
 
 	select {

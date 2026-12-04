@@ -2,6 +2,7 @@ package builder
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1154,4 +1156,47 @@ func TestBuilder_DeployService_failureNotPersisted(t *testing.T) {
 	require.NoError(t, holder.Close())
 	require.NoError(t, b.DeployService(cfg), "the failed deploy left nothing behind")
 	assert.Equal(t, []parser.BeelzebubServiceConfiguration{cfg}, b.beelzebubServicesConfiguration)
+}
+
+func TestBuilder_Run_changeDuringStartupApplied(t *testing.T) {
+	freeAddr := func() string {
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		defer l.Close()
+		return l.Addr().String()
+	}
+	addrH1, addrH2 := freeAddr(), freeAddr()
+
+	var requests atomic.Int32
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		addr := addrH2
+		if requests.Add(1) == 1 {
+			addr = addrH1 // only the startup fetch sees H1
+		}
+		cfg := fmt.Sprintf("apiVersion: \"v1\"\nprotocol: \"http\"\naddress: %q\ncommands:\n  - regex: \".*\"\n    handler: \"ok\"\n", addr)
+		_ = json.NewEncoder(w).Encode([]plugins.HoneypotConfigResponseDTO{{ID: "1", Config: cfg}})
+	}))
+	defer ts.Close()
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{
+		Core: struct {
+			Logging        parser.Logging        `yaml:"logging"`
+			Tracings       parser.Tracings       `yaml:"tracings"`
+			Prometheus     parser.Prometheus     `yaml:"prometheus"`
+			BeelzebubCloud parser.BeelzebubCloud `yaml:"beelzebub-cloud"`
+			MCPDeploy      parser.MCPDeploy      `yaml:"mcp-deploy"`
+		}{
+			BeelzebubCloud: parser.BeelzebubCloud{Enabled: true, URI: ts.URL, AuthToken: "test-token", PollingIntervalSeconds: 1},
+		},
+	}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	defer b.Close()
+
+	require.Eventually(t, func() bool {
+		b.reloadMu.Lock()
+		defer b.reloadMu.Unlock()
+		return len(b.beelzebubServicesConfiguration) == 1 && b.beelzebubServicesConfiguration[0].Address == addrH2
+	}, time.Second, 10*time.Millisecond)
 }
