@@ -200,7 +200,10 @@ func TestMCPStrategy_StopAll_MultipleInits(t *testing.T) {
 		Tools:       []parser.Tool{},
 	}
 
+	// Init does not replace a running server, so the caller stops it first,
+	// as hot reload does.
 	assert.NoError(t, strategy.Init(servConf, mt))
+	assert.NoError(t, strategy.Stop(servConf))
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Equal(t, 1, len(strategy.servers))
 

@@ -401,6 +401,7 @@ func TestTelnetStrategy_Stop_CloseErrorFromListener(t *testing.T) {
 
 	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "close-error"})
 	assert.EqualError(t, err, "close failed")
+	assert.Empty(t, strategy.listeners, "a failed close still forgets the service")
 }
 
 func TestTelnetStrategy_Stop_ServerNotFound(t *testing.T) {

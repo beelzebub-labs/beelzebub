@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"sync"
-	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
@@ -74,18 +73,6 @@ func (mcpStrategy *MCPStrategy) deployAuthorized(request mcp.CallToolRequest) bo
 var listenTCP = net.Listen
 
 func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
-	if oldServer, ok := mcpStrategy.servers[servConf.Address]; ok {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		oldServer.stream.Shutdown(ctx)
-		cancel()
-	}
-	if oldListener, ok := mcpStrategy.listeners[servConf.Address]; ok {
-		if err := oldListener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-			log.Errorf("error closing old MCP listener on %s: %v", servConf.Address, err)
-		}
-		delete(mcpStrategy.listeners, servConf.Address)
-	}
-
 	mcpServer := server.NewMCPServer(
 		servConf.Description,
 		"1.0.0",
@@ -173,6 +160,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 		return fmt.Errorf("error binding MCP server on %s: %w", servConf.Address, err)
 	}
 
+	mcpStrategy.mu.Lock()
 	if mcpStrategy.servers == nil {
 		mcpStrategy.servers = make(map[string]*mcpService)
 	}
@@ -181,6 +169,7 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	}
 	mcpStrategy.servers[servConf.Address] = &mcpService{stream: httpServer, http: httpSrv}
 	mcpStrategy.listeners[servConf.Address] = listener
+	mcpStrategy.mu.Unlock()
 
 	go func() {
 		if err := httpSrv.Serve(listener); err != nil {

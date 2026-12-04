@@ -430,7 +430,7 @@ func TestHTTPStrategy_StopAll_ServerNotFound(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestHTTPStrategy_Init_OverwriteExisting(t *testing.T) {
+func TestHTTPStrategy_Init_RequiresStopBeforeReuse(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	port := l.Addr().(*net.TCPAddr).Port
@@ -448,9 +448,11 @@ func TestHTTPStrategy_Init_OverwriteExisting(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, strategy.servers, 1)
 
-	// Second init with same address overwrites
-	err = strategy.Init(servConf, mt)
-	assert.NoError(t, err)
+	// Init does not replace a running server: the address is still bound
+	// until the caller stops it, as hot reload does.
+	assert.Error(t, strategy.Init(servConf, mt))
+	require.NoError(t, strategy.Stop(servConf))
+	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Len(t, strategy.servers, 1)
 
 	err = strategy.StopAll(context.Background())

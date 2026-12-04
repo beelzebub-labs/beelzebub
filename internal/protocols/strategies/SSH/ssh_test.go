@@ -163,7 +163,10 @@ func TestSSHStrategy_StopAll_MultipleInits(t *testing.T) {
 		PasswordRegex:          ".*",
 	}
 
+	// Init no longer replaces a running server, so the caller stops it
+	// first, as hot reload does.
 	assert.NoError(t, strategy.Init(servConf, mt))
+	assert.NoError(t, strategy.Stop(servConf))
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Equal(t, 1, len(strategy.servers))
 
@@ -173,8 +176,6 @@ func TestSSHStrategy_StopAll_MultipleInits(t *testing.T) {
 	// Verify servers can be restarted after StopAll
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Equal(t, 1, len(strategy.servers))
-
-	time.Sleep(100 * time.Millisecond)
 	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 

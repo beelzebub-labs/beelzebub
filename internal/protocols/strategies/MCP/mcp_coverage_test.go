@@ -29,19 +29,6 @@ func unstartedMCPServer() *mcpService {
 	}
 }
 
-func TestMCPStrategy_Init_ClosesOldListenerWithError(t *testing.T) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := l.Addr().String()
-	old := &failOnCloseListener{Listener: l, closeErr: errors.New("old close error")}
-	wait := expectLog(t, "error closing old MCP listener")
-
-	strategy := &MCPStrategy{listeners: map[string]net.Listener{addr: old}}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: addr, Protocol: "mcp"}, &mockTracer{}))
-	wait()
-	require.NoError(t, strategy.StopAll(context.Background()))
-}
-
 func TestMCPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
 	orig := listenTCP
 	t.Cleanup(func() { listenTCP = orig })

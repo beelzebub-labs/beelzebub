@@ -181,14 +181,20 @@ func (telnetStrategy *TelnetStrategy) Stop(servConf parser.BeelzebubServiceConfi
 	if !ok {
 		return nil
 	}
-	if err := listener.Close(); err != nil {
+	// Forget the service even when closing fails, so a later Init can
+	// take its place.
+	err := listener.Close()
+	listenerWg := telnetStrategy.listenerWgs[servConf.Address]
+	delete(telnetStrategy.listeners, servConf.Address)
+	delete(telnetStrategy.listenerWgs, servConf.Address)
+	if err != nil {
+		// The accept loop may still be running on a listener that failed
+		// to close, so do not wait for it.
 		return err
 	}
-	if listenerWg, ok := telnetStrategy.listenerWgs[servConf.Address]; ok {
+	if listenerWg != nil {
 		listenerWg.Wait()
-		delete(telnetStrategy.listenerWgs, servConf.Address)
 	}
-	delete(telnetStrategy.listeners, servConf.Address)
 	return nil
 }
 

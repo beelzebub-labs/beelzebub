@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
@@ -40,18 +39,6 @@ type httpResponse struct {
 }
 
 func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
-	if oldServer, ok := httpStrategy.servers[servConf.Address]; ok {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		oldServer.Shutdown(ctx)
-		cancel()
-	}
-	if oldListener, ok := httpStrategy.listeners[servConf.Address]; ok {
-		if err := oldListener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-			log.Errorf("error closing old HTTP listener on %s: %v", servConf.Address, err)
-		}
-		delete(httpStrategy.listeners, servConf.Address)
-	}
-
 	serverMux := http.NewServeMux()
 
 	serverMux.HandleFunc("/", newHTTPHandler(servConf, tr))
@@ -79,6 +66,7 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 		serve = func() error { return srv.Serve(listener) }
 	}
 
+	httpStrategy.mu.Lock()
 	if httpStrategy.servers == nil {
 		httpStrategy.servers = make(map[string]*http.Server)
 	}
@@ -87,6 +75,7 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 	}
 	httpStrategy.servers[servConf.Address] = srv
 	httpStrategy.listeners[servConf.Address] = listener
+	httpStrategy.mu.Unlock()
 	go func() {
 		err := serve()
 		// Stop closes the listener itself, so a closed listener is a normal

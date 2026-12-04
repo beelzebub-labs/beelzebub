@@ -36,19 +36,6 @@ func (l *acceptErrorListener) Accept() (net.Conn, error) {
 	return nil, errors.New("accept failure")
 }
 
-func TestHTTPStrategy_Init_ClosesOldListenerWithError(t *testing.T) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	addr := l.Addr().String()
-	old := &failOnCloseListener{Listener: l, closeErr: errors.New("old close error")}
-	wait := expectLog(t, "error closing old HTTP listener")
-
-	strategy := &HTTPStrategy{listeners: map[string]net.Listener{addr: old}}
-	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: addr}, &mockTracer{}))
-	wait()
-	require.NoError(t, strategy.StopAll(context.Background()))
-}
-
 func TestHTTPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
 	orig := listenTCP
 	t.Cleanup(func() { listenTCP = orig })
