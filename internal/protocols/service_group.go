@@ -2,7 +2,6 @@ package protocols
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -16,6 +15,14 @@ type ServiceGroup struct {
 	pm         *ProtocolManager
 	strategies map[string]ServiceStrategy
 	mu         sync.Mutex
+	// The maps below are keyed by protocol:address and guarded by mu.
+	// running holds the config each bound service runs with.
+	running map[string]parser.BeelzebubServiceConfiguration
+	// pending holds configs that failed to start and have nothing running.
+	pending map[string]parser.BeelzebubServiceConfiguration
+	// fallback holds configs that failed to start while the previous
+	// config for the same key kept running.
+	fallback map[string]parser.BeelzebubServiceConfiguration
 }
 
 func NewServiceGroup(tracerStrategy tracer.Strategy) *ServiceGroup {
@@ -26,26 +33,39 @@ func NewServiceGroupWithStrategies(pm *ProtocolManager, strategies map[string]Se
 	return &ServiceGroup{
 		pm:         pm,
 		strategies: strategies,
+		running:    make(map[string]parser.BeelzebubServiceConfiguration),
+		pending:    make(map[string]parser.BeelzebubServiceConfiguration),
+		fallback:   make(map[string]parser.BeelzebubServiceConfiguration),
 	}
 }
 
-func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfiguration) error {
+// InitServices starts configs and returns how many of them are now running.
+// A TCP failure aborts with an error; any other failure is logged and the
+// config goes pending.
+func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfiguration) (started int, err error) {
+	sg.mu.Lock()
+	defer sg.mu.Unlock()
+
 	for _, cfg := range configs {
 		strategy := sg.strategyForProtocol(cfg.Protocol)
 		if strategy == nil {
 			log.Warnf("protocol %q not managed, skipping", cfg.Protocol)
 			continue
 		}
+		key := serviceKey(cfg)
 		if err := sg.pm.InitService(cfg, strategy); err != nil {
 			if abortsStartup(cfg.Protocol) {
-				return fmt.Errorf("error during init %s: %w", cfg.Protocol, err)
+				return started, fmt.Errorf("error during init %s: %w", cfg.Protocol, err)
 			}
 			log.Errorf("error during init %s %s, continuing without it: %s", cfg.Protocol, cfg.Address, err.Error())
+			sg.pending[key] = cfg
 			continue
 		}
+		sg.running[key] = cfg
+		started++
 		log.Info(serviceReadyMessage(cfg))
 	}
-	return nil
+	return started, nil
 }
 
 // abortsStartup reports whether an init error for protocol stops startup.
@@ -56,7 +76,11 @@ func abortsStartup(protocol string) bool {
 	return strings.EqualFold(protocol, "tcp")
 }
 
-func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceConfiguration) error {
+// Reload applies newConfigs one service at a time. oldConfigs decides what
+// changed; running decides what to stop and what to fall back to. A failure
+// only affects its own service: it falls back to the config that was running,
+// or goes pending when nothing can run.
+func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceConfiguration) {
 	sg.mu.Lock()
 	defer sg.mu.Unlock()
 
@@ -65,30 +89,24 @@ func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceC
 	oldMap := buildConfigMap(oldConfigs)
 	newMap := buildConfigMap(newConfigs)
 
-	var stoppedServices []parser.BeelzebubServiceConfiguration
-
-	for key, oldCfg := range oldMap {
-		newCfg, exists := newMap[key]
-		if !exists || configChanged(oldCfg, newCfg) {
-			strategy := sg.strategyForProtocol(oldCfg.Protocol)
-			if strategy == nil {
-				// Never started (protocol not managed): nothing to stop.
-				continue
-			}
-			if err := sg.pm.StopService(oldCfg, strategy); err != nil {
-				log.Errorf("error stopping %s: %s", key, err.Error())
-			}
-			stoppedServices = append(stoppedServices, oldCfg)
+	for key := range oldMap {
+		if _, exists := newMap[key]; exists {
+			continue
 		}
+		sg.stopRunning(key)
+		delete(sg.pending, key)
+		delete(sg.fallback, key)
 	}
 
-	var startedServices []parser.BeelzebubServiceConfiguration
-	var errs []error
-
+	seen := make(map[string]bool, len(newConfigs))
 	for _, newCfg := range newConfigs {
-		key := newCfg.Protocol + ":" + newCfg.Address
-		oldCfg, exists := oldMap[key]
-		if exists && !configChanged(oldCfg, newCfg) {
+		key := serviceKey(newCfg)
+		if seen[key] {
+			// Duplicate key: buildConfigMap kept the first one.
+			continue
+		}
+		seen[key] = true
+		if oldCfg, exists := oldMap[key]; exists && !configChanged(oldCfg, newCfg) {
 			continue
 		}
 		strategy := sg.strategyForProtocol(newCfg.Protocol)
@@ -96,38 +114,53 @@ func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceC
 			log.Warnf("protocol %q not managed, skipping", newCfg.Protocol)
 			continue
 		}
-		if err := sg.pm.InitService(newCfg, strategy); err != nil {
-			errs = append(errs, fmt.Errorf("error starting %s: %w", key, err))
-			continue
-		}
-		startedServices = append(startedServices, newCfg)
+		sg.replace(key, newCfg, strategy)
+	}
+}
+
+// replace stops what runs under key, starts newCfg and, if that fails, falls
+// back to the config that was running. Callers hold sg.mu.
+func (sg *ServiceGroup) replace(key string, newCfg parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) {
+	previous, wasRunning := sg.stopRunning(key)
+
+	err := sg.pm.InitService(newCfg, strategy)
+	if err == nil {
+		sg.running[key] = newCfg
+		delete(sg.pending, key)
+		delete(sg.fallback, key)
 		log.Info(serviceReadyMessage(newCfg))
+		return
 	}
+	log.Errorf("error starting %s: %v", key, err)
 
-	if len(errs) > 0 {
-		for _, svc := range startedServices {
-			key := svc.Protocol + ":" + svc.Address
-			if err := sg.pm.StopService(svc, sg.strategyForProtocol(svc.Protocol)); err != nil {
-				log.Errorf("error rolling back %s: %s", key, err.Error())
-			}
-		}
-		for _, oldSvc := range stoppedServices {
-			strategy := sg.strategyForProtocol(oldSvc.Protocol)
-			if strategy == nil {
-				continue
-			}
-			key := oldSvc.Protocol + ":" + oldSvc.Address
-			if err := sg.pm.InitService(oldSvc, strategy); err != nil {
-				log.Errorf("error restarting %s during rollback: %s", key, err.Error())
-			} else {
-				log.Infof("%s %s restarted (rollback)", strings.ToUpper(oldSvc.Protocol), oldSvc.Address)
-			}
-		}
-		return fmt.Errorf("reload failed, rolled back: %w", errors.Join(errs...))
+	if wasRunning && sg.pm.InitService(previous, strategy) == nil {
+		sg.running[key] = previous
+		sg.fallback[key] = newCfg
+		delete(sg.pending, key)
+		log.Warnf("running previous config for %s: %v", key, err)
+		return
 	}
+	sg.pending[key] = newCfg
+	delete(sg.fallback, key)
+}
 
-	log.Infof("Started %d service(s)", len(newConfigs))
-	return nil
+// stopRunning stops the service running under key, if any, and forgets it.
+// It returns the config that was running. Callers hold sg.mu.
+func (sg *ServiceGroup) stopRunning(key string) (parser.BeelzebubServiceConfiguration, bool) {
+	cfg, ok := sg.running[key]
+	if !ok {
+		return cfg, false
+	}
+	delete(sg.running, key)
+	strategy := sg.strategyForProtocol(cfg.Protocol)
+	if strategy == nil {
+		// The caller-owned strategy map no longer has it: nothing to call.
+		return cfg, true
+	}
+	if err := sg.pm.StopService(cfg, strategy); err != nil {
+		log.Errorf("error stopping %s: %s", key, err.Error())
+	}
+	return cfg, true
 }
 
 func (sg *ServiceGroup) StrategyForProtocol(protocol string) ServiceStrategy {
@@ -139,8 +172,15 @@ func (sg *ServiceGroup) StrategyForProtocol(protocol string) ServiceStrategy {
 	return sg.strategies[strings.ToLower(protocol)]
 }
 
+// InitService starts one service and records it as running on success.
 func (sg *ServiceGroup) InitService(cfg parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) error {
-	return sg.pm.InitService(cfg, strategy)
+	sg.mu.Lock()
+	defer sg.mu.Unlock()
+	if err := sg.pm.InitService(cfg, strategy); err != nil {
+		return err
+	}
+	sg.running[serviceKey(cfg)] = cfg
+	return nil
 }
 
 func (sg *ServiceGroup) StopAll(ctx context.Context) error {
@@ -154,10 +194,14 @@ func (sg *ServiceGroup) strategyForProtocol(protocol string) ServiceStrategy {
 	return sg.strategies[strings.ToLower(protocol)]
 }
 
+func serviceKey(cfg parser.BeelzebubServiceConfiguration) string {
+	return cfg.Protocol + ":" + cfg.Address
+}
+
 func buildConfigMap(configs []parser.BeelzebubServiceConfiguration) map[string]parser.BeelzebubServiceConfiguration {
 	m := make(map[string]parser.BeelzebubServiceConfiguration, len(configs))
 	for _, cfg := range configs {
-		key := cfg.Protocol + ":" + cfg.Address
+		key := serviceKey(cfg)
 		if _, exists := m[key]; exists {
 			log.Warnf("duplicate service %s in config, ignoring duplicate", key)
 			continue

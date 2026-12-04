@@ -513,10 +513,13 @@ func TestBuilderReload_GoroutineError(t *testing.T) {
 	require.NoError(t, err)
 	occupiedAddr := l.Addr().String()
 
-	err = b.handleCloudConfigChange([]parser.BeelzebubServiceConfiguration{
+	// A bind failure is per service: the cloud callback gets no error and
+	// the new configs are stored with the failed service pending.
+	newConfigs := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "tcp", Address: occupiedAddr},
-	}, "")
-	require.Error(t, err)
+	}
+	require.NoError(t, b.handleCloudConfigChange(newConfigs, ""))
+	assert.Equal(t, newConfigs, b.beelzebubServicesConfiguration)
 
 	l.Close()
 	b.Close()

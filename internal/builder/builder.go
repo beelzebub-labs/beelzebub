@@ -221,7 +221,7 @@ func (b *Builder) Run() error {
 		}
 	}
 
-	if err := b.serviceGroup.InitServices(b.beelzebubServicesConfiguration); err != nil {
+	if _, err := b.serviceGroup.InitServices(b.beelzebubServicesConfiguration); err != nil {
 		return err
 	}
 
@@ -246,10 +246,9 @@ func (b *Builder) Reload(newConfigs []parser.BeelzebubServiceConfiguration) erro
 		return errors.New("reload called before Run()")
 	}
 
-	if err := b.serviceGroup.Reload(b.beelzebubServicesConfiguration, newConfigs); err != nil {
-		return err
-	}
-
+	// Failures are per service (fallback or pending) and logged by Reload;
+	// newConfigs is always the desired state from now on.
+	b.serviceGroup.Reload(b.beelzebubServicesConfiguration, newConfigs)
 	b.beelzebubServicesConfiguration = newConfigs
 	return nil
 }

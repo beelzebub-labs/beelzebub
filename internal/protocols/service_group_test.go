@@ -8,6 +8,8 @@ import (
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,14 +18,23 @@ type mockStrategy struct {
 	initErr error
 	stopErr error
 	initCfg parser.BeelzebubServiceConfiguration
+	// initErrs fails Init for configs whose Description is a key.
+	initErrs map[string]error
+	inits    []parser.BeelzebubServiceConfiguration
+	stops    []parser.BeelzebubServiceConfiguration
 }
 
 func (m *mockStrategy) Init(cfg parser.BeelzebubServiceConfiguration, _ tracer.Tracer) error {
 	m.initCfg = cfg
+	m.inits = append(m.inits, cfg)
+	if err, ok := m.initErrs[cfg.Description]; ok {
+		return err
+	}
 	return m.initErr
 }
 
-func (m *mockStrategy) Stop(parser.BeelzebubServiceConfiguration) error {
+func (m *mockStrategy) Stop(cfg parser.BeelzebubServiceConfiguration) error {
+	m.stops = append(m.stops, cfg)
 	return m.stopErr
 }
 
@@ -37,10 +48,11 @@ func TestServiceGroup_InitServices_success(t *testing.T) {
 		map[string]ServiceStrategy{"ssh": &mockStrategy{}},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 	})
 	assert.NoError(t, err)
+	assert.Equal(t, 1, started)
 }
 
 func TestServiceReadyMessage(t *testing.T) {
@@ -68,10 +80,11 @@ func TestServiceGroup_InitServices_unknownProtocol(t *testing.T) {
 		map[string]ServiceStrategy{},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
 		{Protocol: "unknown", Address: ":9999"},
 	})
 	assert.NoError(t, err)
+	assert.Zero(t, started)
 }
 
 func TestServiceGroup_InitServices_strategyError(t *testing.T) {
@@ -81,7 +94,7 @@ func TestServiceGroup_InitServices_strategyError(t *testing.T) {
 		map[string]ServiceStrategy{"tcp": strategy},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{{Protocol: "tcp", Address: ":22"}})
+	_, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{{Protocol: "tcp", Address: ":22"}})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "error during init tcp")
 }
@@ -98,7 +111,7 @@ func TestServiceGroup_InitServices_nonTCPErrorDoesNotAbort(t *testing.T) {
 				map[string]ServiceStrategy{strings.ToLower(protocol): failing, "other": ok},
 			)
 
-			err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+			_, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
 				{Protocol: protocol, Address: ":22"},
 				{Protocol: "other", Address: ":23"},
 			})
@@ -120,16 +133,17 @@ func TestServiceGroup_Reload_unmanagedProtocolRemovedOrChanged(t *testing.T) {
 		{Protocol: "ssh", Address: ":2222"},
 		{Protocol: "ftp", Address: ":21"},
 	}
-	require.NoError(t, sg.InitServices(old))
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
 
 	changed := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 		{Protocol: "ftp", Address: ":21", Description: "changed"},
 	}
-	require.NotPanics(t, func() { require.NoError(t, sg.Reload(old, changed)) })
+	require.NotPanics(t, func() { sg.Reload(old, changed) })
 
 	removed := []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}}
-	require.NotPanics(t, func() { require.NoError(t, sg.Reload(changed, removed)) })
+	require.NotPanics(t, func() { sg.Reload(changed, removed) })
 }
 
 func TestServiceGroup_Reload_noChanges(t *testing.T) {
@@ -142,11 +156,12 @@ func TestServiceGroup_Reload_noChanges(t *testing.T) {
 	configs := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 	}
-	err := sg.InitServices(configs)
+	_, err := sg.InitServices(configs)
 	require.NoError(t, err)
 
-	err = sg.Reload(configs, configs)
-	assert.NoError(t, err)
+	sg.Reload(configs, configs)
+	assert.Len(t, m.inits, 1, "an unchanged service is not restarted")
+	assert.Empty(t, m.stops)
 }
 
 func TestServiceGroup_Reload_newService(t *testing.T) {
@@ -160,15 +175,16 @@ func TestServiceGroup_Reload_newService(t *testing.T) {
 	old := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 	}
-	err := sg.InitServices(old)
+	_, err := sg.InitServices(old)
 	require.NoError(t, err)
 
 	new := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 		{Protocol: "http", Address: ":8080"},
 	}
-	err = sg.Reload(old, new)
-	assert.NoError(t, err)
+	sg.Reload(old, new)
+	assert.Contains(t, sg.running, "http::8080")
+	assert.Contains(t, sg.running, "ssh::2222")
 }
 
 func TestServiceGroup_Reload_removedService(t *testing.T) {
@@ -179,13 +195,13 @@ func TestServiceGroup_Reload_removedService(t *testing.T) {
 		map[string]ServiceStrategy{"ssh": ssh, "http": http},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+	_, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 		{Protocol: "http", Address: ":8080"},
 	})
 	require.NoError(t, err)
 
-	err = sg.Reload(
+	sg.Reload(
 		[]parser.BeelzebubServiceConfiguration{
 			{Protocol: "ssh", Address: ":2222"},
 			{Protocol: "http", Address: ":8080"},
@@ -194,10 +210,13 @@ func TestServiceGroup_Reload_removedService(t *testing.T) {
 			{Protocol: "ssh", Address: ":2222"},
 		},
 	)
-	assert.NoError(t, err)
+	assert.Len(t, http.stops, 1)
+	assert.NotContains(t, sg.running, "http::8080")
 }
 
-func TestServiceGroup_Reload_rollbackOnFailure(t *testing.T) {
+// A new service that fails to start goes pending; the removed one is still
+// stopped and nothing is rolled back.
+func TestServiceGroup_Reload_newServiceFails_goesPending(t *testing.T) {
 	ssh := &mockStrategy{}
 	bad := &mockStrategy{initErr: errors.New("start failure")}
 	sg := NewServiceGroupWithStrategies(
@@ -205,12 +224,13 @@ func TestServiceGroup_Reload_rollbackOnFailure(t *testing.T) {
 		map[string]ServiceStrategy{"ssh": ssh, "bad": bad},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+	_, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 	})
 	require.NoError(t, err)
+	hook := captureLogs(t)
 
-	err = sg.Reload(
+	sg.Reload(
 		[]parser.BeelzebubServiceConfiguration{
 			{Protocol: "ssh", Address: ":2222"},
 		},
@@ -218,8 +238,15 @@ func TestServiceGroup_Reload_rollbackOnFailure(t *testing.T) {
 			{Protocol: "bad", Address: ":9999"},
 		},
 	)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "reload failed, rolled back")
+	assert.Len(t, ssh.stops, 1)
+	assert.Len(t, ssh.inits, 1, "the removed service is not restarted")
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{
+		"bad::9999": {Protocol: "bad", Address: ":9999"},
+	}, sg.pending)
+	assert.Empty(t, sg.running)
+	assert.Empty(t, sg.fallback)
+	assert.Equal(t, 1, countLevel(hook, log.ErrorLevel))
+	assert.Zero(t, countLevel(hook, log.WarnLevel))
 }
 
 func TestServiceGroup_Reload_duplicateKey(t *testing.T) {
@@ -254,34 +281,29 @@ func TestServiceGroup_configChanged_sameHash(t *testing.T) {
 	assert.False(t, configChanged(a, b))
 }
 
-func TestServiceGroup_Reload_RollbackWithStopError(t *testing.T) {
-	ssh := &mockStrategy{}
+// A Stop error on a removed service is logged; the new services still start.
+func TestServiceGroup_Reload_StopErrorOnRemovedService(t *testing.T) {
+	ssh := &mockStrategy{stopErr: errors.New("stop failure")}
 	good := &mockStrategy{}
-	bad := &mockStrategy{initErr: errors.New("start failure")}
 	sg := NewServiceGroupWithStrategies(
-		InitProtocolManager(func(tracer.Event) {}, ssh, good, bad),
-		map[string]ServiceStrategy{"ssh": ssh, "good": good, "bad": bad},
+		InitProtocolManager(func(tracer.Event) {}, ssh, good),
+		map[string]ServiceStrategy{"ssh": ssh, "good": good},
 	)
 
-	err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+	_, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
 		{Protocol: "ssh", Address: ":2222"},
 	})
 	require.NoError(t, err)
+	hook := captureLogs(t)
 
-	// Reload: remove ssh, add good (succeeds) and bad (fails Init).
-	// good.stopErr triggers the rollback StopService error path.
-	good.stopErr = errors.New("stop failure during rollback")
-	err = sg.Reload(
-		[]parser.BeelzebubServiceConfiguration{
-			{Protocol: "ssh", Address: ":2222"},
-		},
-		[]parser.BeelzebubServiceConfiguration{
-			{Protocol: "good", Address: ":8080"},
-			{Protocol: "bad", Address: ":9999"},
-		},
+	sg.Reload(
+		[]parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}},
+		[]parser.BeelzebubServiceConfiguration{{Protocol: "good", Address: ":8080"}},
 	)
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "reload failed, rolled back")
+	assert.Equal(t, 1, countLevel(hook, log.ErrorLevel))
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{
+		"good::8080": {Protocol: "good", Address: ":8080"},
+	}, sg.running)
 }
 
 func TestStrategyForProtocol_CaseInsensitive(t *testing.T) {
@@ -340,6 +362,7 @@ func TestServiceGroup_InitService(t *testing.T) {
 		m,
 	)
 	assert.NoError(t, err)
+	assert.Contains(t, sg.running, "ssh::2222")
 }
 
 func TestServiceGroup_InitService_Error(t *testing.T) {
@@ -355,6 +378,7 @@ func TestServiceGroup_InitService_Error(t *testing.T) {
 	)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "init failure")
+	assert.Empty(t, sg.running)
 }
 
 func TestStrategyForProtocol_NilMap(t *testing.T) {
@@ -365,4 +389,205 @@ func TestStrategyForProtocol_NilMap(t *testing.T) {
 
 	strategy := sg.strategyForProtocol("ssh")
 	assert.Nil(t, strategy)
+}
+
+// captureLogs records every entry logged through the global logger for the
+// rest of the test and restores the logger's hooks afterwards.
+func captureLogs(t *testing.T) *logtest.Hook {
+	t.Helper()
+	logger := log.StandardLogger()
+	original := make(log.LevelHooks)
+	for level, hooks := range logger.Hooks {
+		original[level] = append([]log.Hook(nil), hooks...)
+	}
+	hook := logtest.NewGlobal()
+	t.Cleanup(func() { logger.ReplaceHooks(original) })
+	return hook
+}
+
+func countLevel(hook *logtest.Hook, level log.Level) int {
+	n := 0
+	for _, entry := range hook.AllEntries() {
+		if entry.Level == level {
+			n++
+		}
+	}
+	return n
+}
+
+func TestServiceGroup_Reload_failureDoesNotRollBackOthers(t *testing.T) {
+	a := &mockStrategy{}
+	b := &mockStrategy{initErrs: map[string]error{"b-new": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, a, b),
+		map[string]ServiceStrategy{"a": a, "b": b},
+	)
+	old := []parser.BeelzebubServiceConfiguration{
+		{Protocol: "a", Address: ":1", Description: "a-old"},
+		{Protocol: "b", Address: ":2", Description: "b-old"},
+	}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
+	hook := captureLogs(t)
+
+	newCfgs := []parser.BeelzebubServiceConfiguration{
+		{Protocol: "a", Address: ":1", Description: "a-new"},
+		{Protocol: "b", Address: ":2", Description: "b-new"},
+	}
+	sg.Reload(old, newCfgs)
+
+	assert.Equal(t, newCfgs[0], sg.running["a::1"])
+	assert.Equal(t, old[1], sg.running["b::2"])
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": newCfgs[1]}, sg.fallback)
+	assert.Empty(t, sg.pending)
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{old[0]}, a.stops, "a is stopped once, not rolled back")
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{old[1]}, b.stops)
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{old[1], newCfgs[1], old[1]}, b.inits)
+
+	require.Equal(t, 1, countLevel(hook, log.ErrorLevel))
+	require.Equal(t, 1, countLevel(hook, log.WarnLevel))
+	for _, entry := range hook.AllEntries() {
+		switch entry.Level {
+		case log.ErrorLevel:
+			assert.Equal(t, "error starting b::2: bind failure", entry.Message)
+		case log.WarnLevel:
+			assert.Equal(t, "running previous config for b::2: bind failure", entry.Message)
+		}
+	}
+}
+
+func TestServiceGroup_Reload_failureWithoutFallback_goesPending(t *testing.T) {
+	b := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-old"}}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
+
+	b.initErr = errors.New("bind failure")
+	newCfgs := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
+	sg.Reload(old, newCfgs)
+
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": newCfgs[0]}, sg.pending)
+	assert.NotContains(t, sg.running, "b::2")
+	assert.Empty(t, sg.fallback)
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{old[0], newCfgs[0], old[0]}, b.inits)
+}
+
+func TestServiceGroup_Reload_removedPendingService_dropped(t *testing.T) {
+	b := &mockStrategy{initErr: errors.New("bind failure")}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	cfgs := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2"}}
+	started, err := sg.InitServices(cfgs)
+	require.NoError(t, err)
+	require.Zero(t, started)
+	require.Contains(t, sg.pending, "b::2")
+
+	sg.Reload(cfgs, nil)
+
+	assert.Empty(t, b.stops, "a pending service is not bound, so it is not stopped")
+	assert.Empty(t, sg.pending)
+	assert.Empty(t, sg.running)
+}
+
+func TestServiceGroup_Reload_fallbackReplacedOnNextChange(t *testing.T) {
+	b := &mockStrategy{initErrs: map[string]error{"b-new": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-old"}}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
+	mid := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
+	sg.Reload(old, mid)
+	require.Contains(t, sg.fallback, "b::2")
+
+	newer := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-newer"}}
+	sg.Reload(mid, newer)
+
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": newer[0]}, sg.running)
+	assert.Empty(t, sg.fallback)
+	assert.Empty(t, sg.pending)
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{old[0], old[0]}, b.stops, "the running old config is stopped, not the failed one")
+}
+
+func TestServiceGroup_Reload_pendingStartsOnNextChange(t *testing.T) {
+	b := &mockStrategy{initErrs: map[string]error{"b-new": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	mid := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
+	_, err := sg.InitServices(mid)
+	require.NoError(t, err)
+	require.Contains(t, sg.pending, "b::2")
+
+	newer := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-newer"}}
+	sg.Reload(mid, newer)
+
+	assert.Empty(t, b.stops, "nothing was running, so nothing is stopped")
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": newer[0]}, sg.running)
+	assert.Empty(t, sg.pending)
+}
+
+func TestServiceGroup_Reload_removedFallbackService_stopsRunningOld(t *testing.T) {
+	b := &mockStrategy{initErrs: map[string]error{"b-new": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-old"}}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
+	mid := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
+	sg.Reload(old, mid)
+	require.Contains(t, sg.fallback, "b::2")
+
+	sg.Reload(mid, nil)
+
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{old[0], old[0]}, b.stops)
+	assert.Empty(t, sg.running)
+	assert.Empty(t, sg.fallback)
+}
+
+func TestServiceGroup_Reload_duplicateNewKeyStartsOnce(t *testing.T) {
+	b := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	sg.Reload(nil, []parser.BeelzebubServiceConfiguration{
+		{Protocol: "b", Address: ":2", Description: "first"},
+		{Protocol: "b", Address: ":2", Description: "second"},
+	})
+	require.Len(t, b.inits, 1)
+	assert.Equal(t, "first", sg.running["b::2"].Description)
+}
+
+func TestServiceGroup_InitServices_nonTCPFailurePending(t *testing.T) {
+	ok := &mockStrategy{}
+	bad := &mockStrategy{initErr: errors.New("address already in use")}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, ok, bad),
+		map[string]ServiceStrategy{"ssh": ok, "http": bad},
+	)
+	hook := captureLogs(t)
+
+	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{
+		{Protocol: "http", Address: ":80"},
+		{Protocol: "ssh", Address: ":22"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, started)
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{
+		"http::80": {Protocol: "http", Address: ":80"},
+	}, sg.pending)
+	assert.Contains(t, sg.running, "ssh::22")
+	assert.Equal(t, 1, countLevel(hook, log.ErrorLevel))
 }

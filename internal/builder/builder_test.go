@@ -344,7 +344,7 @@ func TestBuilderReload_WithoutRun_ReturnsError(t *testing.T) {
 	assert.Contains(t, err.Error(), "reload called before Run()")
 }
 
-func TestBuilderReload_RollbackOnFailure(t *testing.T) {
+func TestBuilderReload_FailureGoesPendingWithoutError(t *testing.T) {
 	b := NewBuilder()
 	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
 	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
@@ -356,18 +356,15 @@ func TestBuilderReload_RollbackOnFailure(t *testing.T) {
 	require.NoError(t, err)
 	time.Sleep(50 * time.Millisecond)
 
-	// Reload with invalid config that will fail Run().
-	// TCP Init with a missing port causes net.Listen to error out.
+	// TCP Init with a missing port causes net.Listen to error out. The
+	// failure is per service: Reload logs it, keeps the config pending and
+	// still stores the new configs.
 	invalidConfigs := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "tcp", Address: "invalid-address-no-port"},
 	}
-	err = b.Reload(invalidConfigs)
-	require.Error(t, err) // should report the reload failure
-	require.Contains(t, err.Error(), "reload failed, rolled back")
+	require.NoError(t, b.Reload(invalidConfigs))
+	assert.Equal(t, invalidConfigs, b.beelzebubServicesConfiguration)
 
-	// After rollback, old config should be running.
-	// Close returns nil even though `closing` is already true
-	// (set during the Reload → Close → rollback flow).
 	err = b.Close()
 	require.NoError(t, err)
 }
@@ -480,7 +477,7 @@ func TestBuilderReload_EndToEnd(t *testing.T) {
 	require.NoError(t, b.Close())
 }
 
-func TestBuilderReload_BindFailureRollsBack(t *testing.T) {
+func TestBuilderReload_BindFailureDoesNotRollBack(t *testing.T) {
 	oldListener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	oldAddr := oldListener.Addr().String()
@@ -500,15 +497,16 @@ func TestBuilderReload_BindFailureRollsBack(t *testing.T) {
 
 	require.NoError(t, b.Run())
 
-	err = b.Reload([]parser.BeelzebubServiceConfiguration{
+	// The old service has a different key, so it is removed, and the new
+	// one cannot bind: it goes pending and nothing is rolled back.
+	newConfigs := []parser.BeelzebubServiceConfiguration{
 		{Protocol: "http", Address: occupiedAddr},
-	})
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "reload failed, rolled back")
+	}
+	require.NoError(t, b.Reload(newConfigs))
+	assert.Equal(t, newConfigs, b.beelzebubServicesConfiguration)
 
-	conn, err := net.DialTimeout("tcp", oldAddr, time.Second)
-	require.NoError(t, err, "old service should be listening after rollback")
-	conn.Close()
+	_, err = net.DialTimeout("tcp", oldAddr, 500*time.Millisecond)
+	require.Error(t, err, "the removed service is not restarted")
 
 	require.NoError(t, b.Close())
 }

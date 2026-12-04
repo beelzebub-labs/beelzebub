@@ -10,66 +10,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// mapMutatingStrategy removes a protocol from the group's strategy map when it
-// is stopped, as a caller that owns the map passed to
-// NewServiceGroupWithStrategies may do.
-type mapMutatingStrategy struct {
-	mockStrategy
-	strategies map[string]ServiceStrategy
-	remove     string
-}
-
-func (m *mapMutatingStrategy) Stop(cfg parser.BeelzebubServiceConfiguration) error {
-	delete(m.strategies, m.remove)
-	return m.mockStrategy.Stop(cfg)
-}
-
 func TestServiceGroup_Reload_StopErrorIsLoggedAndReloadContinues(t *testing.T) {
 	ssh := &mockStrategy{stopErr: errors.New("stop failure")}
 	sg := NewServiceGroupWithStrategies(
 		InitProtocolManager(func(tracer.Event) {}, ssh),
 		map[string]ServiceStrategy{"ssh": ssh},
 	)
-
-	err := sg.Reload(
-		[]parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "old"}},
-		[]parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "new"}},
-	)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "old"}}
+	_, err := sg.InitServices(old)
 	require.NoError(t, err)
+
+	sg.Reload(old, []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222", Description: "new"}})
 	assert.Equal(t, "new", ssh.initCfg.Description)
+	assert.Equal(t, "new", sg.running["ssh::2222"].Description)
 }
 
-func TestServiceGroup_Reload_RollbackRestartFailure(t *testing.T) {
-	ssh := &mockStrategy{initErr: errors.New("restart failure")}
-	bad := &mockStrategy{initErr: errors.New("start failure")}
-	sg := NewServiceGroupWithStrategies(
-		InitProtocolManager(func(tracer.Event) {}, ssh, bad),
-		map[string]ServiceStrategy{"ssh": ssh, "bad": bad},
-	)
+// The strategy map belongs to the caller of NewServiceGroupWithStrategies. A
+// running service whose strategy was dropped from it cannot be stopped; a
+// reload that removes it forgets it instead of calling Stop on nil.
+func TestServiceGroup_Reload_RemovedServiceWithoutStrategyIsForgotten(t *testing.T) {
+	ssh := &mockStrategy{}
+	strategies := map[string]ServiceStrategy{"ssh": ssh}
+	sg := NewServiceGroupWithStrategies(InitProtocolManager(func(tracer.Event) {}, ssh), strategies)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
 
-	err := sg.Reload(
-		[]parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}},
-		[]parser.BeelzebubServiceConfiguration{{Protocol: "bad", Address: ":9999"}},
-	)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "reload failed, rolled back")
-	assert.Equal(t, ":2222", ssh.initCfg.Address, "rollback must try to restart the stopped service")
-}
-
-func TestServiceGroup_Reload_RollbackSkipsStrategyRemovedFromMap(t *testing.T) {
-	strategies := map[string]ServiceStrategy{}
-	ssh := &mapMutatingStrategy{strategies: strategies, remove: "ssh"}
-	bad := &mockStrategy{initErr: errors.New("start failure")}
-	strategies["ssh"] = ssh
-	strategies["bad"] = bad
-	sg := NewServiceGroupWithStrategies(InitProtocolManager(func(tracer.Event) {}, ssh, bad), strategies)
-
-	err := sg.Reload(
-		[]parser.BeelzebubServiceConfiguration{{Protocol: "ssh", Address: ":2222"}},
-		[]parser.BeelzebubServiceConfiguration{{Protocol: "bad", Address: ":9999"}},
-	)
-	require.Error(t, err)
-	assert.Empty(t, ssh.initCfg.Address, "a strategy no longer in the map must not be restarted")
+	delete(strategies, "ssh")
+	require.NotPanics(t, func() { sg.Reload(old, nil) })
+	assert.Empty(t, ssh.stops)
+	assert.Empty(t, sg.running)
 }
 
 func TestConfigChanged_HashErrorCountsAsChanged(t *testing.T) {
