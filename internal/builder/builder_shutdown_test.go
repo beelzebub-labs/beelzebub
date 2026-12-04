@@ -1,0 +1,84 @@
+package builder
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
+	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type deadlineStrategy struct {
+	deadline chan time.Time
+	entered  chan struct{}
+	block    bool
+}
+
+func (s *deadlineStrategy) Init(parser.BeelzebubServiceConfiguration, tracer.Tracer) error {
+	return nil
+}
+func (s *deadlineStrategy) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
+func (s *deadlineStrategy) StopAll(ctx context.Context) error {
+	d, _ := ctx.Deadline()
+	s.deadline <- d
+	close(s.entered)
+	if s.block {
+		<-ctx.Done()
+	}
+	return nil
+}
+
+func newDeadlineBuilder(block bool) (*Builder, *deadlineStrategy) {
+	s := &deadlineStrategy{deadline: make(chan time.Time, 1), entered: make(chan struct{}), block: block}
+	pm := protocols.InitProtocolManager(func(tracer.Event) {}, s)
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.serviceGroup = protocols.NewServiceGroupWithStrategies(pm, map[string]protocols.ServiceStrategy{"http": s})
+	return b, s
+}
+
+func TestBuilder_Close_usesShutdownDeadline(t *testing.T) {
+	b, s := newDeadlineBuilder(false)
+
+	before := time.Now()
+	require.NoError(t, b.Close())
+
+	d := <-s.deadline
+	assert.WithinDuration(t, before.Add(5*time.Second), d, 100*time.Millisecond)
+}
+
+func TestBuilder_Close_inFlightDeployDoesNotHang(t *testing.T) {
+	old := shutdownDeadline
+	shutdownDeadline = 200 * time.Millisecond
+	t.Cleanup(func() { shutdownDeadline = old })
+
+	b, s := newDeadlineBuilder(true)
+
+	closed := make(chan error, 1)
+	start := time.Now()
+	go func() { closed <- b.Close() }()
+	<-s.entered // Close holds reloadMu and is inside StopAll
+
+	deployed := make(chan error, 1)
+	go func() {
+		deployed <- b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:0"})
+	}()
+
+	select {
+	case err := <-closed:
+		assert.NoError(t, err)
+		assert.Less(t, time.Since(start), 600*time.Millisecond)
+	case <-time.After(2 * time.Second):
+		t.Fatal("Close hung")
+	}
+	select {
+	case err := <-deployed:
+		assert.ErrorContains(t, err, "builder is closing")
+	case <-time.After(2 * time.Second):
+		t.Fatal("DeployService hung")
+	}
+}

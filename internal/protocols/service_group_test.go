@@ -238,7 +238,7 @@ func TestServiceGroup_StopAll(t *testing.T) {
 		map[string]ServiceStrategy{"ssh": m},
 	)
 
-	err := sg.StopAll()
+	err := sg.StopAll(context.Background())
 	assert.NoError(t, err)
 }
 

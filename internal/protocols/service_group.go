@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -142,8 +143,8 @@ func (sg *ServiceGroup) InitService(cfg parser.BeelzebubServiceConfiguration, st
 	return sg.pm.InitService(cfg, strategy)
 }
 
-func (sg *ServiceGroup) StopAll() error {
-	return sg.pm.StopAll()
+func (sg *ServiceGroup) StopAll(ctx context.Context) error {
+	return sg.pm.StopAll(ctx)
 }
 
 func (sg *ServiceGroup) strategyForProtocol(protocol string) ServiceStrategy {

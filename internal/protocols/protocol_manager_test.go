@@ -7,6 +7,7 @@ import (
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
 	"testing"
+	"time"
 )
 
 type mockServiceStrategyValid struct {
@@ -156,7 +157,7 @@ func TestStopAll_CallsAllStrategies(t *testing.T) {
 	counter2 := &mockServiceStrategyCallCounter{}
 
 	pm := InitProtocolManager(mockTraceStrategy, counter1, counter2)
-	err := pm.StopAll()
+	err := pm.StopAll(context.Background())
 	assert.NoError(t, err)
 	assert.Equal(t, 1, counter1.stopAllCalled)
 	assert.Equal(t, 1, counter2.stopAllCalled)
@@ -166,7 +167,7 @@ func TestStopAll_EmptyStrategies(t *testing.T) {
 	mockTraceStrategy := func(event tracer.Event) {}
 	pm := InitProtocolManager(mockTraceStrategy)
 
-	err := pm.StopAll()
+	err := pm.StopAll(context.Background())
 	assert.NoError(t, err)
 }
 
@@ -174,7 +175,51 @@ func TestStopAll_ReturnsJoinedErrors(t *testing.T) {
 	mockTraceStrategy := func(event tracer.Event) {}
 	pm := InitProtocolManager(mockTraceStrategy, mockServiceStrategyStopAllError{}, mockServiceStrategyValid{})
 
-	err := pm.StopAll()
+	err := pm.StopAll(context.Background())
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "stopAllError")
+}
+
+type ctxBlockingStrategy struct {
+	deadline chan time.Time
+	err      error
+}
+
+func (s *ctxBlockingStrategy) Init(parser.BeelzebubServiceConfiguration, tracer.Tracer) error {
+	return nil
+}
+func (s *ctxBlockingStrategy) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
+func (s *ctxBlockingStrategy) StopAll(ctx context.Context) error {
+	d, _ := ctx.Deadline()
+	s.deadline <- d
+	<-ctx.Done()
+	return s.err
+}
+
+func TestProtocolManager_StopAll_parallel(t *testing.T) {
+	a := &ctxBlockingStrategy{deadline: make(chan time.Time, 1)}
+	b := &ctxBlockingStrategy{deadline: make(chan time.Time, 1)}
+	pm := InitProtocolManager(func(tracer.Event) {}, a, b)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	assert.NoError(t, pm.StopAll(ctx))
+	assert.Less(t, time.Since(start), 180*time.Millisecond)
+
+	want, _ := ctx.Deadline()
+	assert.Equal(t, want, <-a.deadline)
+	assert.Equal(t, want, <-b.deadline)
+}
+
+func TestProtocolManager_StopAll_joinsErrors(t *testing.T) {
+	a := &ctxBlockingStrategy{deadline: make(chan time.Time, 1), err: errors.New("err-a")}
+	b := &ctxBlockingStrategy{deadline: make(chan time.Time, 1), err: errors.New("err-b")}
+	pm := InitProtocolManager(func(tracer.Event) {}, a, b)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	err := pm.StopAll(ctx)
+	assert.ErrorContains(t, err, "err-a")
+	assert.ErrorContains(t, err, "err-b")
 }

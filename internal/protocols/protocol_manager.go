@@ -3,6 +3,7 @@ package protocols
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
@@ -42,13 +43,19 @@ func (pm *ProtocolManager) InitService(beelzebubServiceConfiguration parser.Beel
 	return strategy.Init(beelzebubServiceConfiguration, pm.tracer)
 }
 
-func (pm *ProtocolManager) StopAll() error {
-	var errs []error
-	for _, s := range pm.strategies {
-		if err := s.StopAll(context.Background()); err != nil {
-			errs = append(errs, err)
-		}
+// StopAll stops every strategy concurrently under the same ctx, waits for all
+// of them and returns their joined errors.
+func (pm *ProtocolManager) StopAll(ctx context.Context) error {
+	errs := make([]error, len(pm.strategies))
+	var wg sync.WaitGroup
+	for i, s := range pm.strategies {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs[i] = s.StopAll(ctx)
+		}()
 	}
+	wg.Wait()
 	return errors.Join(errs...)
 }
 

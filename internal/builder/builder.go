@@ -103,6 +103,9 @@ func (b *Builder) buildRabbitMQ(rabbitMQURI string) error {
 	return nil
 }
 
+// shutdownDeadline bounds how long Close waits for protocol servers to drain.
+var shutdownDeadline = 5 * time.Second
+
 func (b *Builder) Close() error {
 	b.reloadMu.Lock()
 	defer b.reloadMu.Unlock()
@@ -123,9 +126,11 @@ func (b *Builder) Close() error {
 	b.servicesCancel = nil
 
 	if b.serviceGroup != nil {
-		if err := b.serviceGroup.StopAll(); err != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownDeadline)
+		if err := b.serviceGroup.StopAll(ctx); err != nil {
 			log.Errorf("error stopping protocol servers: %s", err.Error())
 		}
+		cancel()
 	}
 
 	if b.beelzebubCloud != nil {
