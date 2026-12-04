@@ -226,21 +226,18 @@ func (beelzebubCloud *BeelzebubCloud) Stop() {
 	beelzebubCloud.cancel()
 }
 
+// checkConfigurationsChanged fetches the configurations and reports whether
+// their hash differs from lastHash. An empty lastHash never counts as a change.
 func (beelzebubCloud *BeelzebubCloud) checkConfigurationsChanged(lastHash string) (configs []parser.BeelzebubServiceConfiguration, newHash string, changed bool, err error) {
-	return beelzebubCloud.checkConfigurationsChangedWithState(lastHash, lastHash != "")
-}
-
-func (beelzebubCloud *BeelzebubCloud) checkConfigurationsChangedWithState(lastHash string, initialized bool) (configs []parser.BeelzebubServiceConfiguration, newHash string, changed bool, err error) {
 	configs, configurationsHash, err := beelzebubCloud.GetHoneypotsConfigurations()
 	if err != nil {
 		return nil, "", false, err
 	}
-	return configs, configurationsHash, initialized && lastHash != configurationsHash, nil
+	return configs, configurationsHash, lastHash != "" && lastHash != configurationsHash, nil
 }
 
 func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash string, onPoll func()) error {
 	lastHash := baselineHash
-	initialized := true
 	for {
 		select {
 		case <-beelzebubCloud.ctx.Done():
@@ -248,7 +245,10 @@ func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash s
 		default:
 		}
 
-		configs, newHash, changed, err := beelzebubCloud.checkConfigurationsChangedWithState(lastHash, initialized)
+		// The poller is seeded with the startup hash, so any difference,
+		// even from an empty baseline, is a change.
+		configs, newHash, err := beelzebubCloud.GetHoneypotsConfigurations()
+		changed := err == nil && lastHash != newHash
 		if err != nil {
 			log.Errorf("Error verifying configurations changed: %s", err.Error())
 			if !beelzebubCloud.waitForPollingInterval() {
@@ -269,7 +269,6 @@ func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash s
 			}
 		}
 		lastHash = newHash
-		initialized = true
 		if onPoll != nil {
 			onPoll()
 		}
