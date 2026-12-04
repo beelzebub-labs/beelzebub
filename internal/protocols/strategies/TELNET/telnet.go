@@ -73,7 +73,6 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfi
 
 	listener, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
-		log.Errorf("error during init TELNET Protocol: %s", err.Error())
 		return err
 	}
 

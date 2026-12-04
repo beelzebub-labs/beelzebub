@@ -330,7 +330,6 @@ func (tcpStrategy *TCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 
 	listen, err := listenTCP("tcp", servConf.Address)
 	if err != nil {
-		log.Errorf("Error during init TCP Protocol: %v", err)
 		return err
 	}
 
