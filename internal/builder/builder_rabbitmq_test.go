@@ -42,6 +42,15 @@ func setupRabbitMQContainer(t *testing.T) (testcontainers.Container, string) {
 	}()
 
 	ctx := context.Background()
+	provider, err := testcontainers.NewDockerProvider()
+	if err == nil {
+		err = provider.Health(ctx)
+		_ = provider.Close()
+	}
+	if err != nil {
+		t.Skipf("Docker not available, skipping RabbitMQ test: %v", err)
+	}
+
 	container, err := rabbitmq.RunContainer(ctx,
 		testcontainers.WithImage("rabbitmq:3.13-alpine"),
 		testcontainers.WithWaitStrategy(
@@ -50,9 +59,6 @@ func setupRabbitMQContainer(t *testing.T) (testcontainers.Container, string) {
 		),
 	)
 	if err != nil {
-		if strings.Contains(err.Error(), "Cannot connect to the Docker daemon") {
-			t.Skip("Docker not available, skipping RabbitMQ test")
-		}
 		t.Fatalf("failed to start RabbitMQ container: %s", err.Error())
 	}
 
