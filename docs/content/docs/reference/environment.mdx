@@ -19,8 +19,11 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `BEELZEBUB_CLOUD_ENABLED` | boolean | Enable optional Cloud reporting |
 | `BEELZEBUB_CLOUD_URI` | string | Cloud endpoint |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |
+| `BEELZEBUB_MCP_DEPLOY_ENABLED` | boolean | Enable the operator-only `beelzebub:deploy` MCP tool; overrides `core.mcp-deploy.enabled` |
+| `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN` | secret string | Token required by `beelzebub:deploy` calls |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON array | Replace service-directory loading with inline service objects |
-| `OPEN_AI_SECRET_KEY` | secret string | OpenAI credential used by the LLM integration |
+| `OPEN_AI_SECRET_KEY` | secret string | OpenAI credential used by the LLM integration. When set, it overrides `openAISecretKey` unless that field references a set provider variable such as `${OPENROUTER_API_KEY}`. Sending it to a custom `plugin.host` this way is deprecated |
+| `*_API_KEY` | secret string | Provider keys a service can reference as `openAISecretKey: "${NAME_API_KEY}"`; when set they take precedence over `OPEN_AI_SECRET_KEY`. Other variables are never expanded in service configs |
 | `BEELZEBUB_GITHUB_TOKEN` | secret string | Private GitHub repository credential for plugin commands and the installer |
 | `NO_COLOR` | presence flag | Disable colored CLI output |
 

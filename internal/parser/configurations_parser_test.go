@@ -195,6 +195,7 @@ func TestReadConfigurationsCoreValid(t *testing.T) {
 	assert.Equal(t, coreConfigurations.Core.BeelzebubCloud.Enabled, true)
 	assert.Equal(t, coreConfigurations.Core.BeelzebubCloud.URI, "amqp://user:password@localhost/")
 	assert.Equal(t, coreConfigurations.Core.BeelzebubCloud.AuthToken, "iejfdjsl-aosdajosoidaj-dunfkjnfkjsdnkn")
+	assert.Equal(t, 15, coreConfigurations.Core.BeelzebubCloud.PollingIntervalSeconds)
 }
 
 func TestReadConfigurationsServicesFail(t *testing.T) {
@@ -636,6 +637,8 @@ func TestReadConfigurationsCoreEnvOverridesFile(t *testing.T) {
 	t.Setenv("BEELZEBUB_CLOUD_AUTH_TOKEN", "env-token")
 	t.Setenv("BEELZEBUB_LOGGING_DEBUG", "true")
 	t.Setenv("BEELZEBUB_LOGGING_LOGS_PATH", "/tmp/env-logs")
+	t.Setenv("BEELZEBUB_MCP_DEPLOY_ENABLED", "true")
+	t.Setenv("BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN", "deploy-token")
 
 	configurationsParser := Init("", "")
 	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesConfigurationsCore
@@ -653,6 +656,17 @@ func TestReadConfigurationsCoreEnvOverridesFile(t *testing.T) {
 	assert.Equal(t, "env-token", cfg.Core.BeelzebubCloud.AuthToken)
 	assert.Equal(t, true, cfg.Core.Logging.Debug)
 	assert.Equal(t, "/tmp/env-logs", cfg.Core.Logging.LogsPath)
+	assert.True(t, cfg.Core.MCPDeploy.Enabled)
+	assert.Equal(t, "deploy-token", cfg.Core.MCPDeploy.AuthToken)
+}
+
+func TestReadConfigurationsCoreInvalidMCPDeployEnabledEnv(t *testing.T) {
+	t.Setenv("BEELZEBUB_MCP_DEPLOY_ENABLED", "maybe")
+	configurationsParser := Init("", "")
+	configurationsParser.readFileBytesByFilePathDependency = mockReadfilebytesConfigurationsCore
+
+	_, err := configurationsParser.ReadConfigurationsCore()
+	assert.ErrorContains(t, err, "BEELZEBUB_MCP_DEPLOY_ENABLED")
 }
 
 func TestReadConfigurationsCoreEnvOnlyNoFile(t *testing.T) {

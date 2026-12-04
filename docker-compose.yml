@@ -22,6 +22,10 @@ services:
     environment:
       RABBITMQ_URI: ${RABBITMQ_URI:-}
       OPEN_AI_SECRET_KEY: ${OPEN_AI_SECRET_KEY:-}
+      # Operator-only beelzebub:deploy MCP tool (off unless set)
+      # Empty by default so core.mcp-deploy.enabled in beelzebub.yaml still applies
+      BEELZEBUB_MCP_DEPLOY_ENABLED: ${BEELZEBUB_MCP_DEPLOY_ENABLED:-}
+      BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN: ${BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN:-}
       # Beelzebub Cloud (from .env, written by install.sh)
       BEELZEBUB_CLOUD_ENABLED: ${BEELZEBUB_CLOUD_ENABLED:-false}
       BEELZEBUB_CLOUD_URI: ${BEELZEBUB_CLOUD_URI:-}

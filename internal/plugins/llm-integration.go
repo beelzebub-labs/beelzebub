@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -140,11 +141,63 @@ func InitLLMHoneypot(config LLMHoneypot) *LLMHoneypot {
 	// Inject the dependencies
 	config.client = resty.New()
 
-	if os.Getenv("OPEN_AI_SECRET_KEY") != "" {
-		config.OpenAIKey = os.Getenv("OPEN_AI_SECRET_KEY")
-	}
+	config.OpenAIKey = resolveOpenAIKey(config.OpenAIKey)
 
 	return &config
+}
+
+// openAIKeyEnvRef is the placeholder an operator writes in openAISecretKey to
+// read OPEN_AI_SECRET_KEY explicitly. Provider keys can be referenced the same
+// way, e.g. "${OPENROUTER_API_KEY}" (see parser.EnvRef).
+const openAIKeyEnvRef = "${OPEN_AI_SECRET_KEY}"
+
+// resolveOpenAIKey decides which key is sent to the LLM host.
+//
+//  1. An explicit "${VAR}" reference (allowlisted by parser.EnvRef) wins when
+//     VAR is set, so a provider-specific key never gets replaced by the
+//     OpenAI one.
+//  2. Otherwise the historical behaviour is kept: OPEN_AI_SECRET_KEY, when
+//     set, overrides the configured key for any host. Sending it to a custom
+//     host is deprecated and reported by the LLM validator.
+func resolveOpenAIKey(configKey string) string {
+	if name, ok := parser.EnvRef(configKey); ok {
+		if v := os.Getenv(name); v != "" {
+			return v
+		}
+		// An unset reference is not a key: never send the "${VAR}" text.
+		configKey = ""
+	}
+
+	if envKey := os.Getenv("OPEN_AI_SECRET_KEY"); envKey != "" {
+		return envKey
+	}
+
+	return configKey
+}
+
+// sendsEnvKeyToCustomHost reports the deprecated case where OPEN_AI_SECRET_KEY
+// is sent implicitly to a host other than the default OpenAI endpoint.
+func sendsEnvKeyToCustomHost(configKey, host string) bool {
+	if isDefaultOpenAIHost(host) || os.Getenv("OPEN_AI_SECRET_KEY") == "" {
+		return false
+	}
+	if name, ok := parser.EnvRef(configKey); ok {
+		return name != "OPEN_AI_SECRET_KEY" && os.Getenv(name) == ""
+	}
+	return true
+}
+
+// isDefaultOpenAIHost reports whether host is empty or an https URL on
+// api.openai.com (any path or trailing slash).
+func isDefaultOpenAIHost(host string) bool {
+	if strings.TrimSpace(host) == "" {
+		return true
+	}
+	u, err := url.Parse(strings.TrimSpace(host))
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, "https") && strings.EqualFold(u.Hostname(), "api.openai.com") && u.Port() == "" && u.User == nil
 }
 
 func (llmHoneypot *LLMHoneypot) buildPrompt(command string) ([]Message, error) {
