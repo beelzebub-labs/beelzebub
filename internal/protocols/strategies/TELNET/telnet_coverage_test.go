@@ -2,6 +2,7 @@ package TELNET
 
 import (
 	"bytes"
+	"context"
 	"net"
 	"os"
 	"strings"
@@ -93,5 +94,5 @@ func TestTelnetStrategy_Init_RecoversTracerPanic(t *testing.T) {
 	strategy := &TelnetStrategy{}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "panic-tracer", PasswordRegex: ".*"}, panicTracer{}))
 	wait()
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }

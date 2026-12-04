@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -25,8 +26,11 @@ import (
 var listenTCP = net.Listen
 
 type HTTPStrategy struct {
+	mu        sync.Mutex
 	servers   map[string]*http.Server
 	listeners map[string]net.Listener
+	// draining holds servers removed by Stop whose requests are still open.
+	draining map[*http.Server]struct{}
 }
 
 type httpResponse struct {
@@ -85,7 +89,9 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 	httpStrategy.listeners[servConf.Address] = listener
 	go func() {
 		err := serve()
-		if err != nil && err != http.ErrServerClosed {
+		// Stop closes the listener itself, so a closed listener is a normal
+		// stop too.
+		if err != nil && err != http.ErrServerClosed && !errors.Is(err, net.ErrClosed) {
 			log.Errorf("error during init HTTP Protocol: %v", err)
 			return
 		}
@@ -94,52 +100,105 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 	return nil
 }
 
-func (httpStrategy *HTTPStrategy) StopAll() error {
-	var errs []error
-	for address, srv := range httpStrategy.servers {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		if err := srv.Shutdown(ctx); err != nil {
-			log.Errorf("error shutting down HTTP server: %s", err.Error())
-			errs = append(errs, err)
-		}
-		cancel()
-		if listener, ok := httpStrategy.listeners[address]; ok {
-			if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-				errs = append(errs, err)
-			}
-		}
+// StopAll closes every listener, then shuts down every live and draining
+// server in parallel. Requests may end on their own until ctx is done;
+// servers still busy then are closed. Reaching the deadline is not an error.
+func (httpStrategy *HTTPStrategy) StopAll(ctx context.Context) error {
+	httpStrategy.mu.Lock()
+	servers := make([]*http.Server, 0, len(httpStrategy.servers)+len(httpStrategy.draining))
+	for _, srv := range httpStrategy.servers {
+		servers = append(servers, srv)
 	}
+	for srv := range httpStrategy.draining {
+		servers = append(servers, srv)
+	}
+	listeners := httpStrategy.listeners
 	httpStrategy.servers = nil
 	httpStrategy.listeners = nil
+	httpStrategy.mu.Unlock()
+
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		errs []error
+	)
+	addErr := func(err error) {
+		mu.Lock()
+		errs = append(errs, err)
+		mu.Unlock()
+	}
+	for _, listener := range listeners {
+		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			addErr(err)
+		}
+	}
+	for _, srv := range servers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := shutdownOrClose(ctx, srv); err != nil {
+				log.Errorf("error shutting down HTTP server: %s", err.Error())
+				addErr(err)
+			}
+		}()
+	}
+	wg.Wait()
 	if len(errs) > 0 {
 		return fmt.Errorf("http stop errors: %w", errors.Join(errs...))
 	}
 	return nil
 }
 
-func (httpStrategy *HTTPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
-	srv, ok := httpStrategy.servers[servConf.Address]
-	if !ok {
+// shutdownOrClose shuts srv down gracefully until ctx is done, then
+// force-closes the connections left. A listener that is already closed is
+// not an error.
+func shutdownOrClose(ctx context.Context, srv *http.Server) error {
+	err := srv.Shutdown(ctx)
+	if err != nil && errors.Is(err, ctx.Err()) {
+		// Shutdown already closed the listeners, so Close only closes the
+		// remaining connections and cannot fail.
+		srv.Close()
 		return nil
 	}
-	var errs []error
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Errorf("error shutting down HTTP server on %s: %s", servConf.Address, err.Error())
-		errs = append(errs, err)
+	if errors.Is(err, net.ErrClosed) {
+		return nil
 	}
-	cancel()
-	if listener, ok := httpStrategy.listeners[servConf.Address]; ok {
-		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-			errs = append(errs, err)
-		}
+	return err
+}
+
+// Stop closes the service's listener and forgets the server, even when the
+// close fails. Open requests keep running: the server drains in the
+// background until they end, or until StopAll force-closes it.
+func (httpStrategy *HTTPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+	httpStrategy.mu.Lock()
+	srv, ok := httpStrategy.servers[servConf.Address]
+	if !ok {
+		httpStrategy.mu.Unlock()
+		return nil
 	}
-	if len(errs) > 0 {
-		return errors.Join(errs...)
-	}
+	listener := httpStrategy.listeners[servConf.Address]
 	delete(httpStrategy.servers, servConf.Address)
 	delete(httpStrategy.listeners, servConf.Address)
-	return nil
+	if httpStrategy.draining == nil {
+		httpStrategy.draining = make(map[*http.Server]struct{})
+	}
+	httpStrategy.draining[srv] = struct{}{}
+	httpStrategy.mu.Unlock()
+
+	err := listener.Close()
+	go func() {
+		srv.Shutdown(context.Background())
+		httpStrategy.mu.Lock()
+		delete(httpStrategy.draining, srv)
+		httpStrategy.mu.Unlock()
+	}()
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	if err != nil {
+		log.Errorf("error closing HTTP listener on %s: %s", servConf.Address, err.Error())
+	}
+	return err
 }
 
 func newHTTPHandler(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) http.HandlerFunc {

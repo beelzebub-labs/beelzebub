@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -22,11 +23,21 @@ const deployDeployToolName = "beelzebub:deploy"
 
 type remoteAddrCtxKey struct{}
 
+// mcpService pairs the MCP transport with the http.Server it runs on, which
+// StopAll needs to force-close connections at the deadline.
+type mcpService struct {
+	stream *server.StreamableHTTPServer
+	http   *http.Server
+}
+
 type DeployFunc func(cfg parser.BeelzebubServiceConfiguration) error
 
 type MCPStrategy struct {
-	servers     map[string]*server.StreamableHTTPServer
-	listeners   map[string]net.Listener
+	mu        sync.Mutex
+	servers   map[string]*mcpService
+	listeners map[string]net.Listener
+	// draining holds servers removed by Stop whose requests are still open.
+	draining    map[*mcpService]struct{}
 	deployFn    DeployFunc
 	deployToken string
 }
@@ -65,7 +76,7 @@ var listenTCP = net.Listen
 func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
 	if oldServer, ok := mcpStrategy.servers[servConf.Address]; ok {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		oldServer.Shutdown(ctx)
+		oldServer.stream.Shutdown(ctx)
 		cancel()
 	}
 	if oldListener, ok := mcpStrategy.listeners[servConf.Address]; ok {
@@ -163,17 +174,19 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	}
 
 	if mcpStrategy.servers == nil {
-		mcpStrategy.servers = make(map[string]*server.StreamableHTTPServer)
+		mcpStrategy.servers = make(map[string]*mcpService)
 	}
 	if mcpStrategy.listeners == nil {
 		mcpStrategy.listeners = make(map[string]net.Listener)
 	}
-	mcpStrategy.servers[servConf.Address] = httpServer
+	mcpStrategy.servers[servConf.Address] = &mcpService{stream: httpServer, http: httpSrv}
 	mcpStrategy.listeners[servConf.Address] = listener
 
 	go func() {
 		if err := httpSrv.Serve(listener); err != nil {
-			if errors.Is(err, http.ErrServerClosed) {
+			// Stop closes the listener itself, so a closed listener is a
+			// normal stop too.
+			if errors.Is(err, http.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
 				log.Debugf("MCP server on %s stopped: %s", servConf.Address, err.Error())
 			} else {
 				log.Errorf("Failed to start MCP server on %s: %v", servConf.Address, err)
@@ -184,52 +197,105 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	return nil
 }
 
-func (mcpStrategy *MCPStrategy) StopAll() error {
-	var errs []error
-	for address, srv := range mcpStrategy.servers {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		if err := srv.Shutdown(ctx); err != nil {
-			log.Errorf("error shutting down MCP server: %s", err.Error())
-			errs = append(errs, err)
-		}
-		cancel()
-		if listener, ok := mcpStrategy.listeners[address]; ok {
-			if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-				errs = append(errs, err)
-			}
-		}
+// StopAll closes every listener, then shuts down every live and draining
+// server in parallel. Requests may end on their own until ctx is done;
+// servers still busy then are closed. Reaching the deadline is not an error.
+func (mcpStrategy *MCPStrategy) StopAll(ctx context.Context) error {
+	mcpStrategy.mu.Lock()
+	servers := make([]*mcpService, 0, len(mcpStrategy.servers)+len(mcpStrategy.draining))
+	for _, srv := range mcpStrategy.servers {
+		servers = append(servers, srv)
 	}
+	for srv := range mcpStrategy.draining {
+		servers = append(servers, srv)
+	}
+	listeners := mcpStrategy.listeners
 	mcpStrategy.servers = nil
 	mcpStrategy.listeners = nil
+	mcpStrategy.mu.Unlock()
+
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		errs []error
+	)
+	addErr := func(err error) {
+		mu.Lock()
+		errs = append(errs, err)
+		mu.Unlock()
+	}
+	for _, listener := range listeners {
+		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			addErr(err)
+		}
+	}
+	for _, srv := range servers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := shutdownOrClose(ctx, srv); err != nil {
+				log.Errorf("error shutting down MCP server: %s", err.Error())
+				addErr(err)
+			}
+		}()
+	}
+	wg.Wait()
 	if len(errs) > 0 {
 		return fmt.Errorf("mcp stop errors: %w", errors.Join(errs...))
 	}
 	return nil
 }
 
-func (mcpStrategy *MCPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
-	srv, ok := mcpStrategy.servers[servConf.Address]
-	if !ok {
+// shutdownOrClose shuts srv down gracefully until ctx is done, then
+// force-closes the connections left. A listener that is already closed is
+// not an error.
+func shutdownOrClose(ctx context.Context, srv *mcpService) error {
+	err := srv.stream.Shutdown(ctx)
+	if err != nil && errors.Is(err, ctx.Err()) {
+		// Shutdown already closed the listeners, so Close only closes the
+		// remaining connections and cannot fail.
+		srv.http.Close()
 		return nil
 	}
-	var errs []error
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Errorf("error shutting down MCP server on %s: %s", servConf.Address, err.Error())
-		errs = append(errs, err)
+	if errors.Is(err, net.ErrClosed) {
+		return nil
 	}
-	cancel()
-	if listener, ok := mcpStrategy.listeners[servConf.Address]; ok {
-		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-			errs = append(errs, err)
-		}
+	return err
+}
+
+// Stop closes the service's listener and forgets the server, even when the
+// close fails. Open requests keep running: the server drains in the
+// background until they end, or until StopAll force-closes it.
+func (mcpStrategy *MCPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+	mcpStrategy.mu.Lock()
+	srv, ok := mcpStrategy.servers[servConf.Address]
+	if !ok {
+		mcpStrategy.mu.Unlock()
+		return nil
 	}
-	if len(errs) > 0 {
-		return errors.Join(errs...)
-	}
+	listener := mcpStrategy.listeners[servConf.Address]
 	delete(mcpStrategy.servers, servConf.Address)
 	delete(mcpStrategy.listeners, servConf.Address)
-	return nil
+	if mcpStrategy.draining == nil {
+		mcpStrategy.draining = make(map[*mcpService]struct{})
+	}
+	mcpStrategy.draining[srv] = struct{}{}
+	mcpStrategy.mu.Unlock()
+
+	err := listener.Close()
+	go func() {
+		srv.stream.Shutdown(context.Background())
+		mcpStrategy.mu.Lock()
+		delete(mcpStrategy.draining, srv)
+		mcpStrategy.mu.Unlock()
+	}()
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	if err != nil {
+		log.Errorf("error closing MCP listener on %s: %s", servConf.Address, err.Error())
+	}
+	return err
 }
 
 // redactDeployToken hides auth_token in traces of beelzebub:deploy calls that

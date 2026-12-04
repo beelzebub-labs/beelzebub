@@ -287,13 +287,13 @@ func TestHTTPStrategy_StopAll(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Len(t, strategy.servers, 1)
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.servers)
 }
 
 func TestHTTPStrategy_StopAll_Empty(t *testing.T) {
 	strategy := &HTTPStrategy{}
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestHTTPStrategy_Init_WithCommands_Matching(t *testing.T) {
@@ -389,7 +389,7 @@ func TestHTTPStrategy_StopAll_ShutdownError(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	strategy.servers = map[string]*http.Server{"test:0": srv}
 
-	err = strategy.StopAll()
+	err = strategy.StopAll(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
 	assert.Nil(t, strategy.servers)
@@ -406,13 +406,14 @@ func TestHTTPStrategy_Stop_ShutdownError(t *testing.T) {
 
 	strategy := &HTTPStrategy{}
 	strategy.servers = map[string]*http.Server{"test:0": srv}
+	strategy.listeners = map[string]net.Listener{"test:0": failL}
 
 	servConf := parser.BeelzebubServiceConfiguration{Address: "test:0"}
 	err = strategy.Stop(servConf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
-	// On error, Stop returns immediately without deleting from map
-	assert.Len(t, strategy.servers, 1)
+	// Stop forgets the server even when closing its listener fails.
+	assert.Empty(t, strategy.servers)
 }
 
 func TestHTTPStrategy_Stop_ServerNotFound(t *testing.T) {
@@ -425,7 +426,7 @@ func TestHTTPStrategy_Stop_ServerNotFound(t *testing.T) {
 
 func TestHTTPStrategy_StopAll_ServerNotFound(t *testing.T) {
 	strategy := &HTTPStrategy{}
-	err := strategy.StopAll()
+	err := strategy.StopAll(context.Background())
 	assert.NoError(t, err)
 }
 
@@ -452,7 +453,7 @@ func TestHTTPStrategy_Init_OverwriteExisting(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, strategy.servers, 1)
 
-	err = strategy.StopAll()
+	err = strategy.StopAll(context.Background())
 	assert.NoError(t, err)
 }
 
@@ -618,7 +619,7 @@ func TestHTTPStrategy_HandleRequest_StaticResponse(t *testing.T) {
 	assert.Equal(t, "test response", string(body))
 	assert.Equal(t, 200, resp.StatusCode)
 
-	strategy.StopAll()
+	strategy.StopAll(context.Background())
 }
 
 func TestHTTPStrategy_HandleRequest_Fallback(t *testing.T) {
@@ -654,7 +655,7 @@ func TestHTTPStrategy_HandleRequest_Fallback(t *testing.T) {
 	assert.Equal(t, "not found", string(body))
 	assert.Equal(t, 404, resp.StatusCode)
 
-	strategy.StopAll()
+	strategy.StopAll(context.Background())
 }
 
 func TestBuildHTTPResponse_WithBody(t *testing.T) {

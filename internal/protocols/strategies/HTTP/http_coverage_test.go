@@ -1,6 +1,7 @@
 package HTTP
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -45,7 +46,7 @@ func TestHTTPStrategy_Init_ClosesOldListenerWithError(t *testing.T) {
 	strategy := &HTTPStrategy{listeners: map[string]net.Listener{addr: old}}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: addr}, &mockTracer{}))
 	wait()
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestHTTPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
@@ -63,7 +64,7 @@ func TestHTTPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
 	strategy := &HTTPStrategy{}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0"}, &mockTracer{}))
 	wait()
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestHTTPStrategy_StopAll_ListenerCloseError(t *testing.T) {
@@ -73,7 +74,7 @@ func TestHTTPStrategy_StopAll_ListenerCloseError(t *testing.T) {
 		servers:   map[string]*http.Server{"a": {}},
 		listeners: map[string]net.Listener{"a": &failOnCloseListener{Listener: l, closeErr: errors.New("close error")}},
 	}
-	err = strategy.StopAll()
+	err = strategy.StopAll(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "close error")
 	assert.Nil(t, strategy.servers)
@@ -89,7 +90,8 @@ func TestHTTPStrategy_Stop_ListenerCloseError(t *testing.T) {
 	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "a"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "close error")
-	assert.Len(t, strategy.servers, 1, "a failed stop keeps the server tracked")
+	assert.Empty(t, strategy.servers, "a failed close still forgets the server")
+	assert.Empty(t, strategy.listeners)
 }
 
 func TestHTTPStrategy_Stop_Success(t *testing.T) {
@@ -157,7 +159,7 @@ func TestHTTPStrategy_Init_ServesTLS(t *testing.T) {
 		FallbackCommand: parser.Command{Handler: "tls-ok", StatusCode: http.StatusOK},
 	}
 	require.NoError(t, strategy.Init(cfg, &mockTracer{}))
-	t.Cleanup(func() { _ = strategy.StopAll() })
+	t.Cleanup(func() { _ = strategy.StopAll(context.Background()) })
 
 	client := &http.Client{
 		Timeout:   5 * time.Second,

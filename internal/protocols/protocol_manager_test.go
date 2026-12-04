@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"context"
 	"errors"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
@@ -19,7 +20,7 @@ func (mockServiceStrategy mockServiceStrategyValid) Stop(servConf parser.Beelzeb
 	return nil
 }
 
-func (mockServiceStrategy mockServiceStrategyValid) StopAll() error {
+func (mockServiceStrategy mockServiceStrategyValid) StopAll(context.Context) error {
 	return nil
 }
 
@@ -34,7 +35,7 @@ func (mockServiceStrategy mockServiceStrategyError) Stop(servConf parser.Beelzeb
 	return nil
 }
 
-func (mockServiceStrategy mockServiceStrategyError) StopAll() error {
+func (mockServiceStrategy mockServiceStrategyError) StopAll(context.Context) error {
 	return nil
 }
 
@@ -113,7 +114,7 @@ func (r *recorderStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) e
 	return nil
 }
 
-func (r *recorderStrategy) StopAll() error {
+func (r *recorderStrategy) StopAll(context.Context) error {
 	return nil
 }
 
@@ -128,7 +129,7 @@ func (s mockServiceStrategyStopAllError) Stop(servConf parser.BeelzebubServiceCo
 	return nil
 }
 
-func (s mockServiceStrategyStopAllError) StopAll() error {
+func (s mockServiceStrategyStopAllError) StopAll(context.Context) error {
 	return errors.New("stopAllError")
 }
 
@@ -144,7 +145,7 @@ func (m *mockServiceStrategyCallCounter) Stop(servConf parser.BeelzebubServiceCo
 	return nil
 }
 
-func (m *mockServiceStrategyCallCounter) StopAll() error {
+func (m *mockServiceStrategyCallCounter) StopAll(context.Context) error {
 	m.stopAllCalled++
 	return nil
 }

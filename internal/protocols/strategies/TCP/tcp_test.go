@@ -283,13 +283,13 @@ func TestTCPStrategy_StopAll(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Len(t, strategy.listeners, 1)
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.listeners)
 }
 
 func TestTCPStrategy_StopAll_Empty(t *testing.T) {
 	strategy := newStrategyWithSessions()
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestTCPStrategy_StopAll_AcceptsReturnsClosed(t *testing.T) {
@@ -305,7 +305,7 @@ func TestTCPStrategy_StopAll_AcceptsReturnsClosed(t *testing.T) {
 	assert.Len(t, strategy.listeners, 1)
 
 	// Stop all, which closes the listener
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 
 	// The accept loop should exit cleanly (net.ErrClosed)
 	time.Sleep(50 * time.Millisecond)
@@ -313,7 +313,7 @@ func TestTCPStrategy_StopAll_AcceptsReturnsClosed(t *testing.T) {
 
 func TestTCPStrategy_Stop_WaitsOnlyForRequestedListener(t *testing.T) {
 	strategy := newStrategyWithSessions()
-	defer strategy.StopAll()
+	defer strategy.StopAll(context.Background())
 
 	addresses := make([]string, 0, 2)
 	for range 2 {
@@ -356,8 +356,8 @@ func TestTCPStrategy_StopAll_AlreadyClosed(t *testing.T) {
 	close(done)
 	strategy.acceptDone = []chan struct{}{done}
 
-	// Shutdown treats an already-closed listener as an idempotent success.
-	err := strategy.StopAll()
+	// StopAll treats an already-closed listener as an idempotent success.
+	err := strategy.StopAll(context.Background())
 	assert.NoError(t, err)
 	assert.Nil(t, strategy.listeners)
 }
@@ -416,7 +416,7 @@ func TestTCPStrategy_Init_OverwriteAndLazySessions(t *testing.T) {
 	config := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "tcp"}
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestTCPStrategy_Init_AcceptErrorAndAcceptedConnection(t *testing.T) {
@@ -431,7 +431,7 @@ func TestTCPStrategy_Init_AcceptErrorAndAcceptedConnection(t *testing.T) {
 	strategy := &TCPStrategy{}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "scripted"}, &mockTracer{}))
 	time.Sleep(50 * time.Millisecond)
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestHexEscapeNonPrintable(t *testing.T) {
@@ -555,12 +555,12 @@ func TestTCPStrategy_InitMultipleListeners(t *testing.T) {
 	if len(strategy.listeners) != 2 {
 		t.Fatalf("listeners = %d, want 2", len(strategy.listeners))
 	}
-	if err := strategy.Shutdown(); err != nil {
-		t.Fatalf("Shutdown: %v", err)
+	if err := strategy.StopAll(context.Background()); err != nil {
+		t.Fatalf("StopAll: %v", err)
 	}
 }
 
-func TestTCPStrategy_ShutdownClosesActiveConnections(t *testing.T) {
+func TestTCPStrategy_StopAllExpiredClosesActiveConnections(t *testing.T) {
 	strategy := &TCPStrategy{}
 	mt := &mockTracer{}
 	servConf := parser.BeelzebubServiceConfiguration{
@@ -594,18 +594,18 @@ func TestTCPStrategy_ShutdownClosesActiveConnections(t *testing.T) {
 	}
 
 	done := make(chan error, 1)
-	go func() { done <- strategy.Shutdown() }()
+	go func() { done <- strategy.StopAll(expiredCtx()) }()
 	select {
 	case err := <-done:
 		if err != nil {
-			t.Fatalf("Shutdown: %v", err)
+			t.Fatalf("StopAll: %v", err)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("Shutdown blocked with an active connection")
+		t.Fatal("StopAll blocked with an active connection")
 	}
 	buf := make([]byte, 1)
 	if _, err := conn.Read(buf); err == nil {
-		t.Fatal("active connection remained open after Shutdown")
+		t.Fatal("active connection remained open after StopAll")
 	}
 }
 

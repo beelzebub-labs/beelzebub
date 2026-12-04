@@ -33,10 +33,15 @@ const (
 )
 
 type TelnetStrategy struct {
-	Sessions    *historystore.HistoryStore
-	listeners   map[string]net.Listener
+	Sessions  *historystore.HistoryStore
+	listeners map[string]net.Listener
+	// listenerWgs tracks each accept loop only, not its connections.
 	listenerWgs map[string]*sync.WaitGroup
 	cleanerOnce sync.Once
+
+	activeMu    sync.Mutex
+	activeConns map[net.Conn]struct{}
+	handlers    sync.WaitGroup
 }
 
 var listenTCP = net.Listen
@@ -88,7 +93,20 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfi
 
 			conn.SetDeadline(time.Now().Add(time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second))
 
+			telnetStrategy.activeMu.Lock()
+			if telnetStrategy.activeConns == nil {
+				telnetStrategy.activeConns = make(map[net.Conn]struct{})
+			}
+			telnetStrategy.activeConns[conn] = struct{}{}
+			telnetStrategy.handlers.Add(1)
+			telnetStrategy.activeMu.Unlock()
 			go func(c net.Conn) {
+				defer telnetStrategy.handlers.Done()
+				defer func() {
+					telnetStrategy.activeMu.Lock()
+					delete(telnetStrategy.activeConns, c)
+					telnetStrategy.activeMu.Unlock()
+				}()
 				defer func() {
 					if r := recover(); r != nil {
 						log.Errorf("panic in TELNET handler: %v", r)
@@ -102,7 +120,10 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfi
 	return nil
 }
 
-func (telnetStrategy *TelnetStrategy) StopAll() error {
+// StopAll closes every listener, lets active connections end on their own
+// until ctx is done, then closes the ones left. Reaching the deadline is not
+// an error.
+func (telnetStrategy *TelnetStrategy) StopAll(ctx context.Context) error {
 	if telnetStrategy.Sessions != nil {
 		telnetStrategy.Sessions.Close()
 	}
@@ -119,10 +140,40 @@ func (telnetStrategy *TelnetStrategy) StopAll() error {
 	}
 	telnetStrategy.listeners = nil
 	telnetStrategy.listenerWgs = nil
+
+	// Accept loops are done, so no handler can be added while we wait.
+	handlersDone := make(chan struct{})
+	go func() {
+		telnetStrategy.handlers.Wait()
+		close(handlersDone)
+	}()
+	select {
+	case <-handlersDone:
+	case <-ctx.Done():
+		errs = append(errs, telnetStrategy.closeActiveConns()...)
+		<-handlersDone
+	}
 	if len(errs) > 0 {
 		return fmt.Errorf("telnet stop errors: %w", errors.Join(errs...))
 	}
 	return nil
+}
+
+// closeActiveConns closes every connection still being handled.
+func (telnetStrategy *TelnetStrategy) closeActiveConns() []error {
+	telnetStrategy.activeMu.Lock()
+	connections := make([]net.Conn, 0, len(telnetStrategy.activeConns))
+	for conn := range telnetStrategy.activeConns {
+		connections = append(connections, conn)
+	}
+	telnetStrategy.activeMu.Unlock()
+	var errs []error
+	for _, conn := range connections {
+		if err := conn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }
 
 func (telnetStrategy *TelnetStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {

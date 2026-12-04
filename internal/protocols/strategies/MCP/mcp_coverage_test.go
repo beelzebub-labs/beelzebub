@@ -1,8 +1,10 @@
 package MCP
 
 import (
+	"context"
 	"errors"
 	"net"
+	"net/http"
 	"testing"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -20,8 +22,11 @@ func (l *acceptErrorListener) Accept() (net.Conn, error) {
 	return nil, errors.New("accept failure")
 }
 
-func unstartedMCPServer() *server.StreamableHTTPServer {
-	return server.NewStreamableHTTPServer(server.NewMCPServer("test", "1.0.0"))
+func unstartedMCPServer() *mcpService {
+	return &mcpService{
+		stream: server.NewStreamableHTTPServer(server.NewMCPServer("test", "1.0.0")),
+		http:   &http.Server{},
+	}
 }
 
 func TestMCPStrategy_Init_ClosesOldListenerWithError(t *testing.T) {
@@ -34,7 +39,7 @@ func TestMCPStrategy_Init_ClosesOldListenerWithError(t *testing.T) {
 	strategy := &MCPStrategy{listeners: map[string]net.Listener{addr: old}}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: addr, Protocol: "mcp"}, &mockTracer{}))
 	wait()
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestMCPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
@@ -52,17 +57,17 @@ func TestMCPStrategy_Init_ServeErrorIsLogged(t *testing.T) {
 	strategy := &MCPStrategy{}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "mcp"}, &mockTracer{}))
 	wait()
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestMCPStrategy_StopAll_ListenerCloseError(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	strategy := &MCPStrategy{
-		servers:   map[string]*server.StreamableHTTPServer{"a": unstartedMCPServer()},
+		servers:   map[string]*mcpService{"a": unstartedMCPServer()},
 		listeners: map[string]net.Listener{"a": &failOnCloseListener{Listener: l, closeErr: errors.New("close error")}},
 	}
-	err = strategy.StopAll()
+	err = strategy.StopAll(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "close error")
 	assert.Nil(t, strategy.servers)
@@ -72,11 +77,12 @@ func TestMCPStrategy_Stop_ListenerCloseError(t *testing.T) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	strategy := &MCPStrategy{
-		servers:   map[string]*server.StreamableHTTPServer{"a": unstartedMCPServer()},
+		servers:   map[string]*mcpService{"a": unstartedMCPServer()},
 		listeners: map[string]net.Listener{"a": &failOnCloseListener{Listener: l, closeErr: errors.New("close error")}},
 	}
 	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "a"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "close error")
-	assert.Len(t, strategy.servers, 1, "a failed stop keeps the server tracked")
+	assert.Empty(t, strategy.servers, "a failed close still forgets the server")
+	assert.Empty(t, strategy.listeners)
 }

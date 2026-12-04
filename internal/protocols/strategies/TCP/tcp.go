@@ -416,14 +416,11 @@ func (tcpStrategy *TCPStrategy) Stop(servConf parser.BeelzebubServiceConfigurati
 	return closeErr
 }
 
-// StopAll is the ServiceStrategy-compatible name for the complete shutdown.
-func (tcpStrategy *TCPStrategy) StopAll() error {
-	return tcpStrategy.Shutdown()
-}
-
-// Shutdown stops listeners, active connections, command plugins, handler
-// goroutines, and the session history cleaner owned by this strategy.
-func (tcpStrategy *TCPStrategy) Shutdown() error {
+// StopAll closes every listener, lets active connections end on their own
+// until ctx is done, then closes the ones left. It also stops command
+// plugins and the session history cleaner owned by this strategy. Reaching
+// the deadline is not an error.
+func (tcpStrategy *TCPStrategy) StopAll(ctx context.Context) error {
 	tcpStrategy.lifecycleMu.Lock()
 	listeners := append([]net.Listener(nil), tcpStrategy.listeners...)
 	acceptDone := append([]chan struct{}(nil), tcpStrategy.acceptDone...)
@@ -442,21 +439,23 @@ func (tcpStrategy *TCPStrategy) Shutdown() error {
 	for _, done := range acceptDone {
 		<-done
 	}
+
+	// Accept loops are done, so no handler can be added while we wait.
+	handlersDone := make(chan struct{})
+	go func() {
+		tcpStrategy.handlers.Wait()
+		close(handlersDone)
+	}()
+	select {
+	case <-handlersDone:
+	case <-ctx.Done():
+		err = errors.Join(err, tcpStrategy.closeActiveConns())
+	}
 	if cancel != nil {
 		cancel()
 	}
-	tcpStrategy.activeMu.Lock()
-	connections := make([]net.Conn, 0, len(tcpStrategy.activeConns))
-	for conn := range tcpStrategy.activeConns {
-		connections = append(connections, conn)
-	}
-	tcpStrategy.activeMu.Unlock()
-	for _, conn := range connections {
-		if closeErr := conn.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
-			err = errors.Join(err, closeErr)
-		}
-	}
-	tcpStrategy.handlers.Wait()
+	<-handlersDone
+
 	if tcpStrategy.Sessions != nil {
 		tcpStrategy.Sessions.Close()
 	}
@@ -465,6 +464,23 @@ func (tcpStrategy *TCPStrategy) Shutdown() error {
 	tcpStrategy.ctx = nil
 	tcpStrategy.cancel = nil
 	tcpStrategy.lifecycleMu.Unlock()
+	return err
+}
+
+// closeActiveConns closes every connection still being handled.
+func (tcpStrategy *TCPStrategy) closeActiveConns() error {
+	tcpStrategy.activeMu.Lock()
+	connections := make([]net.Conn, 0, len(tcpStrategy.activeConns))
+	for conn := range tcpStrategy.activeConns {
+		connections = append(connections, conn)
+	}
+	tcpStrategy.activeMu.Unlock()
+	var err error
+	for _, conn := range connections {
+		if closeErr := conn.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			err = errors.Join(err, closeErr)
+		}
+	}
 	return err
 }
 

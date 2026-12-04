@@ -143,13 +143,13 @@ func TestSSHStrategy_StopAll(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Equal(t, 1, len(strategy.servers))
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.servers)
 }
 
 func TestSSHStrategy_StopAll_Empty(t *testing.T) {
 	strategy := &SSHStrategy{}
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestSSHStrategy_StopAll_MultipleInits(t *testing.T) {
@@ -167,7 +167,7 @@ func TestSSHStrategy_StopAll_MultipleInits(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Equal(t, 1, len(strategy.servers))
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.servers)
 
 	// Verify servers can be restarted after StopAll
@@ -175,7 +175,7 @@ func TestSSHStrategy_StopAll_MultipleInits(t *testing.T) {
 	assert.Equal(t, 1, len(strategy.servers))
 
 	time.Sleep(100 * time.Millisecond)
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 type failOnCloseListener struct {
@@ -534,7 +534,7 @@ func TestSSHStrategy_StopAll_ShutdownError(t *testing.T) {
 	strategy := &SSHStrategy{}
 	strategy.servers = map[string]*ssh.Server{"test:0": server}
 
-	err = strategy.StopAll()
+	err = strategy.StopAll(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
 	assert.Nil(t, strategy.servers)
@@ -764,7 +764,7 @@ func TestSSHStrategy_Init_HandlerAndPasswordHandlerInvoked(t *testing.T) {
 	}
 	assert.True(t, foundLogin, "PasswordHandler should have been invoked")
 	assert.True(t, foundTerminal, "Handler should have been invoked")
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestSSHStrategy_Init_TerminalSession(t *testing.T) {
@@ -862,7 +862,7 @@ func TestSSHStrategy_Init_TerminalSession(t *testing.T) {
 	}
 	assert.True(t, foundInteraction, "should have terminal interaction event")
 	assert.True(t, foundEnd, "should have end session event")
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestSSHStrategy_Init_PasswordHandlerRejectsInvalidPassword(t *testing.T) {
@@ -910,7 +910,7 @@ func TestSSHStrategy_Init_PasswordHandlerRejectsInvalidPassword(t *testing.T) {
 		}
 	}
 	assert.True(t, foundLogin, "PasswordHandler should have been invoked")
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestSSHStrategy_StopAll_ClearsCleanerOnce(t *testing.T) {
@@ -925,10 +925,10 @@ func TestSSHStrategy_StopAll_ClearsCleanerOnce(t *testing.T) {
 	}
 
 	assert.NoError(t, strategy.Init(servConf, mt))
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.NotNil(t, strategy.Sessions)
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestHandleSession_RawCommandWithUnknownPlugin(t *testing.T) {
@@ -976,6 +976,7 @@ func TestSSHStrategy_Stop_ShutdownError(t *testing.T) {
 	strategy := &SSHStrategy{}
 	strategy.servers = map[string]*ssh.Server{"test:0": server}
 	strategy.serverReady = map[string]<-chan struct{}{"test:0": ready}
+	strategy.listeners = map[string]net.Listener{"test:0": failL}
 
 	servConf := parser.BeelzebubServiceConfiguration{
 		Address: "test:0",
@@ -983,5 +984,6 @@ func TestSSHStrategy_Stop_ShutdownError(t *testing.T) {
 	err = strategy.Stop(servConf)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "stop shutdown error")
-	assert.Equal(t, 1, len(strategy.servers))
+	// Stop forgets the server even when closing its listener fails.
+	assert.Empty(t, strategy.servers)
 }

@@ -311,7 +311,7 @@ func TestTCPStrategy_Init_RecoversHandlerPanic(t *testing.T) {
 	require.NoError(t, err)
 	defer conn.Close()
 	wait()
-	require.NoError(t, s.Shutdown())
+	require.NoError(t, s.StopAll(context.Background()))
 }
 
 func TestTCPStrategy_Stop_ListenerAlreadyClosed(t *testing.T) {
@@ -322,10 +322,10 @@ func TestTCPStrategy_Stop_ListenerAlreadyClosed(t *testing.T) {
 	cfg := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0"}
 	require.NoError(t, s.Init(cfg, &mockTracer{}))
 	assert.NoError(t, s.Stop(cfg))
-	require.NoError(t, s.Shutdown())
+	require.NoError(t, s.StopAll(context.Background()))
 }
 
-func TestTCPStrategy_Shutdown_ReportsListenerAndConnCloseErrors(t *testing.T) {
+func TestTCPStrategy_StopAll_ReportsListenerAndConnCloseErrors(t *testing.T) {
 	withListener(t, func(l net.Listener) net.Listener {
 		return &closeErrListener{
 			Listener:     l,
@@ -349,7 +349,7 @@ func TestTCPStrategy_Shutdown_ReportsListenerAndConnCloseErrors(t *testing.T) {
 	_, err = io.ReadFull(conn, banner)
 	require.NoError(t, err)
 
-	err = s.Shutdown()
+	err = s.StopAll(expiredCtx())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "listener close failure")
 	assert.Contains(t, err.Error(), "conn close failure")

@@ -76,8 +76,8 @@ func startCfg(t *testing.T, cfg parser.BeelzebubServiceConfiguration) (string, *
 		t.Fatalf("Init: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := s.Shutdown(); err != nil {
-			t.Fatalf("Shutdown: %v", err)
+		if err := s.StopAll(context.Background()); err != nil {
+			t.Fatalf("StopAll: %v", err)
 		}
 	})
 	time.Sleep(30 * time.Millisecond)
@@ -384,7 +384,7 @@ func TestTCPStrategy_UsesDistinctTLSCertificatePerService(t *testing.T) {
 			t.Fatalf("Init %s: %v", name, err)
 		}
 	}
-	t.Cleanup(func() { _ = strategy.Shutdown() })
+	t.Cleanup(func() { _ = strategy.StopAll(context.Background()) })
 
 	for i, wantName := range []string{"ldap.example.invalid", "rdp.example.invalid"} {
 		conn, err := net.DialTimeout("tcp", strategy.listeners[i].Addr().String(), time.Second)

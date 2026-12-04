@@ -1,6 +1,7 @@
 package SSH
 
 import (
+	"context"
 	"errors"
 	"net"
 	"testing"
@@ -30,7 +31,7 @@ func TestSSHStrategy_Init_ServeFailsBeforeAccept(t *testing.T) {
 	require.NoError(t, strategy.Init(cfg, &mockTracer{}))
 	wait()
 	require.NoError(t, strategy.Stop(cfg))
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestSSHStrategy_RegistryFactory(t *testing.T) {

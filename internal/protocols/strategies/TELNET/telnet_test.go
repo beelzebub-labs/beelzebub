@@ -322,13 +322,13 @@ func TestTelnetStrategy_StopAll(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Len(t, strategy.listeners, 1)
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.listeners)
 }
 
 func TestTelnetStrategy_StopAll_Empty(t *testing.T) {
 	strategy := newTelnetStrategy()
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestTelnetStrategy_StopAll_AlreadyClosed(t *testing.T) {
@@ -339,14 +339,14 @@ func TestTelnetStrategy_StopAll_AlreadyClosed(t *testing.T) {
 	strategy.listeners = map[string]net.Listener{"test:0": listener}
 
 	// Close on an already-closed listener returns an error now
-	err := strategy.StopAll()
+	err := strategy.StopAll(context.Background())
 	assert.Error(t, err)
 	assert.Nil(t, strategy.listeners)
 }
 
 func TestTelnetStrategy_Stop_WaitsOnlyForRequestedListener(t *testing.T) {
 	strategy := &TelnetStrategy{}
-	defer strategy.StopAll()
+	defer strategy.StopAll(context.Background())
 
 	addresses := make([]string, 0, 2)
 	for range 2 {
@@ -429,7 +429,7 @@ func TestTelnetStrategy_Init_OverwriteExisting(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Len(t, strategy.listeners, 1)
 
-	strategy.StopAll()
+	strategy.StopAll(context.Background())
 }
 
 func TestTelnetStrategy_Init_BadRegex(t *testing.T) {
@@ -450,7 +450,7 @@ func TestTelnetStrategy_Init_OverwriteAndLazySessions(t *testing.T) {
 	config := parser.BeelzebubServiceConfiguration{Address: "127.0.0.1:0", Protocol: "telnet", PasswordRegex: ".*"}
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
 	require.NoError(t, strategy.Init(config, &mockTracer{}))
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestTelnetStrategy_Init_AcceptErrorAndAcceptedConnection(t *testing.T) {
@@ -465,7 +465,7 @@ func TestTelnetStrategy_Init_AcceptErrorAndAcceptedConnection(t *testing.T) {
 	strategy := &TelnetStrategy{}
 	require.NoError(t, strategy.Init(parser.BeelzebubServiceConfiguration{Address: "scripted", PasswordRegex: ".*"}, &mockTracer{}))
 	time.Sleep(50 * time.Millisecond)
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestTelnetStrategy_Init_RecoversHandlerPanic(t *testing.T) {
@@ -491,7 +491,7 @@ func TestTelnetStrategy_Init_RecoversHandlerPanic(t *testing.T) {
 	drain(client, 100*time.Millisecond)
 	_, _ = client.Write([]byte("boom\n"))
 	time.Sleep(100 * time.Millisecond)
-	require.NoError(t, strategy.StopAll())
+	require.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestTelnetStrategy_RegistryFactory(t *testing.T) {

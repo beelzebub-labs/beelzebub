@@ -180,13 +180,13 @@ func TestMCPStrategy_StopAll(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Len(t, strategy.servers, 1)
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.servers)
 }
 
 func TestMCPStrategy_StopAll_Empty(t *testing.T) {
 	strategy := &MCPStrategy{}
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 }
 
 func TestMCPStrategy_StopAll_MultipleInits(t *testing.T) {
@@ -204,7 +204,7 @@ func TestMCPStrategy_StopAll_MultipleInits(t *testing.T) {
 	assert.NoError(t, strategy.Init(servConf, mt))
 	assert.Equal(t, 1, len(strategy.servers))
 
-	assert.NoError(t, strategy.StopAll())
+	assert.NoError(t, strategy.StopAll(context.Background()))
 	assert.Nil(t, strategy.servers)
 }
 
@@ -233,9 +233,9 @@ func TestMCPStrategy_StopAll_ShutdownError(t *testing.T) {
 	)
 
 	strategy := &MCPStrategy{}
-	strategy.servers = map[string]*server.StreamableHTTPServer{"test:0": httpServer}
+	strategy.servers = map[string]*mcpService{"test:0": {stream: httpServer, http: rawSrv}}
 
-	err = strategy.StopAll()
+	err = strategy.StopAll(context.Background())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
 	assert.Nil(t, strategy.servers)
@@ -256,18 +256,19 @@ func TestMCPStrategy_Stop_ShutdownError(t *testing.T) {
 	)
 
 	strategy := &MCPStrategy{}
-	strategy.servers = map[string]*server.StreamableHTTPServer{"test:0": httpServer}
+	strategy.servers = map[string]*mcpService{"test:0": {stream: httpServer, http: rawSrv}}
+	strategy.listeners = map[string]net.Listener{"test:0": failL}
 
 	err = strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "simulated close error")
-	// On error, Stop returns immediately without deleting from map
-	assert.Len(t, strategy.servers, 1)
+	// Stop forgets the server even when closing its listener fails.
+	assert.Empty(t, strategy.servers)
 }
 
 func TestMCPStrategy_Stop_ServerNotFound(t *testing.T) {
 	strategy := &MCPStrategy{}
-	strategy.servers = map[string]*server.StreamableHTTPServer{"other:0": nil}
+	strategy.servers = map[string]*mcpService{"other:0": nil}
 
 	err := strategy.Stop(parser.BeelzebubServiceConfiguration{Address: "test:0"})
 	assert.NoError(t, err)
@@ -448,9 +449,9 @@ func TestMCPStrategy_Init_DeployRequiresToken(t *testing.T) {
 		}},
 	}
 	require.NoError(t, strategy.Init(config, tr))
-	defer strategy.StopAll()
+	defer strategy.StopAll(context.Background())
 
-	ts := httptest.NewServer(strategy.servers[config.Address])
+	ts := httptest.NewServer(strategy.servers[config.Address].stream)
 	defer ts.Close()
 	post := func(body string, session string) string {
 		req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", bytes.NewBufferString(body))
@@ -521,9 +522,9 @@ func TestMCPStrategy_Init_InvokesToolHandler(t *testing.T) {
 		}},
 	}
 	require.NoError(t, strategy.Init(config, tr))
-	defer strategy.StopAll()
+	defer strategy.StopAll(context.Background())
 
-	ts := httptest.NewServer(strategy.servers[config.Address])
+	ts := httptest.NewServer(strategy.servers[config.Address].stream)
 	defer ts.Close()
 	post := func(body string, session string) *http.Response {
 		req, err := http.NewRequest(http.MethodPost, ts.URL+"/mcp", bytes.NewBufferString(body))

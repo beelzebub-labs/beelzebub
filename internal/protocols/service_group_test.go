@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func (m *mockStrategy) Stop(parser.BeelzebubServiceConfiguration) error {
 	return m.stopErr
 }
 
-func (m *mockStrategy) StopAll() error {
+func (m *mockStrategy) StopAll(context.Context) error {
 	return m.stopErr
 }
 

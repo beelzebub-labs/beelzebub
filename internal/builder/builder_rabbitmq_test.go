@@ -433,7 +433,7 @@ type failOnStopAllStrategy struct {
 	protocols.ServiceStrategy
 }
 
-func (f *failOnStopAllStrategy) StopAll() error {
+func (f *failOnStopAllStrategy) StopAll(context.Context) error {
 	return errors.New("stop all simulated error")
 }
 
@@ -443,7 +443,7 @@ func (n *noopStrategy) Init(_ parser.BeelzebubServiceConfiguration, _ tracer.Tra
 	return nil
 }
 func (n *noopStrategy) Stop(_ parser.BeelzebubServiceConfiguration) error { return nil }
-func (n *noopStrategy) StopAll() error                                    { return nil }
+func (n *noopStrategy) StopAll(context.Context) error                     { return nil }
 
 func TestBuilderClose_StopAllError(t *testing.T) {
 	pm := protocols.InitProtocolManager(func(event tracer.Event) {}, &failOnStopAllStrategy{})

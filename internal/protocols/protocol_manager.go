@@ -1,6 +1,7 @@
 package protocols
 
 import (
+	"context"
 	"errors"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -9,8 +10,13 @@ import (
 
 type ServiceStrategy interface {
 	Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tracer tracer.Tracer) error
+	// Stop closes the service's listener before returning and removes it
+	// from the strategy's maps; open sessions keep running (draining).
 	Stop(servConf parser.BeelzebubServiceConfiguration) error
-	StopAll() error
+	// StopAll closes every listener at once, lets live and draining
+	// sessions end until ctx is done, then force-closes what is left.
+	// A forced close at the deadline is not an error.
+	StopAll(ctx context.Context) error
 }
 
 type ProtocolManager struct {
@@ -39,7 +45,7 @@ func (pm *ProtocolManager) InitService(beelzebubServiceConfiguration parser.Beel
 func (pm *ProtocolManager) StopAll() error {
 	var errs []error
 	for _, s := range pm.strategies {
-		if err := s.StopAll(); err != nil {
+		if err := s.StopAll(context.Background()); err != nil {
 			errs = append(errs, err)
 		}
 	}

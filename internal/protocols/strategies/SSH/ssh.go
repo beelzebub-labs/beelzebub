@@ -26,6 +26,9 @@ type SSHStrategy struct {
 	Sessions    *historystore.HistoryStore
 	servers     map[string]*ssh.Server
 	serverReady map[string]<-chan struct{}
+	listeners   map[string]net.Listener
+	// draining holds servers removed by Stop whose sessions are still open.
+	draining    map[*ssh.Server]struct{}
 	serversMu   sync.RWMutex
 	cleanerOnce sync.Once
 }
@@ -45,15 +48,6 @@ func (l *readyListener) Accept() (net.Conn, error) {
 var serveSSH = (*ssh.Server).Serve
 
 func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
-	sshStrategy.serversMu.RLock()
-	oldServer, ok := sshStrategy.servers[servConf.Address]
-	sshStrategy.serversMu.RUnlock()
-	if ok {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		oldServer.Shutdown(ctx)
-		cancel()
-	}
-
 	if sshStrategy.Sessions == nil {
 		sshStrategy.Sessions = historystore.NewHistoryStore()
 	}
@@ -89,15 +83,21 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	if sshStrategy.serverReady == nil {
 		sshStrategy.serverReady = make(map[string]<-chan struct{})
 	}
+	if sshStrategy.listeners == nil {
+		sshStrategy.listeners = make(map[string]net.Listener)
+	}
 	sshStrategy.servers[servConf.Address] = server
 	sshStrategy.serverReady[servConf.Address] = ready
+	sshStrategy.listeners[servConf.Address] = ln
 	sshStrategy.serversMu.Unlock()
 
 	go func() {
 		defer readyOnce.Do(func() { close(ready) })
 		err := serveSSH(server, &readyListener{Listener: ln, ready: ready, readyOnce: readyOnce})
 		if err != nil {
-			if errors.Is(err, ssh.ErrServerClosed) {
+			// Stop closes the listener itself, so a closed listener is a
+			// normal stop too.
+			if errors.Is(err, ssh.ErrServerClosed) || errors.Is(err, net.ErrClosed) {
 				log.Debugf("SSH server on %s stopped: %s", servConf.Address, err.Error())
 			} else {
 				log.Errorf("error during init SSH Protocol: %s", err.Error())
@@ -274,71 +274,108 @@ func handlePassword(ctx ssh.Context, password string, servConf parser.BeelzebubS
 	return matched
 }
 
-func (sshStrategy *SSHStrategy) StopAll() error {
+// StopAll shuts down every live and draining server in parallel. Sessions may
+// end on their own until ctx is done; servers still busy then are closed.
+// Reaching the deadline is not an error.
+func (sshStrategy *SSHStrategy) StopAll(ctx context.Context) error {
 	if sshStrategy.Sessions != nil {
 		sshStrategy.Sessions.Close()
 	}
 	sshStrategy.cleanerOnce = sync.Once{}
 
-	sshStrategy.serversMu.RLock()
-	servers := make(map[string]*ssh.Server, len(sshStrategy.servers))
-	readies := make(map[string]<-chan struct{}, len(sshStrategy.serverReady))
-	for address, server := range sshStrategy.servers {
-		servers[address] = server
-	}
-	for address, ready := range sshStrategy.serverReady {
-		readies[address] = ready
-	}
-	sshStrategy.serversMu.RUnlock()
-
-	var errs []error
-	for address, server := range servers {
-		waitForSSHServer(readies[address])
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		if err := server.Shutdown(ctx); err != nil {
-			log.Errorf("error shutting down SSH server: %s", err.Error())
-			errs = append(errs, err)
-		}
-		cancel()
-	}
 	sshStrategy.serversMu.Lock()
-	for address, server := range servers {
-		if current, ok := sshStrategy.servers[address]; ok && current == server {
-			delete(sshStrategy.servers, address)
-			delete(sshStrategy.serverReady, address)
-		}
+	servers := make(map[*ssh.Server]<-chan struct{}, len(sshStrategy.servers)+len(sshStrategy.draining))
+	for address, server := range sshStrategy.servers {
+		servers[server] = sshStrategy.serverReady[address]
 	}
-	if len(sshStrategy.servers) == 0 {
-		sshStrategy.servers = nil
-		sshStrategy.serverReady = nil
+	for server := range sshStrategy.draining {
+		servers[server] = nil
 	}
+	sshStrategy.servers = nil
+	sshStrategy.serverReady = nil
+	sshStrategy.listeners = nil
 	sshStrategy.serversMu.Unlock()
+
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		errs []error
+	)
+	for server, ready := range servers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			waitForSSHServer(ready)
+			if err := shutdownOrClose(ctx, server); err != nil {
+				log.Errorf("error shutting down SSH server: %s", err.Error())
+				mu.Lock()
+				errs = append(errs, err)
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
 	if len(errs) > 0 {
 		return fmt.Errorf("ssh stop errors: %w", errors.Join(errs...))
 	}
 	return nil
 }
 
-func (sshStrategy *SSHStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
-	sshStrategy.serversMu.RLock()
-	server, ok := sshStrategy.servers[servConf.Address]
-	ready := sshStrategy.serverReady[servConf.Address]
-	sshStrategy.serversMu.RUnlock()
-	if !ok {
+// shutdownOrClose shuts server down gracefully until ctx is done, then
+// force-closes the sessions left. A listener that is already closed is not
+// an error.
+func shutdownOrClose(ctx context.Context, server *ssh.Server) error {
+	err := server.Shutdown(ctx)
+	if err != nil && errors.Is(err, ctx.Err()) {
+		// Shutdown already closed the listeners, so Close only closes the
+		// remaining connections and cannot fail.
+		server.Close()
 		return nil
 	}
-	waitForSSHServer(ready)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := server.Shutdown(ctx); err != nil {
-		log.Errorf("error shutting down SSH server on %s: %s", servConf.Address, err.Error())
-		return err
+	if errors.Is(err, net.ErrClosed) {
+		return nil
 	}
+	return err
+}
+
+// Stop closes the service's listener and forgets the server. Open sessions
+// keep running: the server drains in the background until they end, or
+// until StopAll force-closes it.
+func (sshStrategy *SSHStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
 	sshStrategy.serversMu.Lock()
+	server, ok := sshStrategy.servers[servConf.Address]
+	if !ok {
+		sshStrategy.serversMu.Unlock()
+		return nil
+	}
+	ready := sshStrategy.serverReady[servConf.Address]
+	ln := sshStrategy.listeners[servConf.Address]
 	delete(sshStrategy.servers, servConf.Address)
 	delete(sshStrategy.serverReady, servConf.Address)
+	delete(sshStrategy.listeners, servConf.Address)
+	if sshStrategy.draining == nil {
+		sshStrategy.draining = make(map[*ssh.Server]struct{})
+	}
+	sshStrategy.draining[server] = struct{}{}
 	sshStrategy.serversMu.Unlock()
-	return nil
+
+	// Serve must track the listener before Shutdown runs, or Shutdown would
+	// not stop it.
+	waitForSSHServer(ready)
+	err := ln.Close()
+	go func() {
+		server.Shutdown(context.Background())
+		sshStrategy.serversMu.Lock()
+		delete(sshStrategy.draining, server)
+		sshStrategy.serversMu.Unlock()
+	}()
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	if err != nil {
+		log.Errorf("error closing SSH listener on %s: %s", servConf.Address, err.Error())
+	}
+	return err
 }
 
 func waitForSSHServer(ready <-chan struct{}) {
