@@ -17,6 +17,7 @@ import (
 type deadlineStrategy struct {
 	deadline chan time.Time
 	entered  chan struct{}
+	release  chan struct{}
 	block    bool
 }
 
@@ -29,13 +30,14 @@ func (s *deadlineStrategy) StopAll(ctx context.Context) error {
 	s.deadline <- d
 	close(s.entered)
 	if s.block {
+		<-s.release
 		<-ctx.Done()
 	}
 	return nil
 }
 
 func newDeadlineBuilder(block bool) (*Builder, *deadlineStrategy) {
-	s := &deadlineStrategy{deadline: make(chan time.Time, 1), entered: make(chan struct{}), block: block}
+	s := &deadlineStrategy{deadline: make(chan time.Time, 1), entered: make(chan struct{}), release: make(chan struct{}), block: block}
 	pm := protocols.InitProtocolManager(func(tracer.Event) {}, s)
 	b := NewBuilder()
 	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
@@ -66,9 +68,23 @@ func TestBuilder_Close_inFlightDeployDoesNotHang(t *testing.T) {
 	<-s.entered // Close holds reloadMu and is inside StopAll
 
 	deployed := make(chan error, 1)
+	deployStarted := make(chan struct{})
 	go func() {
+		close(deployStarted)
 		deployed <- b.DeployService(parser.BeelzebubServiceConfiguration{Protocol: "http", Address: "127.0.0.1:0"})
 	}()
+
+	// StopAll stays inside until release, so Close keeps holding reloadMu.
+	// After a short settle the deploy, which only blocks on reloadMu, must
+	// still be waiting for it.
+	<-deployStarted
+	time.Sleep(50 * time.Millisecond)
+	select {
+	case err := <-deployed:
+		t.Fatalf("DeployService returned while Close held reloadMu: %v", err)
+	default:
+	}
+	close(s.release)
 
 	select {
 	case err := <-closed:

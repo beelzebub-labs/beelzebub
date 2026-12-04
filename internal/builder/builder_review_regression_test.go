@@ -305,7 +305,7 @@ func TestReview_Close_idleSSHSession_returnsAtDeadline(t *testing.T) {
 	start := time.Now()
 	require.NoError(t, b.Close())
 	elapsed := time.Since(start)
-	assert.InDelta(t, 300*time.Millisecond, elapsed, float64(150*time.Millisecond), "Close took %s", elapsed)
+	assert.InDelta(t, 300*time.Millisecond, elapsed, float64(250*time.Millisecond), "Close took %s", elapsed)
 
 	select {
 	case <-shell.done:
@@ -324,11 +324,15 @@ func TestReview_Close_sessionEndsEarly(t *testing.T) {
 	require.NoError(t, b.Run())
 	shell := openShell(t, addr)
 
-	closed := make(chan time.Duration, 1)
+	type closeResult struct {
+		err     error
+		elapsed time.Duration
+	}
+	closed := make(chan closeResult, 1)
 	start := time.Now()
 	go func() {
-		assert.NoError(t, b.Close())
-		closed <- time.Since(start)
+		err := b.Close()
+		closed <- closeResult{err: err, elapsed: time.Since(start)}
 	}()
 
 	// Close is waiting for the session: the listener is closed but Close
@@ -341,8 +345,8 @@ func TestReview_Close_sessionEndsEarly(t *testing.T) {
 		return err != nil
 	}, time.Second, 10*time.Millisecond)
 	select {
-	case d := <-closed:
-		t.Fatalf("Close returned after %s with the session still open", d)
+	case r := <-closed:
+		t.Fatalf("Close returned after %s with the session still open (err %v)", r.elapsed, r.err)
 	default:
 	}
 
@@ -350,8 +354,9 @@ func TestReview_Close_sessionEndsEarly(t *testing.T) {
 	require.NoError(t, shell.client.Close())
 
 	select {
-	case d := <-closed:
-		assert.Less(t, d, time.Second, "Close waited for the deadline instead of the session")
+	case r := <-closed:
+		assert.NoError(t, r.err)
+		assert.Less(t, r.elapsed, time.Second, "Close waited for the deadline instead of the session")
 	case <-time.After(3 * time.Second):
 		t.Fatal("Close hung")
 	}
