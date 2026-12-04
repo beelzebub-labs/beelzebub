@@ -41,8 +41,17 @@ type TelnetStrategy struct {
 
 	activeMu    sync.Mutex
 	activeConns map[net.Conn]struct{}
-	handlers    sync.WaitGroup
+	// handlers tracks the connection handlers started since the last
+	// StopAll. Each StopAll takes it and the next Init starts a new one, so
+	// a handler StopAll left behind never shares a WaitGroup with new ones.
+	handlers *sync.WaitGroup
 }
+
+// handlerGrace bounds how long StopAll waits for handlers once their
+// connections were force-closed at the deadline. A handler stuck in a call
+// that ignores ctx (e.g. an LLM plugin without a timeout) is left behind, so
+// shutdown stays well under Docker's 10 s SIGKILL.
+const handlerGrace = 100 * time.Millisecond
 
 var listenTCP = net.Listen
 
@@ -75,6 +84,10 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfi
 		telnetStrategy.listenerWgs = make(map[string]*sync.WaitGroup)
 	}
 	telnetStrategy.listeners[servConf.Address] = listener
+	if telnetStrategy.handlers == nil {
+		telnetStrategy.handlers = &sync.WaitGroup{}
+	}
+	handlers := telnetStrategy.handlers
 
 	listenerWg := &sync.WaitGroup{}
 	listenerWg.Add(1)
@@ -98,10 +111,10 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfi
 				telnetStrategy.activeConns = make(map[net.Conn]struct{})
 			}
 			telnetStrategy.activeConns[conn] = struct{}{}
-			telnetStrategy.handlers.Add(1)
+			handlers.Add(1)
 			telnetStrategy.activeMu.Unlock()
 			go func(c net.Conn) {
-				defer telnetStrategy.handlers.Done()
+				defer handlers.Done()
 				defer func() {
 					telnetStrategy.activeMu.Lock()
 					delete(telnetStrategy.activeConns, c)
@@ -121,8 +134,8 @@ func (telnetStrategy *TelnetStrategy) Init(servConf parser.BeelzebubServiceConfi
 }
 
 // StopAll closes every listener, lets active connections end on their own
-// until ctx is done, then closes the ones left. Reaching the deadline is not
-// an error.
+// until ctx is done, then closes the ones left and waits at most handlerGrace
+// for their handlers. Reaching the deadline is not an error.
 func (telnetStrategy *TelnetStrategy) StopAll(ctx context.Context) error {
 	if telnetStrategy.Sessions != nil {
 		telnetStrategy.Sessions.Close()
@@ -142,21 +155,40 @@ func (telnetStrategy *TelnetStrategy) StopAll(ctx context.Context) error {
 	telnetStrategy.listenerWgs = nil
 
 	// Accept loops are done, so no handler can be added while we wait.
+	handlers := telnetStrategy.handlers
+	if handlers == nil {
+		handlers = &sync.WaitGroup{}
+	}
+	telnetStrategy.handlers = nil
 	handlersDone := make(chan struct{})
 	go func() {
-		telnetStrategy.handlers.Wait()
+		handlers.Wait()
 		close(handlersDone)
 	}()
 	select {
 	case <-handlersDone:
 	case <-ctx.Done():
 		errs = append(errs, telnetStrategy.closeActiveConns()...)
-		<-handlersDone
+		waitHandlers(handlersDone)
 	}
 	if len(errs) > 0 {
 		return fmt.Errorf("telnet stop errors: %w", errors.Join(errs...))
 	}
 	return nil
+}
+
+// waitHandlers waits at most handlerGrace for handlersDone. A handler still
+// running after that is left behind: it only touches its own (closed)
+// connection and the locked history store, so returning does not race with
+// it.
+func waitHandlers(handlersDone <-chan struct{}) {
+	timer := time.NewTimer(handlerGrace)
+	defer timer.Stop()
+	select {
+	case <-handlersDone:
+	case <-timer.C:
+		log.Warnf("TELNET handlers still running %s after the shutdown deadline, not waiting for them", handlerGrace)
+	}
 }
 
 // closeActiveConns closes every connection still being handled.

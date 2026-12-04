@@ -173,7 +173,10 @@ type TCPStrategy struct {
 
 	activeMu    sync.Mutex
 	activeConns map[net.Conn]struct{}
-	handlers    sync.WaitGroup
+	// handlers tracks the connection handlers started since the last
+	// StopAll. Each StopAll takes it and the next Init starts a new one, so
+	// a handler StopAll left behind never shares a WaitGroup with new ones.
+	handlers *sync.WaitGroup
 }
 
 type tlsCertificateState struct {
@@ -289,6 +292,12 @@ func generateSelfSignedCert(commonName string) (*tls.Certificate, error) {
 	return &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}, nil
 }
 
+// handlerGrace bounds how long StopAll waits for handlers once their
+// connections were force-closed at the deadline. A handler stuck in a call
+// that ignores ctx (e.g. an LLM plugin without a timeout) is left behind, so
+// shutdown stays well under Docker's 10 s SIGKILL.
+const handlerGrace = 100 * time.Millisecond
+
 var listenTCP = net.Listen
 
 // Test seams for injecting crypto and certificate failures. They default to
@@ -331,6 +340,10 @@ func (tcpStrategy *TCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 		tcpStrategy.ctx, tcpStrategy.cancel = context.WithCancel(context.Background())
 	}
 	strategyCtx := tcpStrategy.ctx
+	if tcpStrategy.handlers == nil {
+		tcpStrategy.handlers = &sync.WaitGroup{}
+	}
+	handlers := tcpStrategy.handlers
 	tcpStrategy.listeners = append(tcpStrategy.listeners, listen)
 	tcpStrategy.listenerAddresses = append(tcpStrategy.listenerAddresses, servConf.Address)
 	tcpStrategy.acceptDone = append(tcpStrategy.acceptDone, acceptDone)
@@ -358,10 +371,10 @@ func (tcpStrategy *TCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 			}
 			tcpStrategy.activeMu.Lock()
 			tcpStrategy.activeConns[conn] = struct{}{}
-			tcpStrategy.handlers.Add(1)
+			handlers.Add(1)
 			tcpStrategy.activeMu.Unlock()
 			go func(c net.Conn) {
-				defer tcpStrategy.handlers.Done()
+				defer handlers.Done()
 				defer func() {
 					tcpStrategy.activeMu.Lock()
 					delete(tcpStrategy.activeConns, c)
@@ -417,14 +430,19 @@ func (tcpStrategy *TCPStrategy) Stop(servConf parser.BeelzebubServiceConfigurati
 }
 
 // StopAll closes every listener, lets active connections end on their own
-// until ctx is done, then closes the ones left. It also stops command
-// plugins and the session history cleaner owned by this strategy. Reaching
-// the deadline is not an error.
+// until ctx is done, then closes the ones left and waits at most handlerGrace
+// for their handlers. It also stops command plugins and the session history
+// cleaner owned by this strategy. Reaching the deadline is not an error.
 func (tcpStrategy *TCPStrategy) StopAll(ctx context.Context) error {
 	tcpStrategy.lifecycleMu.Lock()
 	listeners := append([]net.Listener(nil), tcpStrategy.listeners...)
 	acceptDone := append([]chan struct{}(nil), tcpStrategy.acceptDone...)
 	cancel := tcpStrategy.cancel
+	handlers := tcpStrategy.handlers
+	if handlers == nil {
+		handlers = &sync.WaitGroup{}
+	}
+	tcpStrategy.handlers = nil
 	tcpStrategy.listeners = nil
 	tcpStrategy.listenerAddresses = nil
 	tcpStrategy.acceptDone = nil
@@ -443,18 +461,21 @@ func (tcpStrategy *TCPStrategy) StopAll(ctx context.Context) error {
 	// Accept loops are done, so no handler can be added while we wait.
 	handlersDone := make(chan struct{})
 	go func() {
-		tcpStrategy.handlers.Wait()
+		handlers.Wait()
 		close(handlersDone)
 	}()
 	select {
 	case <-handlersDone:
 	case <-ctx.Done():
 		err = errors.Join(err, tcpStrategy.closeActiveConns())
+		if cancel != nil {
+			cancel()
+		}
+		waitHandlers(handlersDone)
 	}
 	if cancel != nil {
 		cancel()
 	}
-	<-handlersDone
 
 	if tcpStrategy.Sessions != nil {
 		tcpStrategy.Sessions.Close()
@@ -465,6 +486,20 @@ func (tcpStrategy *TCPStrategy) StopAll(ctx context.Context) error {
 	tcpStrategy.cancel = nil
 	tcpStrategy.lifecycleMu.Unlock()
 	return err
+}
+
+// waitHandlers waits at most handlerGrace for handlersDone. A handler still
+// running after that is left behind: it only touches its own (closed)
+// connection, its own copy of the strategy context and the locked history
+// store, so returning does not race with it.
+func waitHandlers(handlersDone <-chan struct{}) {
+	timer := time.NewTimer(handlerGrace)
+	defer timer.Stop()
+	select {
+	case <-handlersDone:
+	case <-timer.C:
+		log.Warnf("TCP handlers still running %s after the shutdown deadline, not waiting for them", handlerGrace)
+	}
 }
 
 // closeActiveConns closes every connection still being handled.

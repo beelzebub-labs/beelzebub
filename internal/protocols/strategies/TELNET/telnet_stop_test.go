@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net"
+	"regexp"
 	"testing"
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
+	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -193,4 +196,60 @@ func TestTELNET_StopAll_reportsConnCloseError(t *testing.T) {
 	err := s.StopAll(expiredCtx())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "conn close failure")
+}
+
+// blockingCmdPlugin never returns until release is closed and ignores ctx,
+// like an LLM call through a client without a timeout.
+type blockingCmdPlugin struct {
+	name    string
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (p *blockingCmdPlugin) Metadata() plugin.Metadata { return plugin.Metadata{Name: p.name} }
+func (p *blockingCmdPlugin) Execute(context.Context, plugin.CommandRequest) (string, error) {
+	close(p.entered)
+	<-p.release
+	return "late", nil
+}
+
+func TestTELNET_StopAll_doesNotWaitForStuckHandlerPastDeadline(t *testing.T) {
+	p := &blockingCmdPlugin{
+		name:    "telnet-blocking-" + t.Name(),
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
+	plugin.Register(p)
+	t.Cleanup(func() { close(p.release) })
+
+	cfg := stopTestConfig("127.0.0.1:0")
+	cfg.Commands = []parser.Command{{Regex: regexp.MustCompile(`.*`), Plugin: p.name}}
+	s := &TelnetStrategy{}
+	require.NoError(t, s.Init(cfg, &mockTracer{}))
+	conn := dialLogin(t, telnetListenerAddr(t, s, cfg.Address))
+	_, err := conn.Write([]byte("root\npass\nls\n"))
+	require.NoError(t, err)
+	select {
+	case <-p.entered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("handler never reached the plugin")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	done := make(chan error, 1)
+	go func() { done <- s.StopAll(ctx) }()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+		assert.Less(t, time.Since(start), 150*time.Millisecond+handlerGrace+150*time.Millisecond)
+	case <-time.After(time.Second):
+		t.Fatal("StopAll waited for a handler stuck past the deadline")
+	}
+	// The prompts the server already sent are still buffered: read past them.
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(2*time.Second)))
+	_, err = io.Copy(io.Discard, conn)
+	var netErr net.Error
+	require.False(t, errors.As(err, &netErr) && netErr.Timeout(), "connection should be closed, read timed out instead")
 }
