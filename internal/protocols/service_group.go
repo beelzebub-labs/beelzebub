@@ -41,7 +41,8 @@ func NewServiceGroupWithStrategies(pm *ProtocolManager, strategies map[string]Se
 
 // InitServices starts configs and returns how many of them are now running.
 // A TCP failure aborts with an error; any other failure is logged and the
-// config goes pending.
+// config goes pending. A duplicate of a key already started is ignored, like
+// Reload ignores it.
 func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfiguration) (started int, err error) {
 	sg.mu.Lock()
 	defer sg.mu.Unlock()
@@ -53,6 +54,10 @@ func (sg *ServiceGroup) InitServices(configs []parser.BeelzebubServiceConfigurat
 			continue
 		}
 		key := serviceKey(cfg)
+		if _, exists := sg.running[key]; exists {
+			log.Warnf("duplicate service %s in config, ignoring duplicate", key)
+			continue
+		}
 		if err := sg.pm.InitService(cfg, strategy); err != nil {
 			if abortsStartup(cfg.Protocol) {
 				return started, fmt.Errorf("error during init %s: %w", cfg.Protocol, err)
@@ -109,6 +114,13 @@ func (sg *ServiceGroup) Reload(oldConfigs, newConfigs []parser.BeelzebubServiceC
 		if oldCfg, exists := oldMap[key]; exists && !configChanged(oldCfg, newCfg) {
 			continue
 		}
+		if current, exists := sg.running[key]; exists && !configChanged(current, newCfg) {
+			// Already running with this config (e.g. a revert to the
+			// fallback): nothing to restart, only forget the failed one.
+			delete(sg.fallback, key)
+			delete(sg.pending, key)
+			continue
+		}
 		strategy := sg.strategyForProtocol(newCfg.Protocol)
 		if strategy == nil {
 			log.Warnf("protocol %q not managed, skipping", newCfg.Protocol)
@@ -140,8 +152,37 @@ func (sg *ServiceGroup) replace(key string, newCfg parser.BeelzebubServiceConfig
 		log.Warnf("running previous config for %s: %v", key, err)
 		return
 	}
+	if wasRunning {
+		log.Errorf("previous config for %s also failed, service down: %v", key, err)
+	}
 	sg.pending[key] = newCfg
 	delete(sg.fallback, key)
+}
+
+// RetryPending starts every pending config again. A config that starts runs
+// from now on; one that still fails stays pending and is only logged at debug
+// level, since its first failure was already reported. Fallback configs are
+// not retried: they wait for the next config change.
+func (sg *ServiceGroup) RetryPending() {
+	sg.mu.Lock()
+	defer sg.mu.Unlock()
+
+	for key, cfg := range sg.pending {
+		if _, exists := sg.running[key]; exists {
+			continue
+		}
+		strategy := sg.strategyForProtocol(cfg.Protocol)
+		if strategy == nil {
+			continue
+		}
+		if err := sg.pm.InitService(cfg, strategy); err != nil {
+			log.Debugf("retry %s still failing: %v", key, err)
+			continue
+		}
+		sg.running[key] = cfg
+		delete(sg.pending, key)
+		log.Infof("%s %s recovered", strings.ToUpper(cfg.Protocol), cfg.Address)
+	}
 }
 
 // stopRunning stops the service running under key, if any, and forgets it.
@@ -183,7 +224,14 @@ func (sg *ServiceGroup) InitService(cfg parser.BeelzebubServiceConfiguration, st
 	return nil
 }
 
+// StopAll stops every service and forgets all running, pending and fallback
+// configs, so nothing is retried afterwards.
 func (sg *ServiceGroup) StopAll(ctx context.Context) error {
+	sg.mu.Lock()
+	defer sg.mu.Unlock()
+	clear(sg.running)
+	clear(sg.pending)
+	clear(sg.fallback)
 	return sg.pm.StopAll(ctx)
 }
 

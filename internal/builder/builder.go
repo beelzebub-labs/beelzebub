@@ -221,12 +221,25 @@ func (b *Builder) Run() error {
 		}
 	}
 
-	if _, err := b.serviceGroup.InitServices(b.beelzebubServicesConfiguration); err != nil {
+	started, err := b.serviceGroup.InitServices(b.beelzebubServicesConfiguration)
+	if err != nil {
 		return err
 	}
 
-	log.Infof("Started %d service(s)", len(b.beelzebubServicesConfiguration))
+	log.Infof("Started %d of %d service(s)", started, len(b.beelzebubServicesConfiguration))
 	return nil
+}
+
+// retryPendingServices retries the services that failed to start. It runs on
+// every Cloud poll and does nothing before Run or once Close has started.
+func (b *Builder) retryPendingServices() {
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
+
+	if b.closing.Load() || b.serviceGroup == nil {
+		return
+	}
+	b.serviceGroup.RetryPending()
 }
 
 func (b *Builder) handleCloudConfigChange(newConfigs []parser.BeelzebubServiceConfiguration, _ string) error {

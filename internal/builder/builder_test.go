@@ -2,6 +2,7 @@ package builder
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -9,11 +10,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
+	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
 	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
 	_ "github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/SSH"
@@ -22,6 +26,8 @@ import (
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
 	amqp "github.com/rabbitmq/amqp091-go"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
@@ -1027,4 +1033,125 @@ func TestBuilderDeployService_RejectsPrometheusPort(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "prometheus")
 	assert.Empty(t, b.beelzebubServicesConfiguration)
+}
+
+// failingStrategy fails every Init and counts the calls.
+type failingStrategy struct {
+	mu    sync.Mutex
+	inits int
+}
+
+func (s *failingStrategy) Init(parser.BeelzebubServiceConfiguration, tracer.Tracer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.inits++
+	return errors.New("address already in use")
+}
+
+func (s *failingStrategy) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
+func (s *failingStrategy) StopAll(context.Context) error                   { return nil }
+
+func (s *failingStrategy) initCount() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.inits
+}
+
+// newPendingBuilder returns a builder whose service group has one pending
+// service backed by a strategy that always fails.
+func newPendingBuilder(t *testing.T) (*Builder, *failingStrategy) {
+	t.Helper()
+	fake := &failingStrategy{}
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.serviceGroup = protocols.NewServiceGroupWithStrategies(
+		protocols.InitProtocolManager(func(tracer.Event) {}, fake),
+		map[string]protocols.ServiceStrategy{"fake": fake},
+	)
+	started, err := b.serviceGroup.InitServices([]parser.BeelzebubServiceConfiguration{{Protocol: "fake", Address: ":1"}})
+	require.NoError(t, err)
+	require.Zero(t, started)
+	require.Equal(t, 1, fake.initCount())
+	return b, fake
+}
+
+func TestBuilder_retryPendingServices_retries(t *testing.T) {
+	b, fake := newPendingBuilder(t)
+	b.retryPendingServices()
+	assert.Equal(t, 2, fake.initCount())
+}
+
+func TestBuilder_RetryPendingAfterClose_noop(t *testing.T) {
+	b, fake := newPendingBuilder(t)
+	require.NoError(t, b.Close())
+	b.retryPendingServices()
+	assert.Equal(t, 1, fake.initCount())
+}
+
+func TestBuilder_retryPendingServices_closingNoop(t *testing.T) {
+	b, fake := newPendingBuilder(t)
+	b.closing.Store(true)
+	b.retryPendingServices()
+	assert.Equal(t, 1, fake.initCount())
+}
+
+func TestBuilder_retryPendingServices_beforeRunNoop(t *testing.T) {
+	b := NewBuilder()
+	require.NotPanics(t, b.retryPendingServices)
+}
+
+func TestBuilder_Run_logsStartedNofM(t *testing.T) {
+	holder, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer holder.Close()
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{
+		{Protocol: "http", Address: freeLoopbackAddr(t)},
+		{Protocol: "http", Address: holder.Addr().String()},
+	}
+	b.traceStrategy = func(event tracer.Event) {}
+
+	logger := log.StandardLogger()
+	original := make(log.LevelHooks)
+	for level, hooks := range logger.Hooks {
+		original[level] = append([]log.Hook(nil), hooks...)
+	}
+	hook := logtest.NewGlobal()
+	t.Cleanup(func() { logger.ReplaceHooks(original) })
+
+	require.NoError(t, b.Run())
+	t.Cleanup(func() { _ = b.Close() })
+
+	var started []string
+	for _, entry := range hook.AllEntries() {
+		if strings.HasPrefix(entry.Message, "Started ") {
+			started = append(started, entry.Message)
+		}
+	}
+	assert.Equal(t, []string{"Started 1 of 2 service(s)"}, started)
+}
+
+// A deploy whose Init fails is not stored: a later reload must not see it and
+// the same address can be deployed again once it is free.
+func TestBuilder_DeployService_failureNotPersisted(t *testing.T) {
+	holder, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	addr := holder.Addr().String()
+
+	b := NewBuilder()
+	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
+	b.beelzebubServicesConfiguration = []parser.BeelzebubServiceConfiguration{}
+	b.traceStrategy = func(event tracer.Event) {}
+	require.NoError(t, b.Run())
+	t.Cleanup(func() { _ = b.Close() })
+
+	cfg := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: addr}
+	require.Error(t, b.DeployService(cfg))
+	assert.Empty(t, b.beelzebubServicesConfiguration)
+
+	require.NoError(t, holder.Close())
+	require.NoError(t, b.DeployService(cfg), "the failed deploy left nothing behind")
+	assert.Equal(t, []parser.BeelzebubServiceConfiguration{cfg}, b.beelzebubServicesConfiguration)
 }

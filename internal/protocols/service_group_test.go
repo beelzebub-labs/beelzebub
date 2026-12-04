@@ -22,11 +22,19 @@ type mockStrategy struct {
 	initErrs map[string]error
 	inits    []parser.BeelzebubServiceConfiguration
 	stops    []parser.BeelzebubServiceConfiguration
+	// failTimes fails the next failTimes Init calls with errFailTimes.
+	failTimes int
 }
+
+var errFailTimes = errors.New("address already in use")
 
 func (m *mockStrategy) Init(cfg parser.BeelzebubServiceConfiguration, _ tracer.Tracer) error {
 	m.initCfg = cfg
 	m.inits = append(m.inits, cfg)
+	if m.failTimes > 0 {
+		m.failTimes--
+		return errFailTimes
+	}
 	if err, ok := m.initErrs[cfg.Description]; ok {
 		return err
 	}
@@ -269,6 +277,25 @@ func TestServiceGroup_StopAll(t *testing.T) {
 	assert.NoError(t, err)
 }
 
+func TestServiceGroup_StopAll_clearsState(t *testing.T) {
+	m := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, m),
+		map[string]ServiceStrategy{"ssh": m},
+	)
+	sg.running["ssh::1"] = parser.BeelzebubServiceConfiguration{Protocol: "ssh", Address: ":1"}
+	sg.pending["ssh::2"] = parser.BeelzebubServiceConfiguration{Protocol: "ssh", Address: ":2"}
+	sg.fallback["ssh::3"] = parser.BeelzebubServiceConfiguration{Protocol: "ssh", Address: ":3"}
+
+	require.NoError(t, sg.StopAll(context.Background()))
+
+	assert.Empty(t, sg.running)
+	assert.Empty(t, sg.pending)
+	assert.Empty(t, sg.fallback)
+	sg.RetryPending()
+	assert.Empty(t, m.inits, "nothing is retried after StopAll")
+}
+
 func TestServiceGroup_configChanged_differentHash(t *testing.T) {
 	a := parser.BeelzebubServiceConfiguration{Protocol: "ssh", Address: ":2222", Description: "old"}
 	b := parser.BeelzebubServiceConfiguration{Protocol: "ssh", Address: ":2222", Description: "new"}
@@ -467,8 +494,22 @@ func TestServiceGroup_Reload_failureWithoutFallback_goesPending(t *testing.T) {
 	require.NoError(t, err)
 
 	b.initErr = errors.New("bind failure")
+	hook := captureLogs(t)
 	newCfgs := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
 	sg.Reload(old, newCfgs)
+
+	require.Equal(t, 2, countLevel(hook, log.ErrorLevel))
+	assert.Zero(t, countLevel(hook, log.WarnLevel))
+	var errs []string
+	for _, entry := range hook.AllEntries() {
+		if entry.Level == log.ErrorLevel {
+			errs = append(errs, entry.Message)
+		}
+	}
+	assert.Equal(t, []string{
+		"error starting b::2: bind failure",
+		"previous config for b::2 also failed, service down: bind failure",
+	}, errs)
 
 	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": newCfgs[0]}, sg.pending)
 	assert.NotContains(t, sg.running, "b::2")
@@ -590,4 +631,129 @@ func TestServiceGroup_InitServices_nonTCPFailurePending(t *testing.T) {
 	}, sg.pending)
 	assert.Contains(t, sg.running, "ssh::22")
 	assert.Equal(t, 1, countLevel(hook, log.ErrorLevel))
+}
+
+// A duplicate config at startup is ignored: the key that runs never goes
+// pending because its twin cannot bind.
+func TestServiceGroup_InitServices_duplicateKeyNotPending(t *testing.T) {
+	m := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, m),
+		map[string]ServiceStrategy{"http": m},
+	)
+	first := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: ":80", Description: "first"}
+	second := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: ":80", Description: "second"}
+	m.initErrs = map[string]error{"second": errors.New("address already in use")}
+
+	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{first, second})
+	require.NoError(t, err)
+	assert.Equal(t, 1, started)
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"http::80": first}, sg.running)
+	assert.Empty(t, sg.pending)
+}
+
+// Cloud reverting to the config that already runs as fallback restarts
+// nothing and just forgets the failed config.
+func TestServiceGroup_Reload_revertToRunningFallback_noRestart(t *testing.T) {
+	b := &mockStrategy{initErrs: map[string]error{"b-new": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-old"}}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
+	mid := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
+	sg.Reload(old, mid)
+	require.Contains(t, sg.fallback, "b::2")
+	inits, stops := len(b.inits), len(b.stops)
+
+	sg.Reload(mid, old)
+
+	assert.Len(t, b.inits, inits, "no Init")
+	assert.Len(t, b.stops, stops, "no Stop")
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": old[0]}, sg.running)
+	assert.Empty(t, sg.fallback)
+	assert.Empty(t, sg.pending)
+}
+
+func TestServiceGroup_RetryPending_recoversOnceAndLogsInfo(t *testing.T) {
+	m := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, m),
+		map[string]ServiceStrategy{"http": m},
+	)
+	cfg := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: ":80"}
+	m.failTimes = 1
+	started, err := sg.InitServices([]parser.BeelzebubServiceConfiguration{cfg})
+	require.NoError(t, err)
+	require.Zero(t, started)
+	require.Contains(t, sg.pending, "http::80")
+
+	hook := captureLogs(t)
+	m.failTimes = 2
+	sg.RetryPending()
+	sg.RetryPending()
+	sg.RetryPending()
+
+	assert.Zero(t, countLevel(hook, log.ErrorLevel))
+	var recovered []string
+	for _, entry := range hook.AllEntries() {
+		if entry.Level == log.InfoLevel && strings.Contains(entry.Message, "recovered") {
+			recovered = append(recovered, entry.Message)
+		}
+	}
+	assert.Equal(t, []string{"HTTP :80 recovered"}, recovered)
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"http::80": cfg}, sg.running)
+	assert.Empty(t, sg.pending)
+	assert.Empty(t, sg.fallback)
+	assert.Len(t, m.inits, 4, "1 startup + 2 failed retries + 1 successful retry")
+}
+
+func TestServiceGroup_RetryPending_skipsFallback(t *testing.T) {
+	b := &mockStrategy{initErrs: map[string]error{"b-new": errors.New("bind failure")}}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, b),
+		map[string]ServiceStrategy{"b": b},
+	)
+	old := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-old"}}
+	_, err := sg.InitServices(old)
+	require.NoError(t, err)
+	mid := []parser.BeelzebubServiceConfiguration{{Protocol: "b", Address: ":2", Description: "b-new"}}
+	sg.Reload(old, mid)
+	require.Contains(t, sg.fallback, "b::2")
+	inits := len(b.inits)
+
+	sg.RetryPending()
+
+	assert.Len(t, b.inits, inits, "a fallback key is not retried")
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"b::2": mid[0]}, sg.fallback)
+	assert.Equal(t, old[0], sg.running["b::2"])
+}
+
+func TestServiceGroup_RetryPending_skipsRunningKey(t *testing.T) {
+	m := &mockStrategy{}
+	sg := NewServiceGroupWithStrategies(
+		InitProtocolManager(func(tracer.Event) {}, m),
+		map[string]ServiceStrategy{"http": m},
+	)
+	cfg := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: ":80"}
+	sg.running["http::80"] = cfg
+	sg.pending["http::80"] = cfg
+
+	sg.RetryPending()
+
+	assert.Empty(t, m.inits)
+}
+
+// The strategy map belongs to the caller; a pending config whose strategy was
+// dropped from it stays pending instead of calling Init on nil.
+func TestServiceGroup_RetryPending_strategyGone(t *testing.T) {
+	sg := NewServiceGroupWithStrategies(InitProtocolManager(func(tracer.Event) {}), map[string]ServiceStrategy{})
+	cfg := parser.BeelzebubServiceConfiguration{Protocol: "http", Address: ":80"}
+	sg.pending["http::80"] = cfg
+
+	require.NotPanics(t, sg.RetryPending)
+
+	assert.Equal(t, map[string]parser.BeelzebubServiceConfiguration{"http::80": cfg}, sg.pending)
 }
