@@ -1,0 +1,23 @@
+---
+title: Gestión de plugins
+description: Instala, fija, recompila, inspecciona, actualiza y elimina plugins de Go de confianza.
+---
+
+Declara las fuentes en `configurations/plugins.yaml`:
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+Después, instálalos y compílalos:
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+El lockfile fija el commit, el módulo, la versión y los metadatos de importación. Los plugins se ejecutan dentro del proceso, así que inspecciona el código fuente y fija referencias de confianza. Docker instala los plugins declarados durante la construcción de la imagen; el modo local los instala antes de `make build`.

@@ -1,0 +1,6 @@
+---
+title: Observability-Pipeline
+description: Prometheus-Zähler und die Event-Zustellung über RabbitMQ in einer Lab-Bereitstellung überprüfen.
+---
+
+Verwenden Sie die Core-Einstellungen aus `examples/core-observability.yaml`, die `core.prometheus.enabled: true` explizit setzen, starten Sie einen Dienst, rufen Sie ihn einmal auf und fragen Sie `/metrics` ab. In der Standardkonfiguration der Runtime sind Metriken deaktiviert; für die Port-Veröffentlichung unter Docker folgen Sie der [Einrichtung der Observability](../../operations/observability). Wenn RabbitMQ aktiviert ist, konsumieren Sie die Queue `event` mit einem Konto mit minimalen Rechten und überprüfen Sie, dass die nachgelagerten Richtlinien für Aufbewahrung und Schwärzung greifen.

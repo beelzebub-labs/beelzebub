@@ -1,0 +1,33 @@
+---
+title: 환경 변수
+description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포용 시크릿을 제공합니다.
+---
+
+비어 있지 않은 runtime 환경 변수 값은 코어 YAML을 재정의합니다. 불리언 값은 Go가 허용하는 불리언 문법을 사용하며, `true`/`false`, `1`/`0`, `t`/`f`와 허용되는 대소문자 변형을 포함합니다. 유효하지 않은 불리언 값은 설정 로딩을 중단시킵니다.
+
+| 변수 | 타입 | 의미 |
+| --- | --- | --- |
+| `BEELZEBUB_LOGGING_DEBUG` | boolean | 디버그 로깅을 활성화합니다 |
+| `BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER` | boolean | 호출자 정보를 포함합니다 |
+| `BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP` | boolean | 로그 타임스탬프를 비활성화합니다 |
+| `BEELZEBUB_LOGGING_LOGS_PATH` | string | 로그 디렉터리 |
+| `BEELZEBUB_RABBITMQ_ENABLED` | boolean | RabbitMQ 트레이싱을 활성화합니다 |
+| `BEELZEBUB_RABBITMQ_URI` | string | AMQP 연결 URI |
+| `BEELZEBUB_PROMETHEUS_ENABLED` | boolean | 메트릭 리스너를 활성화합니다(기본값 `false`). `core.prometheus.enabled`를 재정의합니다 |
+| `BEELZEBUB_PROMETHEUS_PATH` | string | 메트릭 HTTP 경로. 리스너를 활성화하지는 않습니다 |
+| `BEELZEBUB_PROMETHEUS_PORT` | string | `:2112`와 같은 메트릭 수신 주소 |
+| `BEELZEBUB_CLOUD_ENABLED` | boolean | 선택적 Cloud 리포팅을 활성화합니다 |
+| `BEELZEBUB_CLOUD_URI` | string | Cloud 엔드포인트 |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | secret string | Cloud 자격 증명 |
+| `BEELZEBUB_SERVICES_CONFIG` | JSON 배열 | 서비스 디렉터리 로딩을 인라인 서비스 객체로 대체합니다 |
+| `OPEN_AI_SECRET_KEY` | secret string | LLM 통합에서 사용하는 OpenAI 자격 증명 |
+| `BEELZEBUB_GITHUB_TOKEN` | secret string | plugin 명령과 설치 프로그램을 위한 비공개 GitHub 저장소 자격 증명 |
+| `NO_COLOR` | 존재 여부 플래그 | CLI의 컬러 출력을 비활성화합니다 |
+
+`BEELZEBUB_SERVICES_CONFIG`는 `--conf-services`보다 우선합니다. 반드시 JSON 배열이어야 하고, 서비스 YAML과 동일한 필드 이름을 사용하며, 동일한 스키마와 절차적 검사로 검증됩니다.
+
+## 설치 프로그램 전용 변수 [#installer-only-variables]
+
+설치 스크립트는 Git 태그, 브랜치 또는 커밋을 선택하는 `BEELZEBUB_INSTALL_REF`와 클론 디렉터리를 지정하는 `BEELZEBUB_INSTALL_DIR`도 받습니다. Cloud URI/토큰과 GitHub 토큰은 설치 프로그램 프롬프트의 초기값으로도 사용될 수 있습니다. 이 변수들은 설치를 제어하는 것이며 코어 YAML 재정의가 아닙니다.
+
+자격 증명이 포함된 값을 절대 커밋하지 마세요. 오케스트레이터의 시크릿 저장소를 사용하고 로그, 큐, Cloud의 보존을 제한하세요.

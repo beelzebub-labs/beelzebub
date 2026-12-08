@@ -1,0 +1,8 @@
+---
+title: プラグインのマニフェストと設定
+description: 外部拡張機能を再現可能にする、パッケージのメタデータとプラグインごとの YAML について説明します。
+---
+
+各外部プラグインのリポジトリには `plugins.yaml` が同梱され、`name`、`version`、`module`、`entrypoint`、オプションの `description`、`author`、`min-core-version`、および依存関係のメタデータが記述されます。`module` は `go.mod` と一致している必要があり、`entrypoint` には `plugin.Register` を呼び出すパッケージが含まれている必要があります。
+
+オプションのランタイム設定は `configurations/plugins/<name>.yaml` に配置できます。Docker モードでは、インストーラーはプラグインが提供する設定ファイルを初期配置しますが、運用担当者の既存のファイルを上書きすることはありません。認証情報は環境変数またはオーケストレーターのシークレットストアで管理してください。

@@ -1,0 +1,10 @@
+---
+title: Modelo de configuración
+description: Comprende los ajustes principales, los archivos de servicio, la precedencia, la coincidencia y la validación.
+---
+
+Los ajustes principales residen en `configurations/beelzebub.yaml`; cada señuelo suele residir en un archivo dentro de `configurations/services/`. El campo `protocol` del servicio selecciona SSH, HTTP, TCP, TELNET o MCP. `commands`, `fallbackCommand` y `tools` son específicos de cada protocolo.
+
+Las variables de entorno sobrescriben los valores del YAML principal. Cuando `BEELZEBUB_SERVICES_CONFIG` está definida, se usa su array JSON en lugar del directorio de servicios. La referencia completa de campos y precedencia está en [configuración](../../reference/configuration).
+
+La validación tiene dos capas: los JSON Schemas draft-07 integrados imponen la estructura, mientras que los validadores de Go comprueban las restricciones entre campos, las expresiones regulares, los archivos, las colisiones y las advertencias de calidad. Trata los errores como bloqueantes; revisa las advertencias antes de exponer el servicio.

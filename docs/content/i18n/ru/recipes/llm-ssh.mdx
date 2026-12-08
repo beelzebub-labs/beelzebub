@@ -1,0 +1,12 @@
+---
+title: SSH на базе LLM
+description: Создайте SSH-ловушку с сохранением состояния, не храня учётные данные провайдера в репозитории.
+---
+
+Используйте сервис `examples/ssh-llm.yaml` и экспортируйте `OPEN_AI_SECRET_KEY` только в окружении runtime. Задайте конечный дедлайн, явное регулярное выражение пароля для синтетических учётных данных и промпты валидации ввода и вывода. Начните с изолированного лабораторного стенда и изучите порождаемые события сессий.
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

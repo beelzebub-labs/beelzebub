@@ -1,0 +1,6 @@
+---
+title: オブザーバビリティパイプライン
+description: ラボ環境のデプロイで、Prometheus のカウンターと RabbitMQ のイベント配信を確認します。
+---
+
+`core.prometheus.enabled: true` を明示的に設定している `examples/core-observability.yaml` のコア設定を使用し、サービスを起動して、一度リクエストを送信してから、`/metrics` にクエリを実行します。メトリクスはデフォルトのランタイム設定では無効になっています。Docker でのポート公開については、[オブザーバビリティのセットアップ](../../operations/observability)に従ってください。RabbitMQ を有効にしている場合は、最小権限のアカウントで `event` キューを消費し、下流の保持ポリシーとマスキングポリシーが適用されていることを確認します。

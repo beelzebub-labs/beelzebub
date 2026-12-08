@@ -1,0 +1,116 @@
+---
+title: Plugin 블루프린트에서 시작하기
+description: 관리형 Beelzebub 블루프린트를 테스트되고 설치 가능한 외부 plugin으로 만듭니다.
+---
+
+[Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint)는 외부 plugin을 위해 지원되는 가장 간결한 출발점입니다. Go 패키지 하나, 매니페스트 하나, 동작 테스트 하나로, 감사할 수 있을 만큼 의도적으로 작게 구성되어 있습니다.
+
+<Cards>
+  <Card title="블루프린트 열기" href="https://github.com/beelzebub-labs/beelzebub-plugin-blueprint" external />
+  <Card title="Plugin SDK 살펴보기" href="/plugins/authoring" />
+  <Card title="매니페스트 이해하기" href="/plugins/manifest-and-config" />
+</Cards>
+
+## 블루프린트가 제공하는 것 [#what-the-blueprint-provides]
+
+| 파일 | 목적 | 가장 먼저 변경할 것 |
+| --- | --- | --- |
+| `hello_demon.go` | `plugin.CommandPlugin`을 구현하고 `init()`에서 등록합니다 | 패키지와 타입의 이름을 바꾼 다음 예제 응답을 교체하세요 |
+| `hello_demon_test.go` | runtime을 시작하지 않고 plugin을 직접 실행해 봅니다 | 성공, 실패, 빈 입력, 프로토콜별 케이스를 추가하세요 |
+| `plugins.yaml` | 설치 가능한 plugin을 Beelzebub에 기술합니다 | 식별 정보, 모듈, 버전, 호환성, 설명을 변경하세요 |
+| `go.mod` | 독립 모듈과 Beelzebub SDK 의존성을 정의합니다 | 모듈 경로를 교체하고 호환되는 runtime 릴리스를 선택하세요 |
+| `go.sum` | Go 의존성 체크섬을 고정합니다 | `go mod tidy`로 다시 생성하세요 |
+
+이 예제는 `hello-demon`으로 등록되고, Beelzebub `v3.8.0` 이상이 필요하며, HTTP, SSH, TCP, TELNET 라우트 전반에서 동작하는 명령 응답을 보여 줍니다.
+
+## 저장소 만들기 [#create-your-repository]
+
+Beelzebub runtime 체크아웃 외부에 블루프린트를 클론하고, 업스트림 히스토리를 제거한 다음, 여러분이 관리하는 저장소를 가리키도록 설정하세요.
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub-plugin-blueprint.git my-beelzebub-plugin
+cd my-beelzebub-plugin
+git remote remove origin
+git remote add origin https://github.com/your-org/my-beelzebub-plugin.git
+```
+
+아직 첫 커밋을 게시하지 마세요. 사용자가 여전히 블루프린트의 모듈이나 메타데이터 이름을 내세우는 plugin을 설치하는 일이 없도록 아래의 식별 정보 변경을 먼저 마무리하세요.
+
+## Plugin에 고유한 식별 정보 부여하기 [#give-the-plugin-a-unique-identity]
+
+다음 값들을 서로 일치시키세요.
+
+1. `go.mod`의 `module` 지시문을 최종 저장소 모듈 경로로 변경합니다.
+2. `plugins.yaml`의 `module`에 같은 경로를 설정합니다.
+3. `plugins.yaml`에서 안정적이고 고유한 `name`을 선택합니다.
+4. Go의 `Metadata()`에서 그와 같은 이름을 반환합니다.
+5. 매니페스트의 버전, 작성자, 설명, `min-core-version`을 업데이트합니다.
+6. plugin의 목적에 맞게 패키지, 소스 파일, export된 타입, 테스트의 이름을 변경합니다.
+
+설치 프로그램은 모듈이 `go.mod`와 일치하지 않는 매니페스트를 거부합니다. runtime에서는 메타데이터 이름이 중복되면 등록 중에 패닉이 발생하므로, 이름을 공개 식별자로 취급하세요.
+
+## 확장 지점 선택하기 [#choose-an-extension-point]
+
+블루프린트는 `CommandPlugin`을 구현합니다. 텍스트 응답용이라면 그대로 두고, 그렇지 않으면 다른 공개 SDK 인터페이스로 교체하세요.
+
+| 인터페이스 | 용도 | 계약 |
+| --- | --- | --- |
+| `CommandPlugin` | SSH, TCP, TELNET 또는 HTTP 본문 응답 생성 | `Execute(context.Context, plugin.CommandRequest) (string, error)` |
+| `HTTPPlugin` | HTTP 상태 코드, 헤더, 콘텐츠 타입, 본문에 대한 완전한 제어 | `HandleHTTP(*http.Request) plugin.HTTPResponse` |
+| `WirePlugin` | 매칭된 바이너리 TCP 교환을 관찰하거나 재작성하고 해당 이벤트를 보강 | `OnExchange(context.Context, *plugin.WireContext) error` |
+| `ServicePlugin` | runtime 라이프사이클과 함께 관리되는 장기 실행 서비스 | `Start(context.Context) error` 및 `Stop()` |
+
+모든 구현은 `Metadata()`를 제공하고 자동 등록을 유지해야 합니다.
+
+```go
+func init() {
+    plugin.Register(&YourPlugin{})
+}
+```
+
+임포트 시점의 작업은 등록으로만 제한하세요. 소켓 열기, 클라이언트 생성, 고루틴 시작은 적절한 요청 또는 서비스 라이프사이클 메서드 안에서만 수행하세요.
+
+wire plugin의 경우 블루프린트의 `CommandPlugin` 구현을 교체하고, 대상 서비스의 `wirePlugins` 목록을 통해 메타데이터 이름을 활성화하고, 원시 바이트 보존과 동시 연결에 대한 테스트를 추가하세요. plugin이 핸드셰이크 상태를 보관한다면 `WireSessionCloser`를 구현하세요. [wire plugin 작성 가이드](/plugins/authoring#implement-a-wire-plugin)에서 변경 및 정리 계약을 설명합니다.
+
+## 테스트하고 릴리스 준비하기 [#test-and-prepare-a-release]
+
+runtime 체크아웃에서 테스트하기 전에 plugin 자체의 검사를 실행하세요.
+
+```bash
+go mod tidy
+go test ./...
+go vet ./...
+```
+
+공격자가 제어하는 빈 입력, 과도하게 큰 입력, 잘못된 형식의 입력을 테스트하세요. 네트워크 호출에는 타임아웃과 컨텍스트 취소를 사용하고, 시크릿을 로그에 남기지 않으며, `Stop()`이 종료 중에 호출되어도 안전하도록 만드세요. 설정에는 하드코딩된 자격 증명보다 `plugin.Config`가 노출하는 필드와 환경 변수를 우선 사용하세요.
+
+`go.mod`, `go.sum`, `plugins.yaml`, 구현, 테스트, 라이선스, README를 커밋하세요. 운영자가 움직이는 브랜치를 따라가는 대신 불변 ref를 고정할 수 있도록 릴리스에 태그를 지정하세요.
+
+## Beelzebub에 Plugin 설치하기 [#install-your-plugin-into-beelzebub]
+
+Beelzebub runtime 체크아웃에서, 즉시 다시 빌드하지 않고 게시된 태그를 설치합니다.
+
+```bash
+beelzebub plugin install https://github.com/your-org/my-beelzebub-plugin@v0.1.0 --no-build
+beelzebub plugin list
+make build
+```
+
+로컬 개발 루프를 위해 설치 프로그램은 절대 경로, `./relative-path`, `file://` 소스도 허용합니다. 설치된 plugin은 runtime의 권한으로 프로세스 내에서 실행되므로, 배포 전에 의존성을 검토하고 신뢰할 수 있는 ref를 고정하세요.
+
+마지막으로, 서비스 라우트에서 `Metadata().Name`이 반환하는 값을 참조하고, 구체적인 plugin 라우트를 catch-all 핸들러보다 앞에 배치하세요. 설치부터 호출까지의 전체 예제는 [외부 plugin 레시피](/recipes/external-plugin)를 따르세요.
+
+## 릴리스 체크리스트 [#release-checklist]
+
+- 매니페스트의 모듈이 `go.mod`와 정확히 일치합니다.
+- 매니페스트와 `Metadata()`가 동일한 고유 plugin 이름과 버전을 사용합니다.
+- `min-core-version`이 테스트한 가장 오래된 runtime 릴리스를 반영합니다.
+- `init()`이 의도한 구현을 한 번만 등록합니다.
+- 단위 테스트가 프로덕션 시크릿 없이 정상 입력과 악의적인 입력을 커버합니다.
+- 네트워크 동작이 컨텍스트 취소, 타임아웃, 크기가 제한된 응답을 준수합니다.
+- README에 설정, 지원 프로토콜, 데이터 처리 방식, 제거 방법이 문서화되어 있습니다.
+- 재현 가능한 설치를 위한 버전 태그가 준비되어 있습니다.
+
+## Beelzebub Runtime 그 너머 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

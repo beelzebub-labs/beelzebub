@@ -1,0 +1,118 @@
+---
+title: Framework TCP binario
+description: Delimita los mensajes de aplicación en tramas, conserva los bytes, gestiona las transiciones de estado del protocolo, actualiza la conexión a TLS y amplía los intercambios con wire plugins.
+---
+
+Los protocolos binarios no pueden tratar de forma segura las lecturas TCP individuales como solicitudes completas. El framework TCP de Beelzebub primero reensambla una trama de aplicación acotada y, después, realiza la coincidencia de comandos y la generación de respuestas conservando los bytes. Retiene para el siguiente intercambio los bytes leídos más allá de la trama actual.
+
+<BinaryTcpFlow />
+
+## Empieza con un entramado explícito [#start-with-explicit-framing]
+
+Define `wireEncoding: latin1` para asignar cada byte a un punto de código de la expresión regular y cada punto de código del handler de vuelta a un byte. Este modo requiere `framing` para que los segmentos TCP parciales nunca lleguen a un handler de comandos.
+
+```yaml
+wireEncoding: "latin1"
+framing:
+  mode: "length-prefix"
+  lengthOffset: 2
+  lengthSize: 2
+  headerSize: 8
+  bigEndian: true
+  lengthIncludesHeader: true
+```
+
+Todos los modos de entramado rechazan las tramas mal formadas o sobredimensionadas y limitan un mensaje de aplicación a 1 MiB.
+
+| Modo | Campos obligatorios | Significado de la longitud | Uso habitual |
+| --- | --- | --- | --- |
+| `length-prefix` | `lengthOffset`, `lengthSize`, `headerSize` | Entero de ancho fijo; el orden de bytes sigue a `bigEndian`; `lengthIncludesHeader` controla si se suma `headerSize` | TDS/MSSQL, TPKT/RDP, entramado de sesión de NetBIOS |
+| `varint-length-prefix` | `lengthOffset`, `maxLengthBytes` | Valor sin signo en base 128 little-endian que contiene la longitud de la carga útil que sigue al varint | Remaining Length de MQTT |
+| `ber` | ninguno | Un TLV BER de nivel superior con longitud definida | LDAP |
+| `fixed` | `fixedSize` | Exactamente el número de bytes configurado | Fases de handshake de tamaño fijo, como RFB/VNC |
+
+`lengthSize` admite de 1 a 8 bytes. `maxLengthBytes` también admite de 1 a 8. Las longitudes indefinidas de BER se rechazan. Consulta el [esquema TCP](/schemas/runtime-tcp.schema.json) para conocer los límites estructurales.
+
+## Modela handshakes con estado [#model-stateful-handshakes]
+
+Un comando coincidente puede sustituir el entramado del lector para la fase siguiente. `nextFraming` conserva los bytes encadenados que ya están en el búfer, lo cual es importante cuando un cliente envía mensajes de handshake consecutivos en una única escritura de red.
+
+```yaml
+framing:
+  mode: "fixed"
+  fixedSize: 12
+commands:
+  - name: "protocol_version"
+    regex: "^RFB 003\\.008\\n$"
+    handler: "\x01\x02"
+    nextFraming:
+      mode: "fixed"
+      fixedSize: 1
+```
+
+Usa valores de `name` estables en los comandos cuando un wire plugin necesite distinguir las fases del handshake. Mantén los comandos ordenados del más específico al más general, porque prevalece la primera coincidencia.
+
+## Genera respuestas binarias dinámicas [#generate-dynamic-binary-responses]
+
+Los handlers estáticos pueden declarar `patches`. El runtime aplica los parches genéricos admitidos antes de que se ejecuten los wire plugins:
+
+| Parche | Campos | Resultado |
+| --- | --- | --- |
+| `random` | `offset`, `length` positivo | Bytes criptográficamente aleatorios sustituyen el rango seleccionado |
+| `filetime` | `offset` | Un FILETIME de Windows de 8 bytes en little-endian con la hora UTC actual sustituye el rango seleccionado |
+
+```yaml
+handler: "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+patches:
+  - type: "random"
+    offset: 0
+    length: 16
+```
+
+Un parche genérico fuera de rango se omite y se registra. Los tipos de parche desconocidos se dejan sin cambios para que los interpreten los wire plugins configurados. Cuando un `CommandPlugin` genere datos binarios, define `binaryOutput: true`; su salida de tipo cadena se asigna entonces mediante Latin-1 y se aplican los parches genéricos. La salida ordinaria de los plugins de comandos sigue siendo UTF-8.
+
+## Actualiza una conexión a TLS [#upgrade-a-connection-to-tls]
+
+Define `tlsUpgrade: true` en el comando en texto claro que precede a un handshake TLS impulsado por el protocolo. Primero se escribe la respuesta y, después, Beelzebub realiza un handshake de servidor TLS 1.2 o posterior.
+
+```yaml
+- name: "start_tls"
+  regex: "..."
+  handler: "..."
+  tlsUpgrade: true
+  tlsFraming:
+    mode: "ber"
+```
+
+`tlsFraming` se activa tras una actualización correcta. No combines `nextFraming` y `tlsUpgrade`; usa `tlsFraming` para la fase cifrada. Configura tanto `tlsCertPath` como `tlsKeyPath` para presentar un certificado gestionado por el operador. Si no se define ninguno de los dos, el runtime crea un certificado P-256 autofirmado y efímero que usa `serverName` como identidad.
+
+Los bytes en texto claro que queden en el búfer más allá del comando de actualización se descartan de forma intencionada antes del análisis de TLS. Un handshake fallido cierra la conexión.
+
+## Añade comportamiento a nivel de cable [#add-wire-level-behavior]
+
+`wirePlugins` habilita las implementaciones registradas de `WirePlugin` para un servicio TCP, en el orden de declaración:
+
+```yaml
+wirePlugins:
+  - "vnc"
+```
+
+Cada plugin recibe los bytes exactos de la solicitud y de la respuesta actual, las instantáneas del comando y del servicio, el historial previo, los datos del cliente, el ID de conexión y los metadatos del evento. Puede sustituir `Response`, `CommandOutput` o `Metadata`. Los demás campos son de solo lectura por contrato. Las mutaciones solo se confirman cuando el hook devuelve `nil`; los errores y los panics se aíslan para que los wire plugins configurados a continuación puedan seguir ejecutándose.
+
+Los hooks de wire pueden ejecutarse de forma concurrente en distintas conexiones. Las implementaciones que mantengan estado por conexión deben indexarlo por `ConnID`, sincronizar el estado compartido, implementar `WireSessionCloser` y retornar con prontitud cuando la conexión termine. Consulta [cómo crear un plugin](/plugins/authoring#implement-a-wire-plugin).
+
+## Comprende las evidencias [#understand-the-evidence]
+
+Cada intercambio coincidente emite `Command`, `CommandOutput`, `Handler` y el ID de conexión compartido. Cuando la solicitud no es UTF-8 válido, `CommandRaw` contiene una representación con escapes reversible de los bytes exactos. Los wire plugins pueden añadir valores específicos del protocolo a `Metadata`; el plugin VNC integrado registra `vnc_challenge`, `vnc_response` y `vnc_john` tras un intento de autenticación completo.
+
+Trata el material de autenticación capturado como sensible. Usa credenciales sintéticas en las pruebas, restringe los destinos de los eventos y sigue las pautas de [seguridad en producción](/operations/production-safety).
+
+## Usa los ejemplos mantenidos [#use-maintained-examples]
+
+El repositorio mantiene configuraciones binarias validadas para MSSQL, MQTT, RDP, LDAP, SMB y VNC en `configurations/services/`. Empieza por el modelo de entramado más cercano y, después, verifícalo con la implementación real del cliente.
+
+<Cards>
+  <Card title="Receta de captura de credenciales VNC" href="/recipes/vnc-credential-capture" />
+  <Card title="Referencia de configuración de servicios" href="/reference/configuration#binary-tcp-fields" />
+  <Card title="Validación de la configuración" href="/reference/validation" />
+</Cards>

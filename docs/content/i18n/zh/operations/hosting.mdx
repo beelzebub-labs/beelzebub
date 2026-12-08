@@ -1,0 +1,17 @@
+---
+title: 静态托管
+description: 无需 Astro 服务端适配器，即可将生成的站点发布到任意静态主机。
+---
+
+构建可部署的产物：
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+SITE_URL=https://docs.beelzebub.ai pnpm build
+```
+
+将 `docs/dist/` 的内容上传到你的静态主机。请将 `/getting-started/quick-start` 这类简洁 URL 的请求配置为返回对应目录下的 `index.html`，保留生成的 `404.html`，并将 `sitemap-index.xml`、`llms.txt`、schema 和示例作为普通静态文件提供。
+
+该产物不依赖特定的托管服务商：运行时不需要 Node.js、API 服务器或数据库。为预览域名构建时请设置 `SITE_URL`，之后再针对正式域名重新构建，以确保 sitemap 和元数据中的 URL 正确无误。

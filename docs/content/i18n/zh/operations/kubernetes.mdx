@@ -1,0 +1,12 @@
+---
+title: Kubernetes 与 Helm
+description: 使用仓库中的 Helm chart 部署已配置好的 Beelzebub 服务。
+---
+
+```bash
+helm install beelzebub ./beelzebub-chart --namespace deception --create-namespace
+helm upgrade beelzebub ./beelzebub-chart --namespace deception
+helm uninstall beelzebub --namespace deception
+```
+
+安装之前，请覆盖镜像标签、服务端口、核心 YAML、服务 YAML、资源、安全上下文和 ingress 的 values。该 chart 会将一个核心 ConfigMap 和一个服务 ConfigMap 挂载到 pod 中。请按照你所在集群的规范，添加探针、网络策略、密钥引用以及持久化的事件目的地。

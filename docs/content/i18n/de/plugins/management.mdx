@@ -1,0 +1,23 @@
+---
+title: Plugin-Verwaltung
+description: Vertrauenswürdige Go-Plugins installieren, pinnen, neu bauen, prüfen, aktualisieren und entfernen.
+---
+
+Deklarieren Sie die Quellen in `configurations/plugins.yaml`:
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+Installieren und kompilieren Sie sie anschließend:
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+Das Lockfile pinnt Commit, Modul, Version und Import-Metadaten. Plugins laufen im selben Prozess; prüfen Sie daher den Quellcode und pinnen Sie vertrauenswürdige Refs. Docker installiert die deklarierten Plugins während des Image-Builds; im lokalen Modus werden sie vor `make build` installiert.

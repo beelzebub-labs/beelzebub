@@ -1,0 +1,26 @@
+---
+title: Referencia de la CLI
+description: Comandos y flags para ejecutar, validar, inspeccionar y ampliar Beelzebub.
+---
+
+Todos los subcomandos heredan los flags globales, que pueden aparecer antes o después del comando:
+
+```text
+-c, --conf-core       core YAML path (default ./configurations/beelzebub.yaml)
+-s, --conf-services   service directory (default ./configurations/services/)
+-l, --log-level       debug, info, warn, error, fatal, or panic (default info)
+```
+
+| Comando | Argumentos y flags | Comportamiento |
+| --- | --- | --- |
+| `beelzebub run` | `-m, --mem-limit-mib` (valor predeterminado `100`; `-1` lo deshabilita) | Valida, construye e inicia todos los servicios configurados; se detiene de forma ordenada con SIGINT/SIGTERM |
+| `beelzebub validate` | sin flags locales | Analiza los esquemas y las reglas de procedimiento sin abrir listeners; las advertencias no cambian el código de salida |
+| `beelzebub version` | sin flags locales | Muestra la versión, el commit, la fecha de compilación, la versión de Go y el sistema operativo y la arquitectura |
+| `beelzebub plugin list` | sin flags locales | Compara los plugins fijados con los plugins compilados en el binario |
+| `beelzebub plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | Instala un repositorio y lo declara, o instala todas las declaraciones cuando no se indica ningún enlace |
+| `beelzebub plugin update [name]` | `--token` | Vuelve a descargar uno o todos los plugins declarados, actualiza las versiones fijadas y recompila |
+| `beelzebub plugin remove <name>` | alias `uninstall`, `rm` | Elimina la declaración y el código fuente instalado y, después, recompila |
+
+`--token` sobrescribe `BEELZEBUB_GITHUB_TOKEN`. La instalación y la actualización de plugins recompilan el binario local, salvo que la instalación use `--no-build`.
+
+Ejecuta `beelzebub --help` y el `--help` de cada subcomando para ver el texto exacto generado por el binario.

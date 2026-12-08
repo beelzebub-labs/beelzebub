@@ -1,0 +1,22 @@
+---
+title: オブザーバビリティ
+description: 機微なデータの管理を損なうことなく、インタラクション、ランタイムの健全性、イベント配信を監視します。
+---
+
+Prometheus はデフォルトで無効になっています。`core.prometheus.enabled` が `false` または省略されている場合、`path` と `port` が設定されていても、ランタイムはメトリクス用の HTTP サーバーを起動せず、メトリクス用のポートもバインドしません。既存の設定では、アップグレード後にメトリクスを明示的に有効にする必要があります。
+
+設定された `path` と `port` で待ち受けるには、`core.prometheus.enabled: true` または `BEELZEBUB_PROMETHEUS_ENABLED=true` を設定します。有効にする場合は両方のフィールドが必須で、リポジトリの設定では `/metrics` と `:2112` が指定されています。環境変数の値は YAML を上書きするため、`BEELZEBUB_PROMETHEUS_ENABLED=false` を指定すると、YAML で有効にしたリスナーも無効になります。
+
+```yaml
+core:
+  prometheus:
+    enabled: true
+    path: "/metrics"
+    port: ":2112"
+```
+
+デフォルトの Docker Compose ファイルはメトリクス用のポートを公開しません。ブリッジネットワークでホストからスクレイプするには、メトリクスを有効にし、`beelzebub` サービスの `ports` に `"127.0.0.1:2112:2112"` を追加してから、コンテナを再作成してください。ホストネットワークの場合は、ランタイムのフラグがリスナーを直接制御します。Helm チャートも `beelzebubCoreConfigs` でデフォルトが `enabled: false` になっています。
+
+カウンターは `beelzebub_events_total`、`beelzebub_ssh_events_total`、`beelzebub_http_events_total`、`beelzebub_tcp_events_total`、`beelzebub_telnet_events_total`、`beelzebub_mcp_events_total` です。
+
+RabbitMQ トレーシングを有効にすると、JSON イベントが `event` キューにパブリッシュされます。TLS、認証、キューの権限、保持期間の制御、専用の vhost を使用してください。ログとイベントには、認証情報、ヘッダー、リクエストボディ、コマンド、環境に関するデータが含まれる可能性があります。アクセスを制限し、下流でマスキングを行ってください。

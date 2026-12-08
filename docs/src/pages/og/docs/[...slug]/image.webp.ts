@@ -3,9 +3,12 @@ import { createElement } from 'react';
 import { ImageResponse } from 'takumi-js/response';
 import { generate as DefaultImage } from 'fumadocs-ui/og/takumi';
 import { source } from '@/lib/source';
+import { defaultLanguage } from '@/lib/i18n';
+
+// Open Graph images are rendered once, from the English page, and shared by every language.
 
 export function getStaticPaths() {
-  return source.getPages().map((page) => ({
+  return source.getPages(defaultLanguage).map((page) => ({
     params: { slug: page.slugs.length > 0 ? page.slugs.join('/') : undefined },
   }));
 }

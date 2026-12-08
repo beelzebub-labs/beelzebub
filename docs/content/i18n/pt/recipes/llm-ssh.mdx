@@ -1,0 +1,12 @@
+---
+title: SSH com LLM
+description: Crie um decoy SSH com estado mantendo as credenciais do provedor fora do repositório.
+---
+
+Use o serviço `examples/ssh-llm.yaml` e exporte `OPEN_AI_SECRET_KEY` apenas no ambiente do runtime. Defina um deadline finito, uma regex de senha explícita para credenciais sintéticas e prompts de validação de entrada/saída. Comece em um laboratório isolado e inspecione os eventos de sessão emitidos.
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

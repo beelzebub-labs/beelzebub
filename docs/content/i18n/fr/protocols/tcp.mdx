@@ -1,0 +1,32 @@
+---
+title: Déception TCP
+description: Émulez des services TCP texte et binaires avec une correspondance sûre au niveau des octets, des réponses à états et des plugins facultatifs.
+---
+
+Les services TCP peuvent modéliser un protocole orienté ligne comme Redis ou un protocole binaire à trames comme MQTT, LDAP, SMB, RDP, MSSQL ou VNC. Utilisez `banner` pour les octets envoyés immédiatement après la connexion et des `commands` ordonnées pour la correspondance des requêtes. La première expression régulière correspondante l'emporte.
+
+## Choisir un mode TCP [#choose-a-tcp-mode]
+
+| Mode | Configuration | Quand l'utiliser |
+| --- | --- | --- |
+| Texte | Omettez `wireEncoding` et, en général, `framing` | Les requêtes sont en UTF-8 ou en ASCII et les frontières des commandes sont faciles à reconnaître |
+| Binaire | Définissez `wireEncoding: latin1` et configurez `framing` | Chaque octet doit survivre à la correspondance et les réponses doivent être écrites octet pour octet |
+
+Sans framing, le lecteur accumule les octets jusqu'à ce qu'une commande corresponde. C'est pratique pour les services texte, mais un `Read` TCP n'est pas une frontière de message applicatif. Les services binaires doivent toujours déclarer un framing afin que les requêtes fragmentées ne soient pas traitées prématurément et que les messages en pipeline ne soient pas fusionnés.
+
+## Comportement des requêtes et des réponses [#request-and-response-behavior]
+
+- Les `commands` sont évaluées de haut en bas ; placez les signatures spécifiques avant les expressions catch-all.
+- Les handlers statiques utilisent l'encodage wire du service. Avec `latin1`, les valeurs YAML `\xHH` sont reconverties en leurs octets d'origine.
+- `fallbackCommand` traite les entrées orientées texte sans correspondance. Pour les machines à états binaires à trames, des handlers explicites rendent l'état et les preuves plus lisibles.
+- `closeAfter` écrit la réponse puis met fin à la connexion.
+- Les données de requête qui ne sont pas de l'UTF-8 valide sont conservées dans le champ `CommandRaw` de l'événement de tracer sous forme d'échappements `\xNN` réversibles.
+- `maxHistory` borne le contexte conversationnel stocké par service et par source ; `0` utilise la valeur par défaut du runtime, soit 20 entrées.
+
+TCP ne dispose ni des méthodes HTTP ni du modèle d'outils MCP. Testez chaque service avec un client réel et avec des entrées aussi bien fragmentées qu'en pipeline.
+
+<Cards>
+  <Card title="Construire un service TCP texte" href="/recipes/tcp-service" />
+  <Card title="Configurer le TCP binaire" href="/protocols/binary-tcp" />
+  <Card title="Capturer des preuves d'authentification VNC" href="/recipes/vnc-credential-capture" />
+</Cards>

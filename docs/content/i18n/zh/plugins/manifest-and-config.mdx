@@ -1,0 +1,8 @@
+---
+title: 插件清单与配置
+description: 让外部扩展可复现的包元数据和按插件划分的 YAML。
+---
+
+每个外部插件仓库都附带一份 `plugins.yaml`，其中包含 `name`、`version`、`module`、`entrypoint`、可选的 `description`、`author`、`min-core-version` 以及依赖元数据。`module` 必须与 `go.mod` 一致，`entrypoint` 必须包含调用 `plugin.Register` 的包。
+
+可选的运行时设置可以放在 `configurations/plugins/<name>.yaml` 下。在 Docker 模式中，安装脚本会用插件自带的配置文件进行初始化，但不会覆盖运维人员已有的文件。请将凭据保存在环境变量或编排系统的密钥存储中。

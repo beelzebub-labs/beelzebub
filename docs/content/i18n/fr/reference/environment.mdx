@@ -1,0 +1,33 @@
+---
+title: Variables d'environnement
+description: Remplacez les paramètres core et fournissez les secrets de déploiement sans modifier le YAML.
+---
+
+Les valeurs d'environnement non vides du runtime remplacent le YAML core. Les valeurs booléennes suivent la syntaxe booléenne acceptée par Go, notamment `true`/`false`, `1`/`0` et `t`/`f`, avec les variantes de casse acceptées. Un booléen invalide interrompt le chargement de la configuration.
+
+| Variable | Type | Signification |
+| --- | --- | --- |
+| `BEELZEBUB_LOGGING_DEBUG` | booléen | Active la journalisation de débogage |
+| `BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER` | booléen | Inclut les informations sur l'appelant |
+| `BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP` | booléen | Désactive les horodatages des logs |
+| `BEELZEBUB_LOGGING_LOGS_PATH` | chaîne | Répertoire des logs |
+| `BEELZEBUB_RABBITMQ_ENABLED` | booléen | Active le tracing RabbitMQ |
+| `BEELZEBUB_RABBITMQ_URI` | chaîne | URI de connexion AMQP |
+| `BEELZEBUB_PROMETHEUS_ENABLED` | booléen | Active le listener de métriques (par défaut `false`) ; remplace `core.prometheus.enabled` |
+| `BEELZEBUB_PROMETHEUS_PATH` | chaîne | Chemin HTTP des métriques ; n'active pas le listener |
+| `BEELZEBUB_PROMETHEUS_PORT` | chaîne | Adresse d'écoute des métriques, par exemple `:2112` |
+| `BEELZEBUB_CLOUD_ENABLED` | booléen | Active la remontée Cloud facultative |
+| `BEELZEBUB_CLOUD_URI` | chaîne | Endpoint Cloud |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | chaîne secrète | Identifiant Cloud |
+| `BEELZEBUB_SERVICES_CONFIG` | tableau JSON | Remplace le chargement du répertoire des services par des objets de service en ligne |
+| `OPEN_AI_SECRET_KEY` | chaîne secrète | Identifiant OpenAI utilisé par l'intégration LLM |
+| `BEELZEBUB_GITHUB_TOKEN` | chaîne secrète | Identifiant d'accès aux dépôts GitHub privés pour les commandes de plugin et l'installateur |
+| `NO_COLOR` | indicateur de présence | Désactive la sortie colorée de la CLI |
+
+`BEELZEBUB_SERVICES_CONFIG` a la priorité sur `--conf-services`. Il doit s'agir d'un tableau JSON, qui utilise les mêmes noms de champs que le YAML de service et est validé par le même schéma et les mêmes contrôles procéduraux.
+
+## Variables réservées à l'installateur [#installer-only-variables]
+
+Le script d'installation accepte également `BEELZEBUB_INSTALL_REF` pour sélectionner un tag, une branche ou un commit Git, et `BEELZEBUB_INSTALL_DIR` pour choisir le répertoire de clonage. L'URI et le jeton Cloud ainsi que le jeton GitHub peuvent aussi préremplir les invites de l'installateur. Ces variables pilotent l'installation et ne remplacent pas le YAML core.
+
+Ne commitez jamais de valeurs contenant des identifiants. Utilisez le gestionnaire de secrets de votre orchestrateur et restreignez la rétention des logs, des files de messages et du Cloud.

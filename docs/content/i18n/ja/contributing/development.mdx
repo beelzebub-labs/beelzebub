@@ -1,0 +1,13 @@
+---
+title: 開発ワークフロー
+description: Beelzebub への変更をローカルでビルド、テスト、検証、レビューします。
+---
+
+```bash
+go test ./...
+go vet ./...
+make validate-specs
+make validate-all
+```
+
+インテグレーションテストには Docker が必要で、`integration_test/docker-compose.yml` を使用します。プロトコルの挙動は的を絞ったテストでカバーし続け、設定を変更するときはサンプルとスキーマも更新し、プルリクエストにはセキュリティへの影響と取得データに関する考慮事項を記載してください。

@@ -1,0 +1,17 @@
+---
+title: Statisches Hosting
+description: Die generierte Website ohne Astro-Server-Adapter auf einem beliebigen statischen Host veröffentlichen.
+---
+
+Bauen Sie das bereitstellbare Artefakt:
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+SITE_URL=https://docs.beelzebub.ai pnpm build
+```
+
+Laden Sie den Inhalt von `docs/dist/` auf Ihren statischen Host hoch. Konfigurieren Sie Anfragen mit sauberen URLs wie `/getting-started/quick-start` so, dass die `index.html` des jeweiligen Verzeichnisses ausgeliefert wird, behalten Sie die generierte `404.html` bei und liefern Sie `sitemap-index.xml`, `llms.txt`, Schemas und Beispiele als gewöhnliche statische Dateien aus.
+
+Das Artefakt ist anbieterneutral: Es benötigt zur Laufzeit weder Node.js noch einen API-Server oder eine Datenbank. Setzen Sie `SITE_URL` zur Build-Zeit für Vorschau-Domains und bauen Sie anschließend für die kanonische Domain neu, damit die URLs in Sitemap und Metadaten stimmen.

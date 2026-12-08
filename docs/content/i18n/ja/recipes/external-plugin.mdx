@@ -1,0 +1,14 @@
+---
+title: 外部プラグイン
+description: hello-demon ブループリントをインストールし、ルートに接続して、コンパイルされた拡張機能を確認します。
+---
+
+このレシピでは、メンテナンスされている [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) を使ってインストールの流れを確認します。先にこれを独自の拡張機能に仕上げたい場合は、[Plugin Blueprint から始める](/plugins/blueprint)に従ってください。
+
+```bash
+beelzebub plugin install https://github.com/beelzebub-labs/beelzebub-plugin-blueprint --no-build
+beelzebub plugin list
+make build
+```
+
+`plugin: "hello-demon"` を指定したルートを追加し、キャッチオールより前に配置し、ランタイムを再起動して、そのルートにリクエストを送信します。サードパーティの拡張機能を使用する前には、プラグインのリポジトリとロックファイルを必ず確認してください。

@@ -1,0 +1,118 @@
+---
+title: 바이너리 TCP 프레임워크
+description: 애플리케이션 메시지를 프레이밍하고, 바이트를 보존하고, 프로토콜 상태를 전환하고, TLS로 업그레이드하고, wire plugin으로 교환을 확장합니다.
+---
+
+바이너리 프로토콜에서는 개별 TCP 읽기를 완전한 요청으로 안전하게 취급할 수 없습니다. Beelzebub의 TCP 프레임워크는 먼저 크기가 제한된 애플리케이션 프레임 하나를 재조립한 다음, 바이트를 보존하는 명령 매칭과 응답 생성을 수행합니다. 현재 프레임을 넘어 읽은 바이트는 다음 교환을 위해 보관합니다.
+
+<BinaryTcpFlow />
+
+## 명시적 프레이밍으로 시작하기 [#start-with-explicit-framing]
+
+`wireEncoding: latin1`을 설정하면 각 바이트가 정규식 코드 포인트 하나에 매핑되고, 핸들러의 각 코드 포인트가 다시 바이트 하나로 매핑됩니다. 이 모드에서는 부분적인 TCP 세그먼트가 명령 핸들러에 도달하지 않도록 `framing`이 필수입니다.
+
+```yaml
+wireEncoding: "latin1"
+framing:
+  mode: "length-prefix"
+  lengthOffset: 2
+  lengthSize: 2
+  headerSize: 8
+  bigEndian: true
+  lengthIncludesHeader: true
+```
+
+모든 프레이밍 모드는 잘못된 형식이거나 과도하게 큰 프레임을 거부하며, 애플리케이션 메시지 하나의 크기를 1 MiB로 제한합니다.
+
+| 모드 | 필수 필드 | 길이의 의미 | 일반적인 용도 |
+| --- | --- | --- | --- |
+| `length-prefix` | `lengthOffset`, `lengthSize`, `headerSize` | 고정 폭 정수. 바이트 순서는 `bigEndian`을 따르며, `lengthIncludesHeader`는 `headerSize`를 더할지 여부를 제어합니다 | TDS/MSSQL, TPKT/RDP, NetBIOS 세션 프레이밍 |
+| `varint-length-prefix` | `lengthOffset`, `maxLengthBytes` | varint 뒤에 오는 페이로드 길이를 담은 부호 없는 base-128 리틀 엔디언 값 | MQTT Remaining Length |
+| `ber` | 없음 | 확정 길이(definite-length)의 최상위 BER TLV 하나 | LDAP |
+| `fixed` | `fixedSize` | 정확히 설정된 바이트 수 | RFB/VNC와 같은 고정 크기 핸드셰이크 단계 |
+
+`lengthSize`는 1–8바이트입니다. `maxLengthBytes`도 1–8입니다. BER 부정 길이(indefinite length)는 거부됩니다. 구조적 제한은 [TCP 스키마](/schemas/runtime-tcp.schema.json)를 참고하세요.
+
+## 상태를 유지하는 핸드셰이크 모델링하기 [#model-stateful-handshakes]
+
+매칭된 명령은 다음 단계를 위해 리더의 프레이밍을 교체할 수 있습니다. `nextFraming`은 이미 버퍼링된 파이프라인 바이트를 유지하는데, 이는 클라이언트가 연속된 핸드셰이크 메시지를 한 번의 네트워크 쓰기로 보낼 때 중요합니다.
+
+```yaml
+framing:
+  mode: "fixed"
+  fixedSize: 12
+commands:
+  - name: "protocol_version"
+    regex: "^RFB 003\\.008\\n$"
+    handler: "\x01\x02"
+    nextFraming:
+      mode: "fixed"
+      fixedSize: 1
+```
+
+wire plugin이 핸드셰이크 단계를 구분해야 할 때는 안정적인 명령 `name` 값을 사용하세요. 첫 번째로 매칭된 항목이 선택되므로 명령은 가장 좁은 범위에서 가장 넓은 범위 순으로 정렬하세요.
+
+## 동적 바이너리 응답 생성하기 [#generate-dynamic-binary-responses]
+
+정적 핸들러는 `patches`를 선언할 수 있습니다. runtime은 wire plugin이 실행되기 전에 지원되는 범용 패치를 적용합니다.
+
+| 패치 | 필드 | 결과 |
+| --- | --- | --- |
+| `random` | `offset`, 양수 `length` | 선택된 범위를 암호학적으로 안전한 난수 바이트로 교체합니다 |
+| `filetime` | `offset` | 선택된 범위를 현재 UTC 시각의 8바이트 리틀 엔디언 Windows FILETIME으로 교체합니다 |
+
+```yaml
+handler: "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+patches:
+  - type: "random"
+    offset: 0
+    length: 16
+```
+
+범위를 벗어난 범용 패치는 건너뛰고 로그에 기록됩니다. 알 수 없는 패치 유형은 설정된 wire plugin이 해석할 수 있도록 변경 없이 그대로 둡니다. `CommandPlugin`이 바이너리 데이터를 생성하는 경우 `binaryOutput: true`를 설정하세요. 그러면 문자열 출력이 Latin-1을 통해 매핑되고 범용 패치가 적용됩니다. 일반적인 command plugin 출력은 UTF-8로 유지됩니다.
+
+## 연결을 TLS로 업그레이드하기 [#upgrade-a-connection-to-tls]
+
+프로토콜 주도의 TLS 핸드셰이크에 앞서는 평문 명령에 `tlsUpgrade: true`를 설정하세요. 응답이 먼저 기록된 다음, Beelzebub이 TLS 1.2 이상의 서버 핸드셰이크를 수행합니다.
+
+```yaml
+- name: "start_tls"
+  regex: "..."
+  handler: "..."
+  tlsUpgrade: true
+  tlsFraming:
+    mode: "ber"
+```
+
+`tlsFraming`은 업그레이드가 성공한 후에 활성화됩니다. `nextFraming`과 `tlsUpgrade`를 함께 사용하지 말고, 암호화된 단계에는 `tlsFraming`을 사용하세요. 운영자가 관리하는 인증서를 제시하려면 `tlsCertPath`와 `tlsKeyPath`를 모두 설정하세요. 둘 다 설정되지 않은 경우 runtime은 `serverName`을 식별 정보로 사용하는 임시 자체 서명 P-256 인증서를 생성합니다.
+
+업그레이드 명령 이후에 버퍼링된 평문 바이트는 TLS 파싱 전에 의도적으로 폐기됩니다. 핸드셰이크가 실패하면 연결이 닫힙니다.
+
+## 와이어 수준 동작 추가하기 [#add-wire-level-behavior]
+
+`wirePlugins`는 하나의 TCP 서비스에 대해 등록된 `WirePlugin` 구현을 선언 순서대로 활성화합니다.
+
+```yaml
+wirePlugins:
+  - "vnc"
+```
+
+각 plugin은 정확한 요청 바이트와 현재 응답 바이트, 명령 및 서비스 스냅샷, 이전 히스토리, 클라이언트 데이터, 연결 ID, 이벤트 메타데이터를 전달받습니다. plugin은 `Response`, `CommandOutput`, `Metadata`를 교체할 수 있습니다. 그 밖의 필드는 계약상 읽기 전용입니다. 변경 사항은 훅이 `nil`을 반환할 때만 커밋되며, 오류와 패닉은 격리되므로 뒤이어 설정된 wire plugin은 계속 실행될 수 있습니다.
+
+wire 훅은 서로 다른 연결에서 동시에 실행될 수 있습니다. 연결별 상태를 유지하는 구현은 `ConnID`를 키로 사용하고, 공유 상태를 동기화하고, `WireSessionCloser`를 구현하며, 연결이 종료되면 신속하게 반환해야 합니다. [plugin 작성하기](/plugins/authoring#implement-a-wire-plugin)를 참고하세요.
+
+## 증거 이해하기 [#understand-the-evidence]
+
+매칭된 모든 교환은 `Command`, `CommandOutput`, `Handler`, 그리고 공유 연결 ID를 내보냅니다. 요청이 유효한 UTF-8이 아닌 경우 `CommandRaw`에는 정확한 바이트를 복원 가능하게 이스케이프한 표현이 담깁니다. wire plugin은 `Metadata`에 프로토콜별 값을 추가할 수 있으며, 내장 VNC plugin은 인증 시도가 완료된 후 `vnc_challenge`, `vnc_response`, `vnc_john`을 기록합니다.
+
+수집된 인증 자료는 민감 정보로 취급하세요. 테스트에는 가상의 자격 증명을 사용하고, 이벤트 전달 대상을 제한하며, [프로덕션 안전](/operations/production-safety)을 따르세요.
+
+## 관리형 예제 사용하기 [#use-maintained-examples]
+
+저장소는 `configurations/services/` 아래에 MSSQL, MQTT, RDP, LDAP, SMB, VNC용으로 검증된 바이너리 설정을 유지 관리합니다. 가장 가까운 프레이밍 모델에서 시작한 다음, 실제 클라이언트 구현을 대상으로 검증하세요.
+
+<Cards>
+  <Card title="VNC 자격 증명 수집 레시피" href="/recipes/vnc-credential-capture" />
+  <Card title="서비스 설정 레퍼런스" href="/reference/configuration#binary-tcp-fields" />
+  <Card title="설정 검증" href="/reference/validation" />
+</Cards>

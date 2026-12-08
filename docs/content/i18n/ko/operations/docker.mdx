@@ -1,0 +1,15 @@
+---
+title: Docker와 Compose
+description: 재현 가능한 컨테이너 기반 배포로 Beelzebub을 운영합니다.
+---
+
+이미지는 두 단계로 빌드되며 최소한의 scratch 이미지에서 실행됩니다. 빌더는 선언된 plugin을 설치하고 하나의 바이너리로 컴파일합니다. Compose는 `configurations/`와 `state/`를 마운트하고 설정된 포트를 게시합니다.
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f beelzebub
+docker compose down
+```
+
+비공개 plugin에 접근하려면 빌드 인수 또는 환경 변수를 사용하세요. 프로덕션에서 사용하기 전에 포트 게시, 재시작 정책, 볼륨, 호스트 네트워킹을 검토하세요. 컨테이너 엔트리포인트는 `main run`입니다.

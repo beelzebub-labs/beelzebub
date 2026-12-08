@@ -1,0 +1,8 @@
+---
+title: Tripwire MCP per la prompt injection
+description: Esponi un tool decoy e genera un alert quando un agente lo invoca in modo inatteso.
+---
+
+Usa `examples/mcp-tripwire.yaml`, esponi il servizio solo a un agente di test isolato e chiama l'endpoint Streamable HTTP su `/mcp`. L'handler del tool restituisce un risultato JSON sintetico; il segnale è la sua invocazione, non un'operazione reale.
+
+Non collocare mai tool di produzione, credenziali o accesso di rete dietro il decoy. Registra il nome esatto del tool, i parametri, il client e il timestamp, e genera un alert su questi dati.
