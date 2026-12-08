@@ -1,0 +1,12 @@
+---
+title: Kubernetes와 Helm
+description: 저장소의 Helm 차트로 설정된 Beelzebub 서비스를 배포합니다.
+---
+
+```bash
+helm install beelzebub ./beelzebub-chart --namespace deception --create-namespace
+helm upgrade beelzebub ./beelzebub-chart --namespace deception
+helm uninstall beelzebub --namespace deception
+```
+
+설치 전에 이미지 태그, 서비스 포트, 코어 YAML, 서비스 YAML, 리소스, 보안 컨텍스트, 인그레스 값을 재정의하세요. 차트는 코어 ConfigMap과 서비스 ConfigMap을 파드에 마운트합니다. 클러스터 표준에 따라 프로브, 네트워크 정책, 시크릿 참조, 영속적인 이벤트 저장 대상을 추가하세요.

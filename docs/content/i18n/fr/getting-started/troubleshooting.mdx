@@ -1,0 +1,13 @@
+---
+title: Dépannage
+description: Diagnostiquez les défaillances courantes liées à l'installation, à la configuration, aux ports et aux plugins.
+---
+
+1. Exécutez `beelzebub validate` avant de déboguer un listener. La commande signale les erreurs d'analyse, les erreurs de schéma, les erreurs procédurales et les avertissements de qualité.
+2. Vérifiez les chemins effectifs passés à `--conf-core` et `--conf-services`.
+3. Recherchez les conflits de ports avec `ss -lnt`, `lsof -iTCP` ou les mappages de ports Docker.
+4. Si aucun service ne démarre, vérifiez que le répertoire des services n'est pas vide et que `BEELZEBUB_SERVICES_CONFIG` ne le remplace pas.
+5. Pour les services LLM, vérifiez le fournisseur, le modèle, l'endpoint et `OPEN_AI_SECRET_KEY` ; ne commitez jamais une clé dans du YAML.
+6. Pour les plugins, exécutez `beelzebub plugin list`, inspectez `configurations/lockfile.yaml` et recompilez après toute installation, mise à jour ou suppression.
+
+Consultez la [validation](../../reference/validation), les [plugins](../../plugins/management) et la [sécurité en production](../../operations/production-safety) pour des vérifications plus approfondies.

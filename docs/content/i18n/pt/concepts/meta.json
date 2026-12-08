@@ -1,0 +1,4 @@
+{
+  "title": "Conceitos",
+  "pages": ["architecture", "configuration-model", "events-and-observability", "llm-and-mcp"]
+}

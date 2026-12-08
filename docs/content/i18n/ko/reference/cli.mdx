@@ -1,0 +1,26 @@
+---
+title: CLI 레퍼런스
+description: Beelzebub을 실행, 검증, 점검, 확장하기 위한 명령과 플래그입니다.
+---
+
+전역 플래그는 모든 하위 명령에 상속되며 명령의 앞이나 뒤 어디에나 올 수 있습니다.
+
+```text
+-c, --conf-core       core YAML path (default ./configurations/beelzebub.yaml)
+-s, --conf-services   service directory (default ./configurations/services/)
+-l, --log-level       debug, info, warn, error, fatal, or panic (default info)
+```
+
+| 명령 | 인수와 플래그 | 동작 |
+| --- | --- | --- |
+| `beelzebub run` | `-m, --mem-limit-mib` (기본값 `100`, `-1`은 비활성화) | 설정된 모든 서비스를 검증, 빌드, 시작하고 SIGINT/SIGTERM을 받으면 정상적으로 종료합니다 |
+| `beelzebub validate` | 로컬 플래그 없음 | 리스너를 열지 않고 스키마와 절차적 규칙을 파싱합니다. 경고는 종료 상태를 바꾸지 않습니다 |
+| `beelzebub version` | 로컬 플래그 없음 | 버전, 커밋, 빌드 날짜, Go 버전, OS/아키텍처를 출력합니다 |
+| `beelzebub plugin list` | 로컬 플래그 없음 | 고정된 plugin과 바이너리에 컴파일된 plugin을 비교합니다 |
+| `beelzebub plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | 저장소 하나를 설치하고 선언하거나, 링크가 주어지지 않으면 선언된 모든 항목을 설치합니다 |
+| `beelzebub plugin update [name]` | `--token` | 선언된 plugin 하나 또는 전체를 다시 가져오고, 고정 정보를 업데이트하고, 다시 빌드합니다 |
+| `beelzebub plugin remove <name>` | 별칭 `uninstall`, `rm` | 선언과 설치된 소스를 제거한 다음 다시 빌드합니다 |
+
+`--token`은 `BEELZEBUB_GITHUB_TOKEN`을 재정의합니다. plugin 설치와 업데이트는 설치 시 `--no-build`를 사용하지 않는 한 로컬 바이너리를 다시 빌드합니다.
+
+바이너리가 생성하는 정확한 도움말 텍스트는 `beelzebub --help`와 각 하위 명령의 `--help`를 실행해 확인하세요.

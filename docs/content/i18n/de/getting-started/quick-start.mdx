@@ -1,0 +1,39 @@
+---
+title: Schnellstart
+description: Die Beispiel-Deception-Dienste des Repositorys mit Docker in einem autorisierten Lab starten.
+---
+
+Dieser Weg nutzt den Installer des Repositorys und das eingecheckte Beispiel-Bundle. Go wird auf dem Host nicht benötigt, das Standard-Bundle enthält jedoch privilegierte und nicht privilegierte Listener. Führen Sie es ausschließlich auf einem isolierten Lab-Host aus, auf dem jeder konfigurierte Port autorisiert ist.
+
+## Voraussetzungen [#prerequisites]
+
+- Docker Engine mit Compose v2.
+- Git und eine Shell mit `curl`, wenn Sie das Repository selbst klonen.
+- Ein Lab-Host oder -Netzwerk, in dem Sie berechtigt sind, einen Decoy zu betreiben.
+
+## Ausführen [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+Der Installer baut das Image, startet den Compose-Dienst und bindet `configurations/` in den Container ein. Unter Linux verwendet er gegebenenfalls Host-Networking, damit der Sensor die Schnittstellen des Hosts beobachten kann. Unter Docker Desktop veröffentlicht er die Compose-Ports und meldet Ports, die bereits belegt sind.
+
+Das Standard-Bundle des Repositorys enthält viele Beispiele. Um nur einen einzelnen nicht privilegierten Listener zu betreiben, ersetzen Sie in einem Wegwerf-Checkout den Inhalt des Dienstverzeichnisses durch die gepflegte `http-lab.yaml` aus [Ihr erster Dienst](../first-service), bevor Sie den Installer aufrufen.
+
+## Überprüfen und untersuchen [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+Prometheus ist standardmäßig deaktiviert, und die Compose-Datei veröffentlicht seinen Port nicht. Um Metriken zu erfassen, folgen Sie der [Einrichtung der Observability](../../operations/observability) und fragen Sie anschließend `http://localhost:2112/metrics` ab.
+
+Stoppen Sie das Lab mit `docker compose down`. Entfernen Sie den erzeugten Container-Zustand erst, nachdem Sie entschieden haben, wie erfasste Events und Logs aufbewahrt werden sollen.
+
+<Callout type="warn" title="Keine echten Zugangsdaten verwenden">
+  Passwörter, Request-Bodys, Header, Umgebungswerte und Befehle können als Events erfasst werden. Verwenden Sie synthetische Daten und isolieren Sie den ausgehenden Netzwerkzugriff, bevor Sie testen.
+</Callout>

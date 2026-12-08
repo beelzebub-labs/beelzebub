@@ -1,0 +1,50 @@
+---
+title: 安装方式
+description: 选择与你的实验环境或生产环境相匹配的部署模式。
+---
+
+## 安装脚本（推荐首次运行时使用） [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+安装脚本也可以通过 `./install.sh` 以交互方式运行。`-y` 会自动确认前置依赖的提示，实现无人值守安装。`--plugin`、`--token`、`--uri`、`--github-token` 和 `--ref` 分别用于配置插件、可选的 Cloud 上报、私有仓库以及检出的 ref。
+
+## 本地 Go 构建 [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+本地模式需要 Go 1.25.9、Git 和 Make。默认示例包含特权端口；请以适当隔离的用户身份运行，或选择一组非特权服务。
+
+## 直接使用 Compose [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+Compose 会在镜像内构建已声明的插件，并挂载 `configurations/` 和 `state/`。对于私有插件源，请通过构建环境传入 `BEELZEBUB_GITHUB_TOKEN`。
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+在暴露服务之前，请检查并覆盖 chart 的 values。该 chart 会将一份核心配置和一份服务配置挂载到 pod 中；其服务端口必须与已配置的服务地址一致。
+
+## 升级 [#upgrades]
+
+在受控环境中，请锁定 Git 检出版本、Docker 镜像标签、Helm 镜像标签和插件 ref。在将流量切换到新的运行时之前，请运行 `beelzebub validate` 并进行冒烟测试。
+
+## Beelzebub 运行时之外 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

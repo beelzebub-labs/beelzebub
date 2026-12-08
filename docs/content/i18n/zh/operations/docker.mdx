@@ -1,0 +1,15 @@
+---
+title: Docker 与 Compose
+description: 以可复现的容器化部署方式运行 Beelzebub。
+---
+
+镜像分两个阶段构建，并基于最小化的 scratch 镜像运行。构建阶段会安装已声明的插件并编译出单个二进制文件；Compose 会挂载 `configurations/` 和 `state/`，并发布已配置的端口。
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f beelzebub
+docker compose down
+```
+
+访问私有插件时，请使用构建参数或环境变量。投入生产之前，请检查端口发布、重启策略、卷和主机网络配置。容器的入口点是 `main run`。

@@ -1,0 +1,116 @@
+---
+title: Configuration des services
+description: Référence des champs YAML core et par service dans la version d'API v1.
+---
+
+Beelzebub lit un fichier YAML core, puis soit un répertoire de fichiers YAML de service, soit le tableau JSON `BEELZEBUB_SERVICES_CONFIG`. Les clés de service inconnues sont rejetées. Les variables d'environnement remplacent les valeurs core non vides après l'analyse du YAML.
+
+## Configuration core [#core-configuration]
+
+Tous les paramètres core sont imbriqués sous `core`.
+
+| Chemin YAML | Type | Valeur par défaut du dépôt | Rôle |
+| --- | --- | --- | --- |
+| `logging.debug` | booléen | `false` | Active la journalisation du runtime au niveau debug |
+| `logging.debugReportCaller` | booléen | `false` | Ajoute l'appelant (emplacement dans le code source) aux enregistrements de log |
+| `logging.logDisableTimestamp` | booléen | `true` | Supprime les horodatages de la sortie des logs |
+| `logging.logsPath` | chaîne | `./logs` | Répertoire des fichiers de log |
+| `tracings.rabbit-mq.enabled` | booléen | `false` | Publie les événements de tracing vers RabbitMQ |
+| `tracings.rabbit-mq.uri` | chaîne | vide | URI de connexion AMQP |
+| `prometheus.enabled` | booléen | `false` | Démarre le listener de métriques ; s'il vaut false ou est omis, aucun port de métriques n'est ouvert |
+| `prometheus.path` | chaîne | `/metrics` | Chemin HTTP des métriques lorsqu'elles sont activées |
+| `prometheus.port` | chaîne | `:2112` | Adresse d'écoute des métriques |
+| `beelzebub-cloud.enabled` | booléen | `false` | Active la remontée vers Beelzebub Cloud |
+| `beelzebub-cloud.uri` | chaîne | vide | Endpoint Cloud |
+| `beelzebub-cloud.auth-token` | chaîne | vide | Identifiant Cloud ; préférez un secret fourni par l'environnement |
+
+## Champs de service [#service-fields]
+
+| Champ | Type | Obligatoire | Remarques |
+| --- | --- | --- | --- |
+| `apiVersion` | chaîne | oui | Doit valoir `v1` |
+| `protocol` | chaîne | oui | `http`, `ssh`, `tcp`, `telnet` ou `mcp` |
+| `address` | chaîne | oui | `host:port`, `:port`, IPv6 entre crochets ou chemin de socket Unix |
+| `description` | chaîne | non | Libellé du service lisible par un humain |
+| `commands` | tableau de commandes | selon le protocole | Règles de correspondance ordonnées ; 1 000 au maximum |
+| `fallbackCommand` | commande | non | Réponse aux entrées sans correspondance |
+| `tools` | tableau d'outils | MCP uniquement | Définitions des outils MCP ; 1 000 au maximum |
+| `serverName` | chaîne | non | Nom d'hôte ou nom de produit exposé aux clients |
+| `serverVersion` | chaîne | non | Bannière ou chaîne de version du protocole |
+| `banner` | chaîne | non | Données TCP initiales ou contenu d'accueil HTTP |
+| `deadlineTimeoutSeconds` | entier | non | Échéance de connexion pour SSH, TCP et Telnet ; la sémantique de zéro diffère selon le protocole |
+| `maxHistory` | entier | non | Entrées d'historique TCP conservées par service et par source ; `0` utilise 20 ; 1 000 au maximum |
+| `wireEncoding` | chaîne | TCP uniquement | `utf8` ou `latin1` ; Latin-1 fait correspondre un point de code à un octet et requiert un framing |
+| `framing` | objet framing | TCP binaire | Frontière initiale des messages applicatifs pour le flux TCP |
+| `wirePlugins` | tableau de chaînes | TCP uniquement | Jusqu'à 32 noms de plugins wire enregistrés, exécutés dans l'ordre de déclaration |
+| `passwordRegex` | chaîne | SSH/Telnet | Expression régulière Go utilisée pour accepter les identifiants |
+| `trustedProxies` | tableau de chaînes | non | IP ou CIDR de proxys HTTP autorisés à fournir des adresses transférées |
+| `tlsCertPath` | chaîne | par paire | Chemin du certificat ; requiert `tlsKeyPath` |
+| `tlsKeyPath` | chaîne | par paire | Chemin de la clé privée ; requiert `tlsCertPath` |
+| `plugin` | objet | selon le plugin | Paramètres partagés de LLM, de validation et de limitation de débit |
+
+## Commandes et fallbacks [#commands-and-fallbacks]
+
+Les commandes utilisent `regex` pour faire correspondre l'entrée et peuvent renvoyer un `handler` statique ou invoquer un `plugin` nommé. La première commande correspondante l'emporte.
+
+| Champ | Type | Rôle |
+| --- | --- | --- |
+| `regex` | chaîne | Expression régulière Go ; obligatoire pour les entrées de `commands` |
+| `handler` | chaîne | Corps de réponse statique |
+| `plugin` | chaîne | Nom d'un plugin intégré ou compilé |
+| `name` | chaîne | Nom d'affichage facultatif |
+| `methods` | tableau de chaînes | Méthodes HTTP ; les doublons et les valeurs vides sont rejetés |
+| `headers` | tableau de chaînes | En-têtes de réponse HTTP au format `Name: value` |
+| `statusCode` | entier | Statut HTTP de 100 à 599 |
+| `closeAfter` | booléen | TCP : ferme la connexion après l'écriture de cette réponse |
+| `tlsUpgrade` | booléen | TCP : effectue une bascule TLS côté serveur après l'écriture de cette réponse |
+| `tlsFraming` | objet framing | TCP : framing à utiliser après une bascule TLS réussie ; requiert `tlsUpgrade` |
+| `nextFraming` | objet framing | TCP : remplace le framing après cet échange tout en conservant les octets en pipeline |
+| `binaryOutput` | booléen | La sortie d'un plugin de commande TCP est convertie en octets bruts via Latin-1 |
+| `patches` | tableau de patchs | Transformations de la réponse TCP appliquées avant les plugins wire |
+
+`fallbackCommand` a la même structure, mais sa regex est facultative, car il est sélectionné lorsqu'aucune commande précédente ne correspond. Une commande sans handler ni plugin est acceptée avec un avertissement de qualité.
+
+## Champs TCP binaires [#binary-tcp-fields]
+
+Le framing opère sur le flux d'octets TCP avant la correspondance par regex. Une trame est limitée à 1 MiB.
+
+| Champ de framing | Type | Utilisé par | Signification |
+| --- | --- | --- | --- |
+| `mode` | chaîne | tous | `length-prefix` (également la valeur par défaut lorsque le champ est vide), `varint-length-prefix`, `ber` ou `fixed` |
+| `lengthOffset` | entier | modes à longueur | Décalage en octets, à partir de zéro, du champ de longueur |
+| `lengthSize` | entier | `length-prefix` | Largeur fixe du champ de longueur, de 1 à 8 octets |
+| `headerSize` | entier | `length-prefix` | Octets ajoutés lorsque la longueur encodée exclut l'en-tête |
+| `bigEndian` | booléen | `length-prefix` | Lit la longueur de largeur fixe en big-endian plutôt qu'en little-endian |
+| `lengthIncludesHeader` | booléen | `length-prefix` | Traite la valeur encodée comme la taille totale de la trame |
+| `fixedSize` | entier | `fixed` | Taille exacte de la trame, de 1 octet à 1 MiB |
+| `maxLengthBytes` | entier | `varint-length-prefix` | Largeur maximale du champ de longueur en base 128, de 1 à 8 octets |
+
+`ber` lit un TLV de premier niveau à longueur définie et rejette les longueurs indéfinies. `varint-length-prefix` traite les octets précédant `lengthOffset` ainsi que le varint complet comme l'en-tête ; la valeur décodée est la longueur de la charge utile qui suit.
+
+Les patchs génériques prennent en charge `random`, qui requiert `offset` et un `length` positif, et `filetime`, qui écrit à `offset` un FILETIME Windows de 8 octets en little-endian. Les types de patch inconnus peuvent être interprétés par un `WirePlugin` configuré.
+
+Consultez le [framework TCP binaire](/protocols/binary-tcp) pour l'ordre d'exécution, les transitions, le comportement TLS et des exemples complets.
+
+## Outils MCP [#mcp-tools]
+
+Les outils MCP requièrent un `name` non vide. Ils peuvent inclure `description`, un `handler` statique et `params`, où chaque paramètre requiert un `name` non vide et peut comporter une description. Les `annotations` facultatives prennent en charge `title`, `readOnlyHint`, `destructiveHint`, `idempotentHint` et `openWorldHint`. MCP exige des outils et interdit les commandes ; les autres protocoles interdisent les outils.
+
+## Paramètres de plugin [#plugin-settings]
+
+| Champ | Type | Remarques |
+| --- | --- | --- |
+| `llmProvider` | chaîne | `openai` ou `ollama` ; obligatoire avec une commande LLM |
+| `llmModel` | chaîne | Nom de modèle non vide, obligatoire avec une commande LLM |
+| `host` | chaîne | Endpoint du fournisseur, couramment utilisé pour Ollama |
+| `prompt` | chaîne | Comportement système des réponses générées |
+| `openAISecretKey` | chaîne | Champ de compatibilité ; utilisez plutôt `OPEN_AI_SECRET_KEY` |
+| `inputValidationEnabled` / `outputValidationEnabled` | booléen | Active le contrôle de sécurité LLM correspondant |
+| `inputValidationPrompt` / `outputValidationPrompt` | chaîne | Prompt utilisé par le contrôle de sécurité correspondant |
+| `rateLimitEnabled` | booléen | Active la limitation des requêtes par client |
+| `rateLimitRequests` | entier | Doit être supérieur à zéro lorsque la limitation est activée |
+| `rateLimitWindowSeconds` | entier | Doit être supérieur à zéro lorsque la limitation est activée |
+
+`LLMHoneypot` requiert le fournisseur et le modèle LLM. `MazeHoneypot` est réservé à HTTP.
+
+Les contrats structurels faisant autorité sont disponibles sous forme de [schémas du runtime](../schemas), et les règles inter-champs sont décrites dans la [validation de la configuration](../validation).

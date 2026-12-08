@@ -1,0 +1,4 @@
+{
+  "title": "Справочник",
+  "pages": ["configuration", "environment", "cli", "validation", "schemas"]
+}

@@ -1,0 +1,6 @@
+---
+title: 可观测性管道
+description: 在实验环境部署中验证 Prometheus 计数器和 RabbitMQ 事件投递。
+---
+
+使用 `examples/core-observability.yaml` 中的核心设置（其中显式设置了 `core.prometheus.enabled: true`），启动一个服务，请求它一次，然后查询 `/metrics`。在默认的运行时配置中，指标处于禁用状态；关于 Docker 的端口发布，请按照[可观测性配置](../../operations/observability)进行设置。如果启用了 RabbitMQ，请使用最小权限账户消费 `event` 队列，并确认下游的保留和脱敏策略已经生效。

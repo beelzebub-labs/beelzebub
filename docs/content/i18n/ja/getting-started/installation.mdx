@@ -1,0 +1,50 @@
+---
+title: インストール方法
+description: ラボ環境または本番環境に合ったデプロイ方式を選択します。
+---
+
+## インストーラー (初回実行時に推奨) [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+インストーラーは `./install.sh` で対話的に実行することもできます。`-y` を指定すると、前提条件に関するプロンプトに自動で応答します。`--plugin`、`--token`、`--uri`、`--github-token`、`--ref` は、それぞれプラグイン、オプションの Cloud レポート、プライベートリポジトリ、チェックアウトする ref を設定します。
+
+## ローカルでの Go ビルド [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+ローカルモードには Go 1.25.9、Git、Make が必要です。デフォルトのサンプルには特権ポートが含まれるため、適切に隔離されたユーザーで実行するか、非特権ポートのサービス構成を選択してください。
+
+## Compose を直接使う [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+Compose は宣言されたプラグインをイメージ内でビルドし、`configurations/` と `state/` をマウントします。プライベートなプラグインソースを使用する場合は、ビルド環境を通じて `BEELZEBUB_GITHUB_TOKEN` を渡してください。
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+サービスを公開する前に、チャートの値を確認し、必要に応じて上書きしてください。チャートはコア設定 1 つとサービス設定 1 つを Pod にマウントします。チャートのサービスポートは、設定されたサービスのアドレスと一致している必要があります。
+
+## アップグレード [#upgrades]
+
+管理された環境では、Git のチェックアウト、Docker イメージのタグ、Helm のイメージタグ、プラグインの ref を固定してください。新しいランタイムにトラフィックを切り替える前に、`beelzebub validate` とスモークテストを実行します。
+
+## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

@@ -1,0 +1,12 @@
+---
+title: Kubernetes と Helm
+description: リポジトリの Helm チャートを使って、設定済みの Beelzebub サービスをデプロイします。
+---
+
+```bash
+helm install beelzebub ./beelzebub-chart --namespace deception --create-namespace
+helm upgrade beelzebub ./beelzebub-chart --namespace deception
+helm uninstall beelzebub --namespace deception
+```
+
+インストールの前に、イメージタグ、サービスポート、コア YAML、サービス YAML、リソース、セキュリティコンテキスト、Ingress の値を上書きしてください。チャートはコア用の ConfigMap とサービス用の ConfigMap を Pod にマウントします。プローブ、ネットワークポリシー、シークレットの参照、永続的なイベント送信先は、クラスターの標準に従って追加してください。

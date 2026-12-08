@@ -1,0 +1,15 @@
+---
+title: 静的 HTTP デコイ
+description: 順序付きのルート、現実味のあるヘッダー、安全なフォールバックを備えた小さな Web 面を構築します。
+---
+
+`examples/http-lab.yaml` を `configurations/services/` にコピーし、`beelzebub validate` を実行して、ランタイムを起動します。想定どおりのページと、意図的に拒否されるメソッドの両方をテストしてください。キャッチオールは最後に配置し、実際のアプリケーションのコンテンツは使用しないでください。
+
+<ExampleCode name="http-lab.yaml" />
+
+```bash
+curl -i http://localhost:8080/
+curl -i -X POST http://localhost:8080/
+```
+
+ダウンロード可能なサンプルは、CI で HTTP スキーマに対して検証されています。

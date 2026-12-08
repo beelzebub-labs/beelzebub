@@ -1,0 +1,29 @@
+---
+title: 문서화 워크플로
+description: 신뢰할 수 있는 Fumadocs 페이지와 저장소 기반 예제를 작성합니다.
+---
+
+문서 프로젝트는 Node.js 24+와 pnpm 11.15로 실행하세요. `.node-version`과 `packageManager` 필드가 두 툴체인의 릴리스를 고정하며, Corepack으로 pnpm을 로컬에서 활성화할 수 있습니다.
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+```
+
+페이지 제목에는 Title Case를 사용하고, 유용한 설명을 반드시 작성하며, 작업 중심의 짧은 페이지를 지향하고, 권위 있는 출처로 링크하고, 검증기로 테스트해야 하는 설정 스니펫은 그렇게 표시하세요. 다이어그램은 글보다 시각적으로 더 명확하게 전달되는 아키텍처, 라이프사이클, 데이터 흐름 관계로 한정하세요.
+
+사이트는 정적이며 `docs/dist/`에서 배포됩니다. 프리뷰 또는 다른 오리진용으로 빌드할 때는 `SITE_URL`을 설정하세요.
+
+## 번역 [#translations]
+
+`docs/content/docs/`의 영어 페이지가 원본(source of truth)입니다. 번역본은 `docs/content/i18n/<language>/` 아래의 동일한 상대 경로에 위치하며 `/<language>/` 아래에서 제공됩니다. 번역이 없는 페이지는 안내 문구와 함께 영어로 제공되므로, 언어를 한 번에 한 페이지씩 번역해 나갈 수 있습니다.
+
+- 내부 링크는 언어 접두사 없이 영어 페이지와 똑같이 작성하세요. Markdown 링크와 `<Card>` 대상은 빌드 시점에 현지화되며, 원시 `<a href>` 요소에만 `/<language>` 접두사가 필요합니다.
+- 섹션 제목은 페이지 옆의 `meta.json`에서 번역하고, `pages` 배열은 영어 파일과 동일하게 유지하세요.
+- 인터페이스 문자열과 언어 전환기에 표시되는 언어 이름은 `docs/src/i18n/ui/<language>.json`에 있습니다.
+- 언어를 추가하려면 `docs/src/lib/i18n.ts`의 `languages`에 해당 코드를 추가한 다음, 인터페이스 문자열과 첫 페이지들을 추가하세요.
+
+영어 페이지를 변경할 때는 같은 pull request에서 번역본도 업데이트하거나, 독자가 최신 콘텐츠로 폴백되도록 오래된 번역본을 삭제하세요. 번역된 README는 `docs/readme/`에 있습니다.

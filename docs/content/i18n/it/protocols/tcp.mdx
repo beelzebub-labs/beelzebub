@@ -1,0 +1,32 @@
+---
+title: Deception TCP
+description: Emula servizi TCP testuali e binari con matching sicuro a livello di byte, risposte con stato e plugin opzionali.
+---
+
+I servizi TCP possono modellare un protocollo orientato alle righe, come Redis, oppure un protocollo binario con framing, come MQTT, LDAP, SMB, RDP, MSSQL o VNC. Usa `banner` per i byte inviati subito dopo la connessione e `commands` ordinati per il matching delle richieste. Vince la prima espressione regolare che trova corrispondenza.
+
+## Scegli una modalità TCP [#choose-a-tcp-mode]
+
+| Modalità | Configurazione | Quando usarla |
+| --- | --- | --- |
+| Testo | Ometti `wireEncoding` e, di norma, ometti `framing` | Le richieste sono UTF-8 o ASCII e i confini dei comandi sono facili da riconoscere |
+| Binaria | Imposta `wireEncoding: latin1` e configura `framing` | Ogni byte deve sopravvivere al matching e le risposte devono essere scritte byte per byte |
+
+Senza framing, il reader accumula byte finché un comando non trova corrispondenza. È comodo per i servizi testuali, ma una `Read` TCP non coincide con il confine di un messaggio applicativo. I servizi binari dovrebbero sempre dichiarare il framing, così le richieste frammentate non vengono smistate in anticipo e i messaggi in pipeline non vengono fusi.
+
+## Comportamento di richieste e risposte [#request-and-response-behavior]
+
+- I `commands` vengono valutati dall'alto verso il basso; posiziona le firme specifiche prima delle espressioni catch-all.
+- Gli handler statici usano il wire encoding del servizio. Con `latin1`, i valori YAML `\xHH` vengono rimappati sui byte originali.
+- `fallbackCommand` gestisce l'input testuale senza corrispondenza. Per le macchine a stati binarie con framing, gli handler espliciti rendono più chiari lo stato e le evidenze.
+- `closeAfter` scrive la risposta e poi chiude la connessione.
+- I dati di richiesta che non sono UTF-8 valido vengono preservati nel campo `CommandRaw` dell'evento tracer come sequenze di escape `\xNN` reversibili.
+- `maxHistory` limita il contesto conversazionale memorizzato per servizio e sorgente; `0` usa il valore predefinito del runtime, pari a 20 voci.
+
+TCP non ha un modello di metodi HTTP né di tool MCP. Testa ogni servizio con un client reale e con input sia frammentato sia in pipeline.
+
+<Cards>
+  <Card title="Crea un servizio TCP testuale" href="/recipes/tcp-service" />
+  <Card title="Configura il TCP binario" href="/protocols/binary-tcp" />
+  <Card title="Acquisisci le evidenze di autenticazione VNC" href="/recipes/vnc-credential-capture" />
+</Cards>

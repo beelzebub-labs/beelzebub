@@ -1,0 +1,12 @@
+---
+title: LLM 기반 SSH
+description: 프로바이더 자격 증명을 저장소 외부에 두면서 상태를 유지하는 SSH decoy를 만듭니다.
+---
+
+`examples/ssh-llm.yaml` 서비스를 사용하고 `OPEN_AI_SECRET_KEY`는 runtime 환경에서만 export하세요. 유한한 데드라인, 가상의 자격 증명을 위한 명시적인 비밀번호 정규식, 입력/출력 검증 프롬프트를 설정하세요. 격리된 랩에서 시작하고 발생한 세션 이벤트를 살펴보세요.
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

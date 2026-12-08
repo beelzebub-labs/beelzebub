@@ -1,0 +1,50 @@
+---
+title: Installationsoptionen
+description: Wählen Sie den Bereitstellungsmodus, der zu Ihrer Lab- oder Produktionsumgebung passt.
+---
+
+## Installer (empfohlen für den ersten Start) [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+Der Installer lässt sich mit `./install.sh` auch interaktiv ausführen. `-y` beantwortet die Abfragen zu den Voraussetzungen unbeaufsichtigt. `--plugin`, `--token`, `--uri`, `--github-token` und `--ref` konfigurieren Plugins, das optionale Cloud-Reporting, private Repositorys und die Checkout-Ref.
+
+## Lokaler Go-Build [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+Der lokale Modus erfordert Go 1.25.9, Git und Make. Die Standardbeispiele enthalten privilegierte Ports; führen Sie die Runtime als angemessen isolierter Benutzer aus oder wählen Sie einen Satz nicht privilegierter Dienste.
+
+## Compose direkt verwenden [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+Compose baut die deklarierten Plugins innerhalb des Images und bindet `configurations/` und `state/` ein. Übergeben Sie `BEELZEBUB_GITHUB_TOKEN` über die Build-Umgebung, wenn Plugin-Quellen privat sind.
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+Prüfen und überschreiben Sie die Chart-Values, bevor Sie einen Dienst exponieren. Das Chart bindet eine Core-Konfiguration und eine Dienstkonfiguration in den Pod ein; sein Service-Port muss mit der konfigurierten Dienstadresse übereinstimmen.
+
+## Upgrades [#upgrades]
+
+Pinnen Sie in kontrollierten Umgebungen Git-Checkouts, Docker-Image-Tags, Helm-Image-Tags und Plugin-Refs. Führen Sie `beelzebub validate` und einen Smoke-Test aus, bevor Sie Traffic auf eine neue Runtime umschalten.
+
+## Über die Beelzebub Runtime hinaus [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />
