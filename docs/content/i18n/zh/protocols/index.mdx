@@ -1,0 +1,20 @@
+---
+title: 协议
+description: 选择与你想要观察的攻击面相匹配的欺骗策略。
+---
+
+| 协议 | 最适用于 | 必需的结构 |
+| --- | --- | --- |
+| HTTP | Web 应用、API、爬虫 | `commands` 和区分方法的路由 |
+| SSH | 交互式 shell 和凭据攻击 | 服务器标识、密码正则表达式、命令 |
+| TCP | 数据库、消息代理、文本和二进制服务 | banner、分帧和/或命令处理器 |
+| TELNET | 路由器、交换机、老旧终端 | 服务器标识、密码正则表达式、命令 |
+| MCP | AI 智能体的工具面 | 一个或多个诱饵 `tools` |
+
+所有服务都共享 `apiVersion`、`protocol`、`address`、描述、超时、TLS/代理选项以及插件设置。各协议页面会说明它们之间的差异，并链接到经过测试的示例。
+
+二进制 TCP 服务额外提供显式的应用消息分帧、保留字节的匹配、状态切换、响应补丁、TLS 升级以及按需启用的 wire 插件。请从 [TCP 欺骗](./tcp)入手，当 TCP 的读取边界不足以满足需求时，再使用[二进制 TCP 框架](./binary-tcp)。
+
+## Beelzebub 运行时之外 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

@@ -1,0 +1,10 @@
+---
+title: LLM-Deception und MCP-Tripwires
+description: Adaptive Antworten und Decoy-Tools nutzen, um Angreiferverhalten und Umgehungen von Agenten-Guardrails zu untersuchen.
+---
+
+`LLMHoneypot` verwendet OpenAI oder Ollama, um protokollgerechte Antworten zu erzeugen, und kann einen Verlauf pro Sitzung führen. Konfigurieren Sie Provider, Modell, Host, Validierungs-Prompts und gegebenenfalls Rate-Limiting. OpenAI-Zugangsdaten sollten aus `OPEN_AI_SECRET_KEY` stammen.
+
+MCP-Dienste stellen Decoy-Tools über Streamable HTTP unter `/mcp` bereit. Ein Tool-Aufruf, der bei normalem Agentenverhalten niemals vorkommen dürfte, ist ein Indikator für Prompt Injection mit hoher Aussagekraft. Gestalten Sie Tool-Beschreibungen realistisch, protokollieren Sie den exakten Aufruf und isolieren Sie den MCP-Dienst von echten Tools und Zugangsdaten.
+
+LLM-Ausgaben sind nicht vertrauenswürdige Eingaben. Setzen Sie Guardrails ein, begrenzen Sie ausgehenden Datenverkehr, vermeiden Sie echte Secrets und testen Sie das Verhalten bei einem Ausfall des Providers, bevor Sie einen Dienst exponieren.

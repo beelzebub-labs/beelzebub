@@ -1,0 +1,13 @@
+---
+title: Flujo de trabajo de desarrollo
+description: Compila, prueba, valida y revisa en local los cambios de Beelzebub.
+---
+
+```bash
+go test ./...
+go vet ./...
+make validate-specs
+make validate-all
+```
+
+Las pruebas de integración requieren Docker y usan `integration_test/docker-compose.yml`. Mantén el comportamiento de los protocolos cubierto con pruebas específicas, actualiza los ejemplos y los esquemas junto con los cambios de configuración e incluye en los pull requests el impacto en la seguridad y las consideraciones sobre los datos capturados.

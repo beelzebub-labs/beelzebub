@@ -1,0 +1,10 @@
+---
+title: HTTP 欺骗
+description: 通过静态响应、TLS、区分方法的路由和动态插件来模拟 Web 应用。
+---
+
+HTTP 命令的正则表达式匹配的是请求 URI。`methods` 是可选的；设置之后，如果 URI 匹配但方法不在允许之列，则返回 `405 Method Not Allowed` 并附带 `Allow` 响应头。`GET` 并不隐含 `HEAD`。命令采用首次匹配原则，因此请将具体的路由放在兜底路由之前。
+
+使用 `statusCode`、`headers` 和 `handler` 定义静态响应。`LLMHoneypot` 可以用作未匹配请求的回退，而 `MazeHoneypot` 会生成一个不断扩展的 Apache 风格目录迷宫。TLS 证书和密钥必须成对配置。请仅为你所掌控的网络配置 `trustedProxies`。
+
+不妨试试[第一个服务](../../getting-started/first-service)和 [HTTP 实践示例](../../recipes/http-decoy)。

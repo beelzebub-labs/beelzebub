@@ -42,6 +42,23 @@ for (const file of await walk(contentRoot)) {
   if (!/^description:\s*\S/m.test(text)) failures.push(`missing description: ${file}`);
 }
 
+// Translations mirror content/docs under content/i18n/<language>/ and never introduce pages of their own.
+const i18nRoot = join(docsRoot, 'content', 'i18n');
+const exists = async (path) => { try { await readFile(path); return true; } catch { return false; } };
+for (const language of await readdir(i18nRoot)) {
+  const languageRoot = join(i18nRoot, language);
+  for (const file of await walk(languageRoot)) {
+    const relativePath = file.slice(languageRoot.length + 1);
+    const text = await readFile(file, 'utf8');
+    if (!await exists(join(contentRoot, relativePath))) failures.push(`translation has no English source page: ${file}`);
+    if (!/^title:\s*\S/m.test(text)) failures.push(`missing title: ${file}`);
+    if (!/^description:\s*\S/m.test(text)) failures.push(`missing description: ${file}`);
+  }
+  if (!await exists(join(docsRoot, 'src', 'i18n', 'ui', `${language}.json`))) {
+    failures.push(`missing interface strings for ${language}: src/i18n/ui/${language}.json`);
+  }
+}
+
 const blueprint = await readFile(join(contentRoot, 'plugins', 'blueprint.mdx'), 'utf8');
 if (!blueprint.includes('https://github.com/beelzebub-labs/beelzebub-plugin-blueprint')) {
   failures.push('plugin blueprint page must link to the maintained blueprint repository');
@@ -116,4 +133,4 @@ if (failures.length) {
   console.error(failures.map((failure) => `✗ ${failure}`).join('\n'));
   process.exit(1);
 }
-console.log(`✓ verified required pages, service and core examples, CLI reference, and Title Case metadata`);
+console.log(`✓ verified required pages, translations, service and core examples, CLI reference, and Title Case metadata`);

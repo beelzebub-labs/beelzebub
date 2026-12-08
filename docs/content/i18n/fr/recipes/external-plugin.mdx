@@ -1,0 +1,14 @@
+---
+title: Plugin externe
+description: Installez le blueprint hello-demon, reliez-le à une route et vérifiez une extension compilée.
+---
+
+Utilisez cette recette pour vérifier le flux d'installation avec le [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) maintenu. Pour en faire d'abord votre propre extension, suivez [Partir du Plugin Blueprint](/plugins/blueprint).
+
+```bash
+beelzebub plugin install https://github.com/beelzebub-labs/beelzebub-plugin-blueprint --no-build
+beelzebub plugin list
+make build
+```
+
+Ajoutez une route avec `plugin: "hello-demon"`, placez-la avant un catch-all, redémarrez le runtime et interrogez la route. Passez en revue le dépôt du plugin et le lockfile avant d'utiliser toute extension tierce.

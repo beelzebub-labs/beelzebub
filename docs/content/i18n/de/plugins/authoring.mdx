@@ -1,0 +1,74 @@
+---
+title: Ein Plugin entwickeln
+description: Command-Antworten, HTTP-Verhalten, binäre TCP-Exchanges oder Hintergrunddienste über das öffentliche Go-SDK erweitern.
+---
+
+Wenn Sie ein direkt anpassbares Repository suchen, beginnen Sie mit dem [Beelzebub Plugin Blueprint](/plugins/blueprint). Es enthält ein kompatibles Go-Modul, eine `plugins.yaml`, die automatische Registrierung und einen gezielten Unit-Test.
+
+Implementieren Sie ein oder mehrere Interfaces aus `pkg/plugin`, geben Sie Metadaten zurück und registrieren Sie das Plugin in `init()`:
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest` enthält den rohen Befehl, die Client-IP, das Protokoll, den Sitzungsverlauf und die Plugin-Konfiguration. `HTTPPlugin` gibt Status, Header, Content-Type und Body zurück. `ServicePlugin` verwaltet einen eigenen Start/Stop-Lebenszyklus. Ergänzen Sie Unit-Tests, ein `plugins.yaml`-Manifest und eine kompatible `go.mod`; installieren Sie das Plugin anschließend aus seinem Repository und referenzieren Sie seinen Metadaten-Namen in einer Dienstroute.
+
+## Ein Wire-Plugin implementieren [#implement-a-wire-plugin]
+
+Verwenden Sie `WirePlugin`, wenn ein TCP-Dienst mit Framing protokollbewussten Zugriff auf die exakten Request- und Response-Bytes benötigt. Ein Wire-Plugin läuft nach der Erzeugung der Command-Antwort und nach den generischen Patches, aber bevor die Antwort geschrieben und das Interaktions-Event ausgegeben wird.
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+Aktivieren Sie den Metadaten-Namen nur für Dienste, die ihn benötigen:
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext` stellt `Request`, `Response`, `CommandOutput`, `Metadata`, `History`, `ConnID`, die Client-Identität sowie öffentliche Snapshots von Command und Dienst bereit. Behandeln Sie die Werte von Request, History, Command und Dienst als schreibgeschützt. Übernommen werden ausschließlich die Response-Bytes, die logische Command-Ausgabe und die Metadaten, und das nur, wenn `OnExchange` `nil` zurückgibt. Die Runtime begrenzt Fehler und Panics auf diesen Hook und fährt mit dem nächsten konfigurierten Wire-Plugin fort.
+
+Hooks können für verschiedene TCP-Verbindungen nebenläufig ausgeführt werden. Synchronisieren Sie gemeinsam genutzten Zustand und ordnen Sie Handshake-Zustand der `ConnID` zu, nicht dem `SessionKey`, denn dieser kann von mehreren Verbindungen derselben Quelle geteilt werden. Wenn Zustand zwischen Exchanges erhalten bleibt, implementieren Sie das optionale Interface `WireSessionCloser`:
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+Shutdown-Hooks erhalten einen zeitlich begrenzten Context und müssen zügig zurückkehren. Kopieren Sie alle Byte-Slices, die Sie aufbewahren, begrenzen Sie den Zustand pro Verbindung, löschen Sie unvollständige Sitzungen und testen Sie gleichzeitige Verbindungen ebenso wie Plugin-Fehler und Panics. Die integrierte VNC-Implementierung ist die Referenz dafür, wie sich Challenge und Response ohne prozessglobalen Sitzungszustand korrelieren lassen.
+
+Lesen Sie die Seite zum [Binary-TCP-Framework](/protocols/binary-tcp), um mehr über Framing, Patches, die Reihenfolge der Antworten und das Event-Verhalten zu erfahren.
+
+## Über die Beelzebub Runtime hinaus [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

@@ -1,0 +1,26 @@
+---
+title: CLI リファレンス
+description: Beelzebub の実行、検証、確認、拡張のためのコマンドとフラグです。
+---
+
+グローバルフラグはすべてのサブコマンドに継承され、コマンドの前後どちらに指定してもかまいません。
+
+```text
+-c, --conf-core       core YAML path (default ./configurations/beelzebub.yaml)
+-s, --conf-services   service directory (default ./configurations/services/)
+-l, --log-level       debug, info, warn, error, fatal, or panic (default info)
+```
+
+| コマンド | 引数とフラグ | 挙動 |
+| --- | --- | --- |
+| `beelzebub run` | `-m, --mem-limit-mib` (デフォルトは `100`、`-1` で無効化) | 設定されたすべてのサービスを検証、構築、起動し、SIGINT/SIGTERM を受け取るとグレースフルに停止する |
+| `beelzebub validate` | ローカルフラグなし | リスナーを開かずに、スキーマと手続き的なルールを解析する。警告があっても終了ステータスは変わらない |
+| `beelzebub version` | ローカルフラグなし | バージョン、コミット、ビルド日、Go のバージョン、OS/アーキテクチャを表示する |
+| `beelzebub plugin list` | ローカルフラグなし | ロックされたプラグインと、バイナリにコンパイルされたプラグインを比較する |
+| `beelzebub plugin install [github-link]` | `--ref`、`--token`、`--force`、`--no-build` | 1 つのリポジトリをインストールして宣言する。リンクを指定しない場合は、宣言されているものをすべてインストールする |
+| `beelzebub plugin update [name]` | `--token` | 宣言されたプラグインを 1 つまたはすべて再取得し、固定情報を更新して再ビルドする |
+| `beelzebub plugin remove <name>` | エイリアスは `uninstall`、`rm` | 宣言とインストール済みのソースを削除し、再ビルドする |
+
+`--token` は `BEELZEBUB_GITHUB_TOKEN` を上書きします。プラグインのインストールと更新では、インストール時に `--no-build` を使用しない限り、ローカルのバイナリが再ビルドされます。
+
+バイナリが生成する正確なテキストについては、`beelzebub --help` と各サブコマンドの `--help` を実行してください。

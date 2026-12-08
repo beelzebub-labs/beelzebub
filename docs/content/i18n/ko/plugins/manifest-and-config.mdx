@@ -1,0 +1,8 @@
+---
+title: Plugin 매니페스트와 설정
+description: 외부 확장 기능을 재현 가능하게 만드는 패키지 메타데이터와 plugin별 YAML을 설명합니다.
+---
+
+각 외부 plugin 저장소는 `name`, `version`, `module`, `entrypoint`, 선택적인 `description`, `author`, `min-core-version`, 의존성 메타데이터가 담긴 `plugins.yaml`을 함께 제공합니다. `module`은 `go.mod`와 일치해야 하고, `entrypoint`에는 `plugin.Register`를 호출하는 패키지가 있어야 합니다.
+
+선택적인 runtime 설정은 `configurations/plugins/<name>.yaml` 아래에 둘 수 있습니다. Docker 모드에서 설치 프로그램은 plugin이 제공하는 설정 파일을 초기값으로 배치하되, 운영자가 이미 만들어 둔 파일은 덮어쓰지 않습니다. 자격 증명은 환경 변수 또는 오케스트레이터의 시크릿 저장소에 보관하세요.

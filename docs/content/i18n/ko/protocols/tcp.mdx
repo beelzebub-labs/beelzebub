@@ -1,0 +1,32 @@
+---
+title: TCP 디셉션
+description: 바이트 안전 매칭, 상태를 유지하는 응답, 선택적 plugin으로 텍스트 및 바이너리 TCP 서비스를 에뮬레이션합니다.
+---
+
+TCP 서비스는 Redis와 같은 줄 단위 프로토콜이나 MQTT, LDAP, SMB, RDP, MSSQL, VNC와 같은 프레이밍된 바이너리 프로토콜을 모델링할 수 있습니다. 연결 직후 전송되는 바이트에는 `banner`를, 요청 매칭에는 순서가 있는 `commands`를 사용하세요. 첫 번째로 매칭된 정규식이 선택됩니다.
+
+## TCP 모드 선택하기 [#choose-a-tcp-mode]
+
+| 모드 | 설정 | 사용해야 하는 경우 |
+| --- | --- | --- |
+| 텍스트 | `wireEncoding`을 생략하고 보통 `framing`도 생략 | 요청이 UTF-8 또는 ASCII이고 명령 경계를 쉽게 인식할 수 있을 때 |
+| 바이너리 | `wireEncoding: latin1`을 설정하고 `framing`을 구성 | 모든 바이트가 매칭 과정에서 보존되어야 하고 응답이 바이트 단위로 정확히 기록되어야 할 때 |
+
+프레이밍이 없으면 리더는 명령이 매칭될 때까지 바이트를 누적합니다. 텍스트 서비스에는 편리하지만, TCP `Read`는 애플리케이션 메시지의 경계가 아닙니다. 바이너리 서비스는 단편화된 요청이 너무 일찍 디스패치되거나 파이프라인된 메시지가 하나로 합쳐지지 않도록 항상 프레이밍을 선언해야 합니다.
+
+## 요청 및 응답 동작 [#request-and-response-behavior]
+
+- `commands`는 위에서 아래로 평가됩니다. 구체적인 시그니처를 catch-all 표현식보다 앞에 배치하세요.
+- 정적 핸들러는 서비스의 wire 인코딩을 사용합니다. `latin1`에서는 YAML의 `\xHH` 값이 원래 바이트로 다시 매핑됩니다.
+- `fallbackCommand`는 매칭되지 않은 텍스트 지향 입력을 처리합니다. 프레이밍된 바이너리 상태 머신에서는 명시적인 핸들러를 사용해야 상태와 증거가 더 명확해집니다.
+- `closeAfter`는 응답을 기록한 다음 연결을 종료합니다.
+- 유효하지 않은 UTF-8 요청 데이터는 tracer 이벤트의 `CommandRaw` 필드에 복원 가능한 `\xNN` 이스케이프로 보존됩니다.
+- `maxHistory`는 서비스와 출발지별로 저장되는 대화 컨텍스트의 크기를 제한합니다. `0`은 runtime 기본값인 20개 항목을 사용합니다.
+
+TCP에는 HTTP 메서드나 MCP 도구 모델이 없습니다. 모든 서비스를 실제 클라이언트로, 그리고 파이프라인된 입력뿐 아니라 단편화된 입력으로도 테스트하세요.
+
+<Cards>
+  <Card title="텍스트 TCP 서비스 구축하기" href="/recipes/tcp-service" />
+  <Card title="바이너리 TCP 설정하기" href="/protocols/binary-tcp" />
+  <Card title="VNC 인증 증거 수집하기" href="/recipes/vnc-credential-capture" />
+</Cards>

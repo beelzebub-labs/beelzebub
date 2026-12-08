@@ -1,0 +1,6 @@
+---
+title: Pipeline d'observabilité
+description: Vérifiez les compteurs Prometheus et l'acheminement des événements RabbitMQ dans un déploiement de laboratoire.
+---
+
+Utilisez les paramètres core de `examples/core-observability.yaml`, qui définissent explicitement `core.prometheus.enabled: true`, démarrez un service, interrogez-le une fois, puis consultez `/metrics`. Les métriques sont désactivées dans la configuration par défaut du runtime ; pour la publication des ports Docker, suivez la [mise en place de l'observabilité](../../operations/observability). Si RabbitMQ est activé, consommez la file `event` avec un compte à moindre privilège et vérifiez que les politiques de rétention et de caviardage en aval s'appliquent.

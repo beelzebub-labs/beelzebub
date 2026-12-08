@@ -1,0 +1,29 @@
+---
+title: Flujo de trabajo de la documentación
+description: Escribe páginas de Fumadocs fiables y ejemplos respaldados por el repositorio.
+---
+
+Ejecuta el proyecto de documentación con Node.js 24+ y pnpm 11.15. Los campos `.node-version` y `packageManager` fijan las versiones de ambas herramientas; Corepack puede activar pnpm en local.
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+```
+
+Usa Title Case en los títulos de las páginas en inglés, exige una descripción útil, da preferencia a páginas breves y orientadas a tareas, enlaza a la fuente autorizada y marca los fragmentos de configuración que deban probarse con el validador. Limita los diagramas a las relaciones de arquitectura, ciclo de vida y flujo de datos que resulten más claras de forma visual que en prosa.
+
+El sitio es estático y se despliega desde `docs/dist/`. Define `SITE_URL` al compilar una vista previa o un origen alternativo.
+
+## Traducciones [#translations]
+
+Las páginas en inglés de `docs/content/docs/` son la fuente de referencia. Una traducción reside en la misma ruta relativa dentro de `docs/content/i18n/<language>/` y se sirve bajo `/<language>/`. Las páginas sin traducción se sirven en inglés con un aviso, de modo que un idioma puede traducirse página a página.
+
+- Escribe los enlaces internos exactamente igual que en la página en inglés, sin prefijo de idioma. Los enlaces de Markdown y los destinos de `<Card>` se localizan en tiempo de compilación; solo los elementos `<a href>` sin procesar necesitan el prefijo `/<language>`.
+- Traduce los títulos de sección en un `meta.json` situado junto a las páginas y mantén su array `pages` idéntico al del archivo en inglés.
+- Las cadenas de la interfaz y el nombre del idioma que se muestra en el selector residen en `docs/src/i18n/ui/<language>.json`.
+- Para añadir un idioma, añade su código a `languages` en `docs/src/lib/i18n.ts` y, a continuación, añade las cadenas de la interfaz y las primeras páginas.
+
+Cuando modifiques una página en inglés, actualiza sus traducciones en el mismo pull request o elimina las que hayan quedado obsoletas para que los lectores vuelvan al contenido actual. Los README traducidos están en `docs/readme/`.

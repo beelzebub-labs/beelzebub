@@ -1,0 +1,10 @@
+---
+title: Événements et observabilité
+description: Collectez les preuves d'interaction via les logs, Prometheus, RabbitMQ et la remontée Cloud facultative.
+---
+
+Chaque interaction devient un événement de tracer comprenant le protocole, l'adresse source, les données de commande ou de requête, la réponse, le statut, les champs d'identité et les métadonnées propres au protocole. Les entrées TCP binaires qui ne sont pas de l'UTF-8 valide sont conservées dans `CommandRaw` sous forme d'échappements `\xNN` réversibles. Un plugin wire peut enrichir la map `Metadata` de l'événement ; le plugin VNC intégré s'en sert pour fournir un challenge et une réponse corrélés, ainsi qu'une représentation destinée à l'analyse autorisée.
+
+Prometheus est désactivé par défaut et n'ouvre aucun port de métriques tant que `core.prometheus.enabled` ne vaut pas `true` (ou `BEELZEBUB_PROMETHEUS_ENABLED=true`). Une fois activé, il expose `beelzebub_events_total` ainsi que des compteurs par protocole tels que `beelzebub_ssh_events_total`, `beelzebub_http_events_total`, `beelzebub_tcp_events_total`, `beelzebub_telnet_events_total` et `beelzebub_mcp_events_total` sur l'endpoint configuré (`:2112/metrics` dans la configuration du dépôt).
+
+RabbitMQ publie du JSON structuré dans la file `event` lorsqu'il est activé. La remontée Cloud est facultative ; lisez l'[intégration Cloud](../../operations/integrations) avant d'envoyer des données capturées hors de l'hôte.

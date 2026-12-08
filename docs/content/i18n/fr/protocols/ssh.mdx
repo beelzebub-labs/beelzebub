@@ -1,0 +1,8 @@
+---
+title: Déception SSH
+description: Émulez des sessions SSH interactives avec des commandes statiques ou des réponses LLM à états.
+---
+
+Définissez `serverVersion`, `serverName` et `passwordRegex` pour façonner le handshake et la surface d'authentification. Les handlers de commande reçoivent l'entrée brute ; les sessions LLM reçoivent en outre l'historique de la session. Définissez un `deadlineTimeoutSeconds` fini et utilisez des identifiants synthétiques.
+
+La [recette SSH avec LLM](../../recipes/llm-ssh) illustre la configuration d'OpenAI sans placer de secret dans le YAML.

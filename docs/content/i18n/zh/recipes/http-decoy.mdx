@@ -1,0 +1,15 @@
+---
+title: 静态 HTTP 诱饵
+description: 用有序的路由、逼真的响应头和安全的回退构建一个小型 Web 攻击面。
+---
+
+将 `examples/http-lab.yaml` 复制到 `configurations/services/`，运行 `beelzebub validate`，然后启动运行时。既要测试预期的页面，也要测试一个被有意拒绝的方法。请将兜底路由放在最后，并避免使用真实的应用内容。
+
+<ExampleCode name="http-lab.yaml" />
+
+```bash
+curl -i http://localhost:8080/
+curl -i -X POST http://localhost:8080/
+```
+
+可下载的示例会在 CI 中依据 HTTP schema 进行校验。

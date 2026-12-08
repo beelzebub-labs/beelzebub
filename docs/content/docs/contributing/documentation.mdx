@@ -16,3 +16,15 @@ pnpm test
 Use Title Case for page titles, require a useful description, prefer short task-oriented pages, link to the authoritative source, and mark configuration snippets that should be validator-tested. Keep diagrams limited to architecture, lifecycle, and data-flow relationships that are clearer visually than in prose.
 
 The site is static and deploys from `docs/dist/`. Set `SITE_URL` when building a preview or alternate origin.
+
+## Translations
+
+English pages in `docs/content/docs/` are the source of truth. A translation lives at the same relative path under `docs/content/i18n/<language>/` and is served under `/<language>/`. Pages without a translation are served in English with a notice, so a language can be translated one page at a time.
+
+- Write internal links exactly as in the English page, without a language prefix. Markdown links and `<Card>` targets are localized at build time; only raw `<a href>` elements need the `/<language>` prefix.
+- Keep one heading per English heading and pin its English id, as in `## Titolo [#english-id]`, so links to a section work in every language. `pnpm test` fails when the ids drift.
+- Translate section titles in a `meta.json` next to the pages and keep its `pages` array identical to the English file.
+- Interface strings and the language name shown in the switcher live in `docs/src/i18n/ui/<language>.json`.
+- To add a language, add its code to `languages` in `docs/src/lib/i18n.ts`, then add the interface strings and the first pages.
+
+When you change an English page, update its translations in the same pull request or delete the outdated ones so readers fall back to current content. Translated READMEs are in `docs/readme/`.

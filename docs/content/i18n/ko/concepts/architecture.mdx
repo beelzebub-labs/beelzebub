@@ -1,0 +1,10 @@
+---
+title: Runtime 아키텍처
+description: 설정, 프로토콜 전략, plugin, 트레이싱이 어떻게 맞물려 동작하는지 설명합니다.
+---
+
+시작 시 CLI는 코어 YAML과 함께 서비스 YAML 파일들 또는 `BEELZEBUB_SERVICES_CONFIG` JSON 배열을 읽습니다. 그 결과를 검증하고, 서비스마다 프로토콜 전략을 하나씩 만든 뒤 리스너를 시작합니다. 각 전략은 공통 tracer 이벤트를 발생시키며, 설정된 트레이싱 전략이 로그를 기록하고 이벤트를 RabbitMQ 또는 Beelzebub Cloud로 전달할 수 있습니다.
+
+<RuntimeArchitecture />
+
+명령은 정적 핸들러를 반환하거나 등록된 `CommandPlugin`으로 디스패치할 수 있습니다. HTTP plugin은 상태 코드, 헤더, 본문을 제어할 수 있고, 서비스 plugin은 백그라운드 작업을 실행할 수 있습니다. TCP 전략은 바이너리 애플리케이션 메시지를 프레이밍하고, 응답을 만든 후 이를 쓰고 최종 이벤트를 발생시키기 전에 서비스 범위의 `WirePlugin` 훅을 호출할 수 있습니다. 외부 plugin은 runtime과 동일한 프로세스로 컴파일되므로 runtime 코드와 똑같이 신뢰할 수 있어야 합니다.

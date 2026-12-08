@@ -1,0 +1,14 @@
+---
+title: Integrações opcionais
+description: Conecte RabbitMQ, Prometheus, provedores de LLM e o Beelzebub Cloud com controles explícitos de fluxo de dados.
+---
+
+O RabbitMQ é configurado em `core.tracings.rabbit-mq`. O Beelzebub Cloud usa `core.beelzebub-cloud` ou as variáveis `BEELZEBUB_CLOUD_*` e exige tanto uma URI quanto um token de autorização. O instalador pode verificar o endpoint do Cloud e grava as credenciais em um arquivo `.env` privado.
+
+Os provedores de LLM são configurados por serviço. A OpenAI usa `OPEN_AI_SECRET_KEY`; o Ollama usa um `host` configurado. Mantenha o tráfego de saída para os provedores restrito a uma allowlist e documente quais entradas capturadas são enviadas a cada provedor.
+
+Essas integrações são opcionais e não são necessárias para uma implantação local com handlers estáticos.
+
+## Além do Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

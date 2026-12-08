@@ -1,0 +1,4 @@
+{
+  "title": "Operaciones",
+  "pages": ["docker", "kubernetes", "hosting", "observability", "integrations", "production-safety"]
+}

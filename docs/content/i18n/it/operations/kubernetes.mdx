@@ -1,0 +1,12 @@
+---
+title: Kubernetes e Helm
+description: Distribuisci un servizio Beelzebub configurato con il chart Helm del repository.
+---
+
+```bash
+helm install beelzebub ./beelzebub-chart --namespace deception --create-namespace
+helm upgrade beelzebub ./beelzebub-chart --namespace deception
+helm uninstall beelzebub --namespace deception
+```
+
+Prima dell'installazione, sovrascrivi i valori relativi a tag dell'immagine, porta del servizio, YAML core, YAML del servizio, risorse, security context e ingress. Il chart monta nel pod una ConfigMap core e una ConfigMap di servizio. Aggiungi probe, network policy, riferimenti ai secret e destinazioni durevoli per gli eventi secondo gli standard del tuo cluster.

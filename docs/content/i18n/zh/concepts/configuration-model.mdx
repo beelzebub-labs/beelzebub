@@ -1,0 +1,10 @@
+---
+title: 配置模型
+description: 了解核心设置、服务文件、优先级、匹配和校验。
+---
+
+核心设置位于 `configurations/beelzebub.yaml`；每个诱饵通常对应 `configurations/services/` 下的一个文件。服务的 `protocol` 用于选择 SSH、HTTP、TCP、TELNET 或 MCP。`commands`、`fallbackCommand` 和 `tools` 因协议而异。
+
+环境变量会覆盖核心 YAML 中的值。设置了 `BEELZEBUB_SERVICES_CONFIG` 时，将使用其 JSON 数组，而不再读取服务目录。完整的字段与优先级参考见[配置](../../reference/configuration)。
+
+校验分为两层：内嵌的 draft-07 JSON Schema 负责约束结构，Go 校验器则检查跨字段约束、正则表达式、文件、冲突以及质量警告。请将错误视为阻断项；在对外暴露之前逐一审视警告。

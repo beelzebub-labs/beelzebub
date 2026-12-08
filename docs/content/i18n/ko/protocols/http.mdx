@@ -1,0 +1,10 @@
+---
+title: HTTP 디셉션
+description: 정적 응답, TLS, 메서드 인식 라우팅, 동적 plugin으로 웹 애플리케이션을 에뮬레이션합니다.
+---
+
+HTTP 명령의 정규식은 요청 URI와 매칭됩니다. `methods`는 선택 사항이며, 지정된 경우 URI는 일치하지만 허용된 메서드가 아니면 `405 Method Not Allowed`와 `Allow` 헤더를 반환합니다. `GET`이 `HEAD`를 암묵적으로 포함하지는 않습니다. 명령은 첫 번째로 매칭된 항목이 선택되므로, 구체적인 라우트를 catch-all보다 앞에 두세요.
+
+정적 응답에는 `statusCode`, `headers`, `handler`를 사용하세요. `LLMHoneypot`은 매칭되지 않은 요청에 대한 폴백으로 사용할 수 있으며, `MazeHoneypot`은 계속 확장되는 Apache 스타일의 디렉터리 미로를 생성합니다. TLS 인증서/키 쌍은 함께 설정하세요. `trustedProxies`는 직접 통제하는 네트워크에 대해서만 설정하세요.
+
+[첫 번째 서비스](../../getting-started/first-service)와 [HTTP 레시피](../../recipes/http-decoy)를 사용해 보세요.

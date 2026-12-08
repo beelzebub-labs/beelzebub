@@ -1,0 +1,39 @@
+---
+title: 빠른 시작
+description: 승인된 랩 환경에서 Docker로 저장소의 예제 디셉션 서비스를 시작합니다.
+---
+
+이 방법은 저장소의 설치 프로그램과 저장소에 포함된 예제 번들을 사용합니다. 호스트에 Go가 필요하지는 않지만, 기본 번들에는 특권 리스너와 비특권 리스너가 모두 포함되어 있습니다. 설정된 모든 포트가 승인된 격리된 랩 호스트에서만 실행하세요.
+
+## 사전 요구 사항 [#prerequisites]
+
+- Compose v2가 포함된 Docker Engine.
+- 저장소를 직접 클론하는 경우 Git과 `curl`을 사용할 수 있는 셸.
+- decoy를 실행할 권한이 있는 랩 호스트 또는 네트워크.
+
+## 실행하기 [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+설치 프로그램은 이미지를 빌드하고, Compose 서비스를 시작하고, `configurations/`를 컨테이너에 마운트합니다. Linux에서는 센서가 호스트 인터페이스를 관찰할 수 있도록 호스트 네트워킹을 사용할 수 있습니다. Docker Desktop에서는 Compose 포트를 게시하고 이미 사용 중인 포트를 알려 줍니다.
+
+저장소의 기본 번들에는 많은 예제가 포함되어 있습니다. 비특권 리스너 하나만 실행하려면, 설치 프로그램을 실행하기 전에 일회용 체크아웃에서 서비스 디렉터리의 내용을 [첫 번째 서비스](../first-service)에 있는 관리형 예제 `http-lab.yaml`로 교체하세요.
+
+## 확인 및 점검 [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+Prometheus는 기본적으로 비활성화되어 있으며 Compose 파일은 해당 포트를 게시하지 않습니다. 메트릭을 수집하려면 [옵저버빌리티 설정](../../operations/observability)을 따른 다음 `http://localhost:2112/metrics`를 조회하세요.
+
+`docker compose down`으로 랩을 중지합니다. 생성된 컨테이너 상태는 수집된 이벤트와 로그를 어떻게 보존할지 결정한 후에만 삭제하세요.
+
+<Callout type="warn" title="실제 자격 증명을 사용하지 마세요">
+  비밀번호, 요청 본문, 헤더, 환경 변수 값, 명령어가 이벤트로 수집될 수 있습니다. 테스트하기 전에 가상의 데이터를 사용하고 아웃바운드 네트워크 접근을 격리하세요.
+</Callout>

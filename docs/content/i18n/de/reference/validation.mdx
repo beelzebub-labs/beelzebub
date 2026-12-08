@@ -1,0 +1,18 @@
+---
+title: Konfigurationsvalidierung
+description: Schemafehler, prozedurale Prüfungen, Warnungen und Validierungsbefehle für die CI verstehen.
+---
+
+Die Validierung kombiniert eingebettete JSON Schemas (Draft-07) mit Go-Prüfungen. Schemas erzwingen Typen, Pflichtfelder, Enums, die protokollspezifische Struktur, TLS-Paare, Abhängigkeiten des Rate-Limits und Plugin-Bedingungen. Go-Prüfungen kompilieren Regexe, parsen die Netzwerke vertrauenswürdiger Proxys, prüfen Dateipfade, erkennen Adresskollisionen, validieren feldübergreifende Regeln und geben Qualitätswarnungen aus.
+
+Die Validierung für binäres TCP überprüft zusätzlich die Framing-Grenzen, verlangt bei `wireEncoding: latin1` ein explizites Framing, lehnt unbekannte oder doppelte `wirePlugins` ab und prüft die Übergänge zwischen Commands. `tlsFraming` erfordert `tlsUpgrade`; `nextFraming` lässt sich nicht mit `tlsUpgrade` kombinieren; und die Kombination von `closeAfter` mit einem TLS-Upgrade erzeugt eine Warnung, weil die verschlüsselte Verbindung unmittelbar nach ihrem Handshake geschlossen wird.
+
+```bash
+make validate-specs
+make validate-all
+beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+```
+
+Bei Fehlern lässt sich die Runtime nicht sicher starten. Warnungen verhindern den Start nicht zwingend, sollten aber im Hinblick auf Timeouts, Inline-Secrets, fehlende Fallbacks, fehlerhaft aufgebaute Header und Routen ohne Handler geprüft werden.
+
+Die gepflegten Schemadateien lassen sich unter `/schemas/` herunterladen und liegen im Verzeichnis `specs/` des Repositorys.

@@ -1,0 +1,23 @@
+---
+title: プラグインの管理
+description: 信頼できる Go プラグインのインストール、固定、再ビルド、確認、更新、削除を行います。
+---
+
+ソースを `configurations/plugins.yaml` で宣言します。
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+次に、インストールしてコンパイルします。
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+ロックファイルは、コミット、モジュール、バージョン、インポートのメタデータを固定します。プラグインはプロセス内で実行されるため、ソースを確認し、信頼できる ref を固定してください。Docker ではイメージのビルド中に宣言されたプラグインがインストールされ、ローカルモードでは `make build` の前にインストールされます。

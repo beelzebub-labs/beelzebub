@@ -1,0 +1,8 @@
+---
+title: Engaño SSH
+description: Emula sesiones SSH interactivas con comandos estáticos o respuestas de LLM con estado.
+---
+
+Define `serverVersion`, `serverName` y `passwordRegex` para dar forma al handshake y a la superficie de autenticación. Los handlers de comandos reciben la entrada sin procesar; las sesiones con LLM reciben además el historial por sesión. Define un `deadlineTimeoutSeconds` finito y usa credenciales sintéticas.
+
+La [receta de SSH con LLM](../../recipes/llm-ssh) muestra la configuración de OpenAI sin colocar un secreto en el YAML.

@@ -1,0 +1,17 @@
+---
+title: 정적 호스팅
+description: Astro 서버 어댑터 없이 생성된 사이트를 어떤 정적 호스트에든 게시합니다.
+---
+
+배포 가능한 아티팩트를 빌드합니다.
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+SITE_URL=https://docs.beelzebub.ai pnpm build
+```
+
+`docs/dist/`의 내용을 정적 호스트에 업로드하세요. `/getting-started/quick-start`와 같은 클린 URL 요청이 해당 디렉터리의 `index.html`을 제공하도록 설정하고, 생성된 `404.html`을 유지하며, `sitemap-index.xml`, `llms.txt`, 스키마, 예제를 일반 정적 파일로 제공하세요.
+
+이 아티팩트는 특정 프로바이더에 종속되지 않습니다. 실행 시점에 Node.js, API 서버, 데이터베이스가 필요하지 않습니다. 프리뷰 도메인의 경우 빌드 시점에 `SITE_URL`을 설정하고, 사이트맵과 메타데이터 URL이 올바르도록 정식(canonical) 도메인용으로 다시 빌드하세요.

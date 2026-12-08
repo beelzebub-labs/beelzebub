@@ -1,0 +1,8 @@
+---
+title: SSH デセプション
+description: 静的コマンドまたはステートフルな LLM レスポンスで、対話型の SSH セッションをエミュレートします。
+---
+
+`serverVersion`、`serverName`、`passwordRegex` を設定して、ハンドシェイクと認証の見え方を形作ります。コマンドハンドラーは生の入力を受け取り、LLM セッションはそれに加えてセッションごとの履歴も受け取ります。有限の `deadlineTimeoutSeconds` を設定し、ダミーの認証情報を使用してください。
+
+[LLM SSH のレシピ](../../recipes/llm-ssh)では、シークレットを YAML に記述せずに OpenAI を設定する方法を紹介しています。

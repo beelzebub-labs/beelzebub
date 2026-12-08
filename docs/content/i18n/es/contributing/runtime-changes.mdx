@@ -1,0 +1,8 @@
+---
+title: Lista de comprobación para cambios en el runtime
+description: Mantén alineados el código, los esquemas, los ejemplos, la validación y la documentación cuando el runtime evoluciona.
+---
+
+Para un campo nuevo: actualiza el struct de Go, el esquema compartido o el específico del protocolo, las pruebas del analizador, las pruebas de validación, un ejemplo representativo y la referencia de configuración. Para un validador nuevo: implementa y registra `ServiceValidator`, añade restricciones de esquema cuando sean estructurales y prueba los errores y las advertencias. Para un protocolo o plugin nuevo: actualiza la estrategia o el SDK, el registro, los ejemplos, las referencias de la CLI o de despliegue y la guía correspondiente.
+
+Los cambios de comportamiento en la CLI, el analizador, los protocolos, los plugins integrados, los esquemas, el instalador, Docker, Compose, Helm o los archivos del SDK público afectan a la documentación. Añade o actualiza la documentación en el mismo pull request, o pide a un mantenedor que aplique la etiqueta `nodoc` con una justificación. Los pull requests limitados a los metadatos de dependencias de Go (`go.mod` y `go.sum`) no requieren una actualización de la documentación.
