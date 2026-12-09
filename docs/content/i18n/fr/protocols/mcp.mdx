@@ -1,0 +1,8 @@
+---
+title: Déception MCP
+description: Exposez des outils decoy qui révèlent les tentatives de prompt injection visant les agents IA.
+---
+
+Les fichiers de service MCP requièrent `tools` et n'utilisent pas `commands`. Chaque outil possède un nom, une description, des paramètres, des annotations facultatives et un handler JSON. L'endpoint Streamable HTTP est `/mcp` sur l'adresse configurée.
+
+Maintenez l'outil decoy en dehors de tout périmètre d'exécution d'outils réels. Enregistrez les invocations comme des événements de sécurité, alertez en cas d'utilisation inattendue et testez avec un agent isolé. Consultez la [recette du tripwire MCP](../../recipes/mcp-tripwire).

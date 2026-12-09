@@ -1,0 +1,74 @@
+---
+title: プラグインを作成する
+description: 公開されている Go SDK を通じて、コマンドのレスポンス、HTTP の挙動、バイナリ TCP のやり取り、バックグラウンドサービスを拡張します。
+---
+
+すぐにカスタマイズできるリポジトリが必要な場合は、[Beelzebub Plugin Blueprint](/plugins/blueprint) から始めてください。互換性のある Go モジュール、`plugins.yaml`、自動登録、的を絞ったユニットテストが含まれています。
+
+`pkg/plugin` のインターフェースを 1 つ以上実装し、メタデータを返し、`init()` から登録します。
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest` には、生のコマンド、クライアント IP、プロトコル、セッション履歴、プラグインの設定が含まれます。`HTTPPlugin` はステータス、ヘッダー、コンテンツタイプ、ボディを返します。`ServicePlugin` は開始/停止のライフサイクルを自ら管理します。ユニットテスト、`plugins.yaml` マニフェスト、互換性のある `go.mod` を追加したうえで、プラグインリポジトリからインストールし、サービスのルートでそのメタデータ名を参照してください。
+
+## ワイヤープラグインを実装する [#implement-a-wire-plugin]
+
+フレーム化された TCP サービスで、リクエストとレスポンスの正確なバイト列にプロトコルを意識してアクセスする必要がある場合は、`WirePlugin` を使用します。ワイヤープラグインは、コマンドのレスポンス生成と汎用パッチの適用後、レスポンスが書き込まれてインタラクションイベントが発行される前に実行されます。
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+メタデータ名は、それを必要とするサービスでのみ有効にします。
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext` は、`Request`、`Response`、`CommandOutput`、`Metadata`、`History`、`ConnID`、クライアントの識別情報、そしてコマンドとサービスの公開スナップショットを提供します。リクエスト、履歴、コマンド、サービスの値は読み取り専用として扱ってください。コミットされるのはレスポンスのバイト列、論理的なコマンド出力、メタデータだけであり、それも `OnExchange` が `nil` を返した場合に限られます。ランタイムはエラーとパニックをそのフック内に封じ込め、設定されている次のワイヤープラグインの処理を続行します。
+
+フックは、異なる TCP 接続に対して並行して実行される場合があります。共有状態は同期し、ハンドシェイクの状態は `SessionKey` ではなく `ConnID` をキーにして管理してください。`SessionKey` は、同じ送信元からの複数の接続で共有されることがあるためです。やり取りをまたいで状態を保持する場合は、オプションの `WireSessionCloser` インターフェースを実装します。
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+シャットダウンフックは期限付きのコンテキストを受け取り、速やかに戻る必要があります。保持するバイトスライスはコピーし、接続ごとの状態に上限を設け、未完了のセッションを削除し、プラグインのエラーやパニックに加えて同時接続もテストしてください。組み込みの VNC 実装は、プロセスグローバルなセッション状態を持たずにチャレンジとレスポンスを相関付ける際のリファレンスです。
+
+フレーミング、パッチ、レスポンスの順序、イベントの挙動については、[バイナリ TCP フレームワーク](/protocols/binary-tcp)を参照してください。
+
+## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

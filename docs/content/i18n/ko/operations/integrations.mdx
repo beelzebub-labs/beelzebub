@@ -1,0 +1,14 @@
+---
+title: 선택적 통합
+description: 명시적인 데이터 흐름 제어와 함께 RabbitMQ, Prometheus, LLM 프로바이더, Beelzebub Cloud를 연결합니다.
+---
+
+RabbitMQ는 `core.tracings.rabbit-mq` 아래에서 설정합니다. Beelzebub Cloud는 `core.beelzebub-cloud` 또는 `BEELZEBUB_CLOUD_*` 변수를 사용하며 URI와 인증 토큰이 모두 필요합니다. 설치 프로그램은 Cloud 엔드포인트를 확인할 수 있으며 자격 증명을 비공개 `.env` 파일에 기록합니다.
+
+LLM 프로바이더는 서비스별로 설정합니다. OpenAI는 `OPEN_AI_SECRET_KEY`를 사용하고, Ollama는 설정된 `host`를 사용합니다. 프로바이더로 향하는 아웃바운드 트래픽은 허용 목록으로 관리하고, 수집된 입력 중 무엇이 각 프로바이더로 전송되는지 문서화하세요.
+
+이러한 통합은 선택 사항이며, 정적 핸들러만 사용하는 로컬 배포에는 필요하지 않습니다.
+
+## Beelzebub Runtime 그 너머 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

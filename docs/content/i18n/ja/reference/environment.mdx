@@ -1,0 +1,33 @@
+---
+title: 環境変数
+description: YAML を編集せずに、コア設定を上書きし、デプロイ用のシークレットを渡します。
+---
+
+空でないランタイムの環境変数の値は、コア YAML を上書きします。真偽値には、Go が受け付ける真偽値の構文を使用します。これには `true`/`false`、`1`/`0`、`t`/`f` と、受け付けられる大文字・小文字のバリエーションが含まれます。不正な真偽値があると、設定の読み込みは停止します。
+
+| 変数 | 型 | 意味 |
+| --- | --- | --- |
+| `BEELZEBUB_LOGGING_DEBUG` | 真偽値 | デバッグログを有効にする |
+| `BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER` | 真偽値 | 呼び出し元の情報を含める |
+| `BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP` | 真偽値 | ログのタイムスタンプを無効にする |
+| `BEELZEBUB_LOGGING_LOGS_PATH` | 文字列 | ログのディレクトリ |
+| `BEELZEBUB_RABBITMQ_ENABLED` | 真偽値 | RabbitMQ トレーシングを有効にする |
+| `BEELZEBUB_RABBITMQ_URI` | 文字列 | AMQP の接続 URI |
+| `BEELZEBUB_PROMETHEUS_ENABLED` | 真偽値 | メトリクスのリスナーを有効にする (デフォルトは `false`)。`core.prometheus.enabled` を上書きする |
+| `BEELZEBUB_PROMETHEUS_PATH` | 文字列 | メトリクスの HTTP パス。リスナーを有効にするものではない |
+| `BEELZEBUB_PROMETHEUS_PORT` | 文字列 | メトリクスの待ち受けアドレス。例: `:2112` |
+| `BEELZEBUB_CLOUD_ENABLED` | 真偽値 | オプションの Cloud レポートを有効にする |
+| `BEELZEBUB_CLOUD_URI` | 文字列 | Cloud のエンドポイント |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | シークレット文字列 | Cloud の認証情報 |
+| `BEELZEBUB_SERVICES_CONFIG` | JSON 配列 | サービスディレクトリからの読み込みを、インラインのサービスオブジェクトで置き換える |
+| `OPEN_AI_SECRET_KEY` | シークレット文字列 | LLM 連携で使用される OpenAI の認証情報 |
+| `BEELZEBUB_GITHUB_TOKEN` | シークレット文字列 | プラグインコマンドとインストーラーで使用する、プライベートな GitHub リポジトリの認証情報 |
+| `NO_COLOR` | 存在フラグ | CLI のカラー出力を無効にする |
+
+`BEELZEBUB_SERVICES_CONFIG` は `--conf-services` よりも優先されます。JSON 配列でなければならず、サービス YAML と同じフィールド名を使用し、同じスキーマと手続き的なチェックによって検証されます。
+
+## インストーラー専用の変数 [#installer-only-variables]
+
+インストールスクリプトは、Git のタグ、ブランチ、またはコミットを選択する `BEELZEBUB_INSTALL_REF` と、クローン先のディレクトリを指定する `BEELZEBUB_INSTALL_DIR` も受け付けます。Cloud の URI/トークンと GitHub トークンは、インストーラーのプロンプトの初期値としても使用できます。これらの変数はインストールを制御するものであり、コア YAML を上書きするものではありません。
+
+認証情報を含む値は決してコミットしないでください。オーケストレーターのシークレットストアを使用し、ログ、キュー、Cloud での保持を制限してください。

@@ -1,0 +1,13 @@
+---
+title: 문제 해결
+description: 설치, 설정, 포트, plugin과 관련된 일반적인 오류를 진단합니다.
+---
+
+1. 리스너를 디버깅하기 전에 `beelzebub validate`를 실행하세요. 파싱 오류, 스키마 오류, 절차적 오류, 품질 경고를 보고합니다.
+2. `--conf-core`와 `--conf-services`에 전달된 실제 경로를 확인하세요.
+3. `ss -lnt`, `lsof -iTCP` 또는 Docker 포트 매핑으로 포트 충돌을 확인하세요.
+4. 서비스가 하나도 시작되지 않으면 서비스 디렉터리가 비어 있지 않은지, `BEELZEBUB_SERVICES_CONFIG`가 이를 재정의하고 있지 않은지 확인하세요.
+5. LLM 서비스의 경우 프로바이더, 모델, 엔드포인트, `OPEN_AI_SECRET_KEY`를 확인하세요. 키를 YAML에 커밋해서는 안 됩니다.
+6. plugin의 경우 `beelzebub plugin list`를 실행하고, `configurations/lockfile.yaml`을 살펴보고, 설치/업데이트/제거 후에는 다시 빌드하세요.
+
+더 자세한 점검은 [검증](../../reference/validation), [plugin](../../plugins/management), [프로덕션 안전](../../operations/production-safety)을 참고하세요.

@@ -1,0 +1,50 @@
+---
+title: Options d'installation
+description: Choisissez le mode de déploiement adapté à votre environnement de laboratoire ou de production.
+---
+
+## Installateur (recommandé pour une première exécution) [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+L'installateur peut aussi être lancé en mode interactif avec `./install.sh`. `-y` répond automatiquement aux invites relatives aux prérequis. `--plugin`, `--token`, `--uri`, `--github-token` et `--ref` configurent les plugins, la remontée Cloud facultative, les dépôts privés et la ref du checkout.
+
+## Build Go local [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+Le mode local nécessite Go 1.25.9, Git et Make. Les exemples par défaut incluent des ports privilégiés ; exécutez le runtime avec un utilisateur convenablement isolé ou sélectionnez un ensemble de services non privilégiés.
+
+## Compose directement [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+Compose compile les plugins déclarés à l'intérieur de l'image et monte `configurations/` et `state/`. Transmettez `BEELZEBUB_GITHUB_TOKEN` via l'environnement de build pour les sources de plugins privées.
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+Passez en revue les valeurs du chart et surchargez-les avant d'exposer un service. Le chart monte une configuration core et une configuration de service dans le pod ; son port de service doit correspondre à l'adresse de service configurée.
+
+## Mises à niveau [#upgrades]
+
+Épinglez les checkouts Git, les tags d'images Docker, les tags d'images Helm et les refs de plugins dans les environnements contrôlés. Exécutez `beelzebub validate` et un smoke test avant de basculer le trafic vers un nouveau runtime.
+
+## Au-delà de Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

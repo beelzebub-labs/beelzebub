@@ -1,0 +1,15 @@
+---
+title: Statischer HTTP-Decoy
+description: Eine kleine Weboberfläche mit geordneten Routen, realistischen Headern und einem sicheren Fallback aufbauen.
+---
+
+Kopieren Sie `examples/http-lab.yaml` nach `configurations/services/`, führen Sie `beelzebub validate` aus und starten Sie die Runtime. Testen Sie sowohl die erwartete Seite als auch eine Methode, die absichtlich abgelehnt wird. Platzieren Sie einen Catch-all an letzter Stelle und vermeiden Sie echte Anwendungsinhalte.
+
+<ExampleCode name="http-lab.yaml" />
+
+```bash
+curl -i http://localhost:8080/
+curl -i -X POST http://localhost:8080/
+```
+
+Das herunterladbare Beispiel wird in der CI gegen das HTTP-Schema validiert.

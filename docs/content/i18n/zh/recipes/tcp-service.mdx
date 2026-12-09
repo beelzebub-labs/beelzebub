@@ -1,0 +1,8 @@
+---
+title: TCP 服务模拟
+description: 通过 banner、有序的负载处理器和可观测的响应来模拟一个文本服务。
+---
+
+对于面向行的服务，请从 `examples/tcp-redis.yaml` 入手。定义一个可选的 banner，然后将具体的命令表达式放在回退规则或兜底规则之前。尽可能使用真实的客户端来测试该服务，并确认请求、具名处理器和响应都出现在交互事件中。
+
+对于消息中包含任意字节或可能跨越多次 TCP 读取的协议，请改用[二进制 TCP 框架](/protocols/binary-tcp)。[VNC 凭据捕获实践示例](/recipes/vnc-credential-capture)演示了一个有状态的分帧握手。

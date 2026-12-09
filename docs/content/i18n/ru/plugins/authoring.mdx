@@ -1,0 +1,74 @@
+---
+title: Разработка плагина
+description: Расширяйте ответы на команды, поведение HTTP, бинарные TCP-обмены или фоновые сервисы с помощью публичного Go SDK.
+---
+
+Если вам нужен репозиторий, готовый к доработке, начните с [Beelzebub Plugin Blueprint](/plugins/blueprint). Он включает совместимый Go-модуль, `plugins.yaml`, автоматическую регистрацию и узконаправленный модульный тест.
+
+Реализуйте один или несколько интерфейсов из `pkg/plugin`, верните метаданные и зарегистрируйте плагин из `init()`:
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest` содержит исходную команду, IP-адрес клиента, протокол, историю сессии и конфигурацию плагина. `HTTPPlugin` возвращает статус, заголовки, тип содержимого и тело ответа. `ServicePlugin` управляет жизненным циклом запуска и остановки. Добавьте модульные тесты, манифест `plugins.yaml` и совместимый `go.mod`; затем установите плагин из его репозитория и укажите его имя из метаданных в маршруте сервиса.
+
+## Реализация wire-плагина [#implement-a-wire-plugin]
+
+Используйте `WirePlugin`, когда TCP-сервису с фреймингом нужен учитывающий протокол доступ к точным байтам запроса и ответа. Wire-плагин выполняется после генерации ответа на команду и применения универсальных патчей, но до записи ответа и отправки события взаимодействия.
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+Включайте имя из метаданных только для тех сервисов, которым оно нужно:
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext` предоставляет `Request`, `Response`, `CommandOutput`, `Metadata`, `History`, `ConnID`, идентификационные данные клиента, а также публичные снимки команды и сервиса. Считайте значения запроса, истории, команды и сервиса доступными только для чтения. Фиксируются только байты ответа, логический вывод команды и метаданные, и только если `OnExchange` возвращает `nil`. Runtime изолирует ошибки и panic в пределах этого хука и переходит к следующему настроенному wire-плагину.
+
+Хуки могут выполняться параллельно для разных TCP-соединений. Синхронизируйте общее состояние и привязывайте состояние handshake к `ConnID`, а не к `SessionKey`, поскольку последний может быть общим для нескольких соединений от одного источника. Если состояние сохраняется между обменами, реализуйте необязательный интерфейс `WireSessionCloser`:
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+Хуки завершения получают контекст с ограниченным временем жизни и должны возвращать управление без задержек. Копируйте все срезы байтов, которые сохраняете, ограничивайте объём состояния на одно соединение, удаляйте незавершённые сессии и тестируйте как одновременные соединения, так и ошибки и panic плагина. Встроенная реализация VNC служит эталоном сопоставления challenge и response без глобального для процесса состояния сессий.
+
+Фрейминг, патчи, порядок формирования ответа и поведение событий описаны в разделе [бинарный TCP-фреймворк](/protocols/binary-tcp).
+
+## За пределами Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

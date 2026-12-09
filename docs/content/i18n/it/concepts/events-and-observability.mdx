@@ -1,0 +1,10 @@
+---
+title: Eventi e osservabilità
+description: Raccogli le evidenze delle interazioni tramite log, Prometheus, RabbitMQ e il reporting Cloud opzionale.
+---
+
+Ogni interazione diventa un evento tracer con protocollo, indirizzo sorgente, dati del comando o della richiesta, risposta, stato, campi di identità e metadati specifici del protocollo. L'input TCP binario che non è UTF-8 valido viene preservato in `CommandRaw` come sequenze di escape `\xNN` reversibili. Un wire plugin può arricchire la mappa `Metadata` dell'evento; il plugin VNC integrato la usa per una rappresentazione correlata di challenge, risposta e analisi autorizzata.
+
+Prometheus è disabilitato per impostazione predefinita e non apre alcuna porta per le metriche, a meno che `core.prometheus.enabled` non sia `true` (oppure `BEELZEBUB_PROMETHEUS_ENABLED=true`). Quando è abilitato, espone `beelzebub_events_total` oltre ai contatori per protocollo, come `beelzebub_ssh_events_total`, `beelzebub_http_events_total`, `beelzebub_tcp_events_total`, `beelzebub_telnet_events_total` e `beelzebub_mcp_events_total`, sull'endpoint configurato (`:2112/metrics` nella configurazione del repository).
+
+Quando è abilitato, RabbitMQ pubblica JSON strutturato sulla coda `event`. Il reporting Cloud è opzionale; leggi [integrazione Cloud](../../operations/integrations) prima di inviare i dati acquisiti all'esterno dell'host.

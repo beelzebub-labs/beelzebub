@@ -1,0 +1,16 @@
+---
+title: Tu primer servicio
+description: Crea, valida, ejecuta y prueba un servicio de engaño HTTP mínimo.
+---
+
+Descarga o copia el ejemplo mantenido en `configurations/services/http-lab.yaml`. El archivo mostrado y la descarga se generan a partir de la misma fuente que valida la CI.
+
+<ExampleCode name="http-lab.yaml" />
+
+Valida la configuración antes de iniciar el runtime:
+
+```bash
+beelzebub validate
+```
+
+Inícialo con `beelzebub run` y, a continuación, prueba `/` y una ruta desconocida. Los comandos se evalúan en orden: coloca las rutas específicas antes de la ruta comodín. Una ruta cuya expresión regular coincide, pero cuya lista de métodos excluye la solicitud, devuelve `405` con `Allow`; una ruta comodín sin `methods` acepta todos los métodos.

@@ -1,0 +1,4 @@
+{
+  "title": "Plugin",
+  "pages": ["management", "authoring", "blueprint", "manifest-and-config"]
+}

@@ -1,0 +1,10 @@
+---
+title: Konfigurationsmodell
+description: Core-Einstellungen, Dienstdateien, Vorrangregeln, Matching und Validierung verstehen.
+---
+
+Die Core-Einstellungen liegen in `configurations/beelzebub.yaml`; jeder Decoy liegt normalerweise in einer eigenen Datei unter `configurations/services/`. Das Feld `protocol` des Dienstes wählt SSH, HTTP, TCP, TELNET oder MCP aus. `commands`, `fallbackCommand` und `tools` sind protokollspezifisch.
+
+Umgebungsvariablen überschreiben die Werte des Core-YAML. Ist `BEELZEBUB_SERVICES_CONFIG` gesetzt, wird dessen JSON-Array anstelle des Dienstverzeichnisses verwendet. Die vollständige Referenz zu Feldern und Vorrangregeln finden Sie unter [Konfiguration](../../reference/configuration).
+
+Die Validierung hat zwei Ebenen: Eingebettete JSON Schemas (Draft-07) erzwingen die Struktur, während Go-Validatoren feldübergreifende Bedingungen, Regexe, Dateien, Kollisionen und Qualitätswarnungen prüfen. Behandeln Sie Fehler als Blocker und prüfen Sie Warnungen, bevor Sie einen Dienst exponieren.

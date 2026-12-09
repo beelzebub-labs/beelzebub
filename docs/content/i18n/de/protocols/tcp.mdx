@@ -1,0 +1,32 @@
+---
+title: TCP-Deception
+description: Text- und Binärdienste über TCP mit bytesicherem Matching, zustandsbehafteten Antworten und optionalen Plugins emulieren.
+---
+
+TCP-Dienste können ein zeilenorientiertes Protokoll wie Redis oder ein binäres Protokoll mit Framing wie MQTT, LDAP, SMB, RDP, MSSQL oder VNC nachbilden. Verwenden Sie `banner` für Bytes, die unmittelbar nach dem Verbindungsaufbau gesendet werden, und geordnete `commands` für das Matching von Requests. Der erste passende reguläre Ausdruck gewinnt.
+
+## Einen TCP-Modus wählen [#choose-a-tcp-mode]
+
+| Modus | Konfiguration | Wann verwenden |
+| --- | --- | --- |
+| Text | `wireEncoding` weglassen und in der Regel auch `framing` weglassen | Requests sind UTF-8 oder ASCII, und die Grenzen der Commands sind leicht zu erkennen |
+| Binär | `wireEncoding: latin1` setzen und `framing` konfigurieren | Jedes Byte muss das Matching unverändert überstehen, und Antworten müssen Byte für Byte geschrieben werden |
+
+Ohne Framing sammelt der Reader Bytes, bis ein Command passt. Das ist für Textdienste praktisch, aber ein TCP-`Read` ist keine Grenze einer Anwendungsnachricht. Binäre Dienste sollten immer ein Framing deklarieren, damit fragmentierte Requests nicht zu früh verarbeitet und per Pipelining gesendete Nachrichten nicht zusammengeführt werden.
+
+## Verhalten von Requests und Antworten [#request-and-response-behavior]
+
+- `commands` werden von oben nach unten ausgewertet; platzieren Sie spezifische Signaturen vor Catch-all-Ausdrücken.
+- Statische Handler verwenden das Wire-Encoding des Dienstes. Mit `latin1` werden `\xHH`-Werte aus dem YAML wieder auf ihre ursprünglichen Bytes abgebildet.
+- `fallbackCommand` verarbeitet nicht gematchte, textorientierte Eingaben. Bei binären Zustandsautomaten mit Framing machen explizite Handler Zustand und Nachweise klarer.
+- `closeAfter` schreibt die Antwort und beendet anschließend die Verbindung.
+- Request-Daten, die kein gültiges UTF-8 sind, bleiben im Feld `CommandRaw` des Tracer-Events als umkehrbare `\xNN`-Escapes erhalten.
+- `maxHistory` begrenzt den gespeicherten Gesprächskontext pro Dienst und Quelle; `0` verwendet den Runtime-Standard von 20 Einträgen.
+
+TCP kennt weder ein HTTP-Methoden- noch ein MCP-Tool-Modell. Testen Sie jeden Dienst mit einem echten Client und sowohl mit fragmentierten als auch mit per Pipelining gesendeten Eingaben.
+
+<Cards>
+  <Card title="Einen Text-TCP-Dienst erstellen" href="/recipes/tcp-service" />
+  <Card title="Binary TCP konfigurieren" href="/protocols/binary-tcp" />
+  <Card title="VNC-Authentifizierungsnachweise erfassen" href="/recipes/vnc-credential-capture" />
+</Cards>

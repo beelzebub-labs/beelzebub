@@ -1,0 +1,10 @@
+---
+title: イベントとオブザーバビリティ
+description: ログ、Prometheus、RabbitMQ、オプションの Cloud レポートを通じて、インタラクションの証跡を収集します。
+---
+
+すべてのインタラクションは、プロトコル、送信元アドレス、コマンド/リクエストのデータ、レスポンス、ステータス、識別情報のフィールド、プロトコル固有のメタデータを含むトレーサーイベントになります。有効な UTF-8 ではないバイナリ TCP の入力は、可逆な `\xNN` エスケープとして `CommandRaw` に保持されます。ワイヤープラグインはイベントの `Metadata` マップに情報を追加できます。組み込みの VNC プラグインは、相関付けされたチャレンジ、レスポンス、および許可された解析用の表現を記録するためにこれを使用します。
+
+Prometheus はデフォルトで無効になっており、`core.prometheus.enabled` が `true` (または `BEELZEBUB_PROMETHEUS_ENABLED=true`) でない限り、メトリクス用のポートをバインドしません。有効にすると、設定されたエンドポイント (リポジトリの設定では `:2112/metrics`) で、`beelzebub_events_total` に加えて、`beelzebub_ssh_events_total`、`beelzebub_http_events_total`、`beelzebub_tcp_events_total`、`beelzebub_telnet_events_total`、`beelzebub_mcp_events_total` といったプロトコル別のカウンターを公開します。
+
+RabbitMQ を有効にすると、構造化された JSON が `event` キューにパブリッシュされます。Cloud レポートはオプションです。取得したデータをホストの外部に送信する前に、[Cloud 連携](../../operations/integrations)を読んでください。

@@ -1,0 +1,4 @@
+{
+  "title": "实践示例",
+  "pages": ["http-decoy", "llm-ssh", "mcp-tripwire", "tcp-service", "vnc-credential-capture", "observability", "external-plugin"]
+}

@@ -1,0 +1,17 @@
+---
+title: Sécurité en production
+description: Une checklist pour des déploiements de déception autorisés, isolés et respectueux de la vie privée.
+---
+
+Avant toute exposition :
+
+- Obtenez une autorisation écrite et définissez le périmètre surveillé, la durée de rétention et le responsable des incidents.
+- Isolez le runtime des identifiants de production, des services de métadonnées, des plans de contrôle et des réseaux internes de confiance.
+- Utilisez des listeners non privilégiés lorsque c'est possible ; si des ports privilégiés sont requis, appliquez le principe du moindre privilège et des contrôles au niveau de l'hôte.
+- Restreignez le trafic sortant, en particulier vers les fournisseurs de LLM, les plugins, les files de messages et les endpoints Cloud.
+- Utilisez des identités et des secrets synthétiques. Ne placez jamais une clé OpenAI ni un identifiant opérationnel dans le YAML d'un service.
+- Considérez les plugins externes comme du code arbitraire exécuté dans le processus ; relisez-les, épinglez-les, testez-les et recompilez de manière délibérée.
+- Ne configurez `trustedProxies` que pour des CIDR de proxys connus, et protégez les clés TLS ainsi que les logs capturés.
+- Surveillez les métriques et l'acheminement des événements, testez l'arrêt et répétez la suppression des données.
+
+Le runtime est un composant de recherche et de détection, pas une frontière de sécurité. Validez chaque configuration avec `beelzebub validate` et effectuez un smoke test authentifié et autorisé avant d'activer l'ingress.

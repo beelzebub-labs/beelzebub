@@ -1,0 +1,12 @@
+---
+title: Kubernetes и Helm
+description: Разверните настроенный сервис Beelzebub с помощью Helm chart из репозитория.
+---
+
+```bash
+helm install beelzebub ./beelzebub-chart --namespace deception --create-namespace
+helm upgrade beelzebub ./beelzebub-chart --namespace deception
+helm uninstall beelzebub --namespace deception
+```
+
+Перед установкой переопределите тег образа, порт service, YAML ядра, YAML сервиса, ресурсы, security context и значения ingress. Chart монтирует в pod ConfigMap ядра и ConfigMap сервиса. Добавьте probes, сетевые политики, ссылки на секреты и долговременные хранилища событий в соответствии со стандартами вашего кластера.

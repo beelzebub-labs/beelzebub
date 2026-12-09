@@ -1,0 +1,29 @@
+---
+title: 文档工作流
+description: 编写可靠的 Fumadocs 页面和以仓库为依据的示例。
+---
+
+运行文档项目需要 Node.js 24+ 和 pnpm 11.15。`.node-version` 和 `packageManager` 字段锁定了这两个工具链的版本；Corepack 可以在本地激活 pnpm。
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+```
+
+页面标题使用 Title Case，必须提供有用的描述，优先编写简短且以任务为导向的页面，链接到权威来源，并标记出应由校验器测试的配置片段。图表仅限于架构、生命周期和数据流关系，即那些用图示比用文字更清晰的内容。
+
+站点是静态的，从 `docs/dist/` 部署。构建预览或使用其他源站时，请设置 `SITE_URL`。
+
+## 翻译 [#translations]
+
+`docs/content/docs/` 中的英文页面是唯一的权威来源。译文位于 `docs/content/i18n/<language>/` 下相同的相对路径，并在 `/<language>/` 下提供访问。没有译文的页面会以英文呈现并附带提示，因此一种语言可以逐页翻译。
+
+- 内部链接的写法与英文页面完全一致，不加语言前缀。Markdown 链接和 `<Card>` 的目标会在构建时被本地化；只有原始的 `<a href>` 元素需要加上 `/<language>` 前缀。
+- 在页面旁边的 `meta.json` 中翻译章节标题，并保持其 `pages` 数组与英文文件完全相同。
+- 界面字符串以及语言切换器中显示的语言名称位于 `docs/src/i18n/ui/<language>.json`。
+- 要添加一种语言，请将其代码加入 `docs/src/lib/i18n.ts` 中的 `languages`，然后添加界面字符串和最初的几个页面。
+
+修改英文页面时，请在同一个 pull request 中更新其译文，或者删除已过时的译文，让读者回退到最新的内容。翻译后的 README 位于 `docs/readme/`。

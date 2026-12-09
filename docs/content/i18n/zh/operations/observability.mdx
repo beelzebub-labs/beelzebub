@@ -1,0 +1,22 @@
+---
+title: 可观测性
+description: 监控交互、运行时健康状况和事件投递，同时不失去对敏感数据的管控。
+---
+
+Prometheus 默认处于禁用状态。当 `core.prometheus.enabled` 为 `false` 或被省略时，即使配置了 `path` 和 `port`，运行时也不会启动指标 HTTP 服务器或绑定指标端口。已有的配置在升级之后必须显式启用指标。
+
+设置 `core.prometheus.enabled: true` 或 `BEELZEBUB_PROMETHEUS_ENABLED=true`，即可在已配置的 `path` 和 `port` 上监听。启用时这两个字段均为必填；仓库配置提供的是 `/metrics` 和 `:2112`。环境变量的值会覆盖 YAML，因此 `BEELZEBUB_PROMETHEUS_ENABLED=false` 同样会禁用在 YAML 中启用的监听器。
+
+```yaml
+core:
+  prometheus:
+    enabled: true
+    path: "/metrics"
+    port: ":2112"
+```
+
+默认的 Docker Compose 文件不会发布指标端口。若要在桥接网络模式下从主机抓取指标，请启用指标，并将 `"127.0.0.1:2112:2112"` 添加到 `beelzebub` 服务的 `ports` 中，然后重新创建容器。在主机网络模式下，运行时的开关直接控制监听器。Helm chart 的 `beelzebubCoreConfigs` 中同样默认为 `enabled: false`。
+
+计数器包括 `beelzebub_events_total`、`beelzebub_ssh_events_total`、`beelzebub_http_events_total`、`beelzebub_tcp_events_total`、`beelzebub_telnet_events_total` 和 `beelzebub_mcp_events_total`。
+
+启用 RabbitMQ 追踪后，JSON 事件会被发布到 `event` 队列。请使用 TLS、身份认证、队列权限、保留策略控制以及专用的 vhost。日志和事件可能包含凭据、请求头、请求体、命令和环境数据；请限制访问权限，并在下游进行脱敏。

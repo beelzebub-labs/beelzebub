@@ -1,0 +1,50 @@
+---
+title: Opzioni di installazione
+description: Scegli la modalità di deployment più adatta al tuo ambiente di laboratorio o di produzione.
+---
+
+## Installer (consigliato per la prima esecuzione) [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+L'installer può essere eseguito anche in modalità interattiva con `./install.sh`. `-y` risponde automaticamente alle richieste sui prerequisiti, per un'esecuzione non presidiata. `--plugin`, `--token`, `--uri`, `--github-token` e `--ref` configurano i plugin, il reporting Cloud opzionale, i repository privati e il ref del checkout.
+
+## Build Go locale [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+La modalità locale richiede Go 1.25.9, Git e Make. Gli esempi predefiniti includono porte privilegiate; esegui il runtime con un utente adeguatamente isolato oppure seleziona un insieme di servizi non privilegiati.
+
+## Compose direttamente [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+Compose compila i plugin dichiarati all'interno dell'immagine e monta `configurations/` e `state/`. Per le sorgenti di plugin private, passa `BEELZEBUB_GITHUB_TOKEN` attraverso l'ambiente di build.
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+Esamina i valori del chart e sovrascrivili prima di esporre un servizio. Il chart monta nel pod una configurazione core e una configurazione di servizio; la porta del suo service deve corrispondere all'indirizzo del servizio configurato.
+
+## Aggiornamenti [#upgrades]
+
+Negli ambienti controllati, fissa i checkout Git, i tag delle immagini Docker, i tag delle immagini Helm e i ref dei plugin. Esegui `beelzebub validate` e uno smoke test prima di spostare il traffico su un nuovo runtime.
+
+## Oltre Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

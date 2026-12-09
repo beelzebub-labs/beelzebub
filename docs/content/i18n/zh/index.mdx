@@ -1,0 +1,34 @@
+---
+title: 首页
+description: 为基础设施和 AI 智能体攻击面部署自适应的欺骗服务。
+keywords: [honeypot, deception, cybersecurity, MCP, LLM]
+---
+
+Beelzebub 是一个开源的欺骗防御运行时，支持 SSH、HTTP、TCP、TELNET 和 MCP。使用 YAML 定义逼真的诱饵，采集高保真事件，并通过 Go 插件扩展运行时。
+
+<div class="not-prose grid gap-4 sm:grid-cols-3 my-8">
+  <a class="rounded-xl border p-4 hover:bg-fd-accent" href="/zh/getting-started/quick-start"><strong>部署你的第一个诱饵</strong><br /><span class="text-fd-muted-foreground">使用 Docker 安全起步。</span></a>
+  <a class="rounded-xl border p-4 hover:bg-fd-accent" href="/zh/concepts/architecture"><strong>了解运行时</strong><br /><span class="text-fd-muted-foreground">理清配置与事件的流转。</span></a>
+  <a class="rounded-xl border p-4 hover:bg-fd-accent" href="/zh/plugins/authoring"><strong>构建扩展</strong><br /><span class="text-fd-muted-foreground">添加受信任的 Go 插件。</span></a>
+</div>
+
+## 选择你的路径 [#choose-your-path]
+
+- **安全运维人员：** 安装、配置、暴露、监控诱饵，并安全地将其下线。
+- **AI 安全团队：** 部署 MCP 绊线和由 LLM 驱动的交互，以衡量智能体防护机制被绕过的情况。
+- **开发者：** 使用公开的插件 SDK，添加协议，并保持 schema、校验器、测试和文档的一致。
+
+## 文档版本 [#documentation-version]
+
+这些页面跟踪仓库的 `main` 分支，其中可能包含比最新发布标签更新的功能。对于已发布版本的部署，请选择对应的 Git 标签，并以该标签中提交的 schema 作为兼容性边界。
+
+<Cards>
+  <Card title="安装" href="/getting-started/installation" />
+  <Card title="配置" href="/reference/configuration" />
+  <Card title="协议" href="/protocols" />
+  <Card title="运维" href="/operations/production-safety" />
+</Cards>
+
+## Beelzebub 运行时之外 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

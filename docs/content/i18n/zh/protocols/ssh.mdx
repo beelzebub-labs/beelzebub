@@ -1,0 +1,8 @@
+---
+title: SSH 欺骗
+description: 通过静态命令或有状态的 LLM 响应来模拟交互式 SSH 会话。
+---
+
+设置 `serverVersion`、`serverName` 和 `passwordRegex`，以塑造握手和认证面。命令处理器接收原始输入；LLM 会话还会收到每个会话的历史记录。请设置一个有限的 `deadlineTimeoutSeconds`，并使用虚构凭据。
+
+[LLM SSH 实践示例](../../recipes/llm-ssh)演示了如何在不把密钥写入 YAML 的情况下配置 OpenAI。

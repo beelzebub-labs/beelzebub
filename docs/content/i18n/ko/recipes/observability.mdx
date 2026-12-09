@@ -1,0 +1,6 @@
+---
+title: 옵저버빌리티 파이프라인
+description: 랩 배포 환경에서 Prometheus 카운터와 RabbitMQ 이벤트 전달을 확인합니다.
+---
+
+`core.prometheus.enabled: true`를 명시적으로 설정하는 `examples/core-observability.yaml`의 코어 설정을 사용하고, 서비스를 시작해 한 번 요청한 다음 `/metrics`를 조회하세요. 기본 runtime 설정에서는 메트릭이 비활성화되어 있습니다. Docker 포트 게시에 대해서는 [옵저버빌리티 설정](../../operations/observability)을 따르세요. RabbitMQ가 활성화되어 있다면 최소 권한 계정으로 `event` 큐를 소비하고, 다운스트림의 보존 및 마스킹 정책이 적용되는지 확인하세요.
