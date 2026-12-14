@@ -1,0 +1,116 @@
+---
+title: 服务配置
+description: API 版本 v1 中核心 YAML 字段与各服务 YAML 字段的参考。
+---
+
+Beelzebub 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文件的目录或 `BEELZEBUB_SERVICES_CONFIG` JSON 数组。未知的服务键会被拒绝。YAML 解析完成后，环境变量会覆盖非空的核心值。
+
+## 核心配置 [#core-configuration]
+
+所有核心设置都嵌套在 `core` 之下。
+
+| YAML 路径 | 类型 | 仓库默认值 | 用途 |
+| --- | --- | --- | --- |
+| `logging.debug` | 布尔值 | `false` | 启用调试级别的运行时日志 |
+| `logging.debugReportCaller` | 布尔值 | `false` | 在日志记录中添加源代码调用方 |
+| `logging.logDisableTimestamp` | 布尔值 | `true` | 从日志输出中移除时间戳 |
+| `logging.logsPath` | 字符串 | `./logs` | 日志文件目录 |
+| `tracings.rabbit-mq.enabled` | 布尔值 | `false` | 将追踪事件发布到 RabbitMQ |
+| `tracings.rabbit-mq.uri` | 字符串 | 空 | AMQP 连接 URI |
+| `prometheus.enabled` | 布尔值 | `false` | 启动指标监听器；为 false 或省略时，不绑定任何指标端口 |
+| `prometheus.path` | 字符串 | `/metrics` | 启用时指标的 HTTP 路径 |
+| `prometheus.port` | 字符串 | `:2112` | 指标监听地址 |
+| `beelzebub-cloud.enabled` | 布尔值 | `false` | 启用 Beelzebub Cloud 上报 |
+| `beelzebub-cloud.uri` | 字符串 | 空 | Cloud 端点 |
+| `beelzebub-cloud.auth-token` | 字符串 | 空 | Cloud 凭据；建议通过环境密钥提供 |
+
+## 服务字段 [#service-fields]
+
+| 字段 | 类型 | 是否必填 | 说明 |
+| --- | --- | --- | --- |
+| `apiVersion` | 字符串 | 是 | 必须为 `v1` |
+| `protocol` | 字符串 | 是 | `http`、`ssh`、`tcp`、`telnet` 或 `mcp` |
+| `address` | 字符串 | 是 | `host:port`、`:port`、带方括号的 IPv6 或 Unix 套接字路径 |
+| `description` | 字符串 | 否 | 便于人阅读的服务标签 |
+| `commands` | 命令数组 | 视协议而定 | 有序的匹配规则；最多 1,000 条 |
+| `fallbackCommand` | 命令 | 否 | 未匹配输入的响应 |
+| `tools` | 工具数组 | 仅 MCP | MCP 工具定义；最多 1,000 个 |
+| `serverName` | 字符串 | 否 | 向客户端暴露的主机名或产品名 |
+| `serverVersion` | 字符串 | 否 | 协议 banner/版本字符串 |
+| `banner` | 字符串 | 否 | 初始的 TCP 数据或 HTTP 问候内容 |
+| `deadlineTimeoutSeconds` | 整数 | 否 | SSH、TCP 和 Telnet 的连接截止时间；零值的语义因协议而异 |
+| `maxHistory` | 整数 | 否 | 按服务和来源保留的 TCP 历史条目数；`0` 表示使用 20；最大 1,000 |
+| `wireEncoding` | 字符串 | 仅 TCP | `utf8` 或 `latin1`；Latin-1 将一个码点映射为一个字节，并要求配置分帧 |
+| `framing` | 分帧对象 | 二进制 TCP | TCP 流的初始应用消息边界 |
+| `wirePlugins` | 字符串数组 | 仅 TCP | 最多 32 个已注册的 wire 插件名称，按声明顺序运行 |
+| `passwordRegex` | 字符串 | SSH/Telnet | 用于接受凭据的 Go 正则表达式 |
+| `trustedProxies` | 字符串数组 | 否 | 允许提供转发地址的 HTTP 代理 IP 或 CIDR |
+| `tlsCertPath` | 字符串 | 成对出现 | 证书路径；需要同时设置 `tlsKeyPath` |
+| `tlsKeyPath` | 字符串 | 成对出现 | 私钥路径；需要同时设置 `tlsCertPath` |
+| `plugin` | 对象 | 取决于插件 | 共享的 LLM、校验和速率限制设置 |
+
+## 命令与回退 [#commands-and-fallbacks]
+
+命令使用 `regex` 匹配输入，可以返回静态的 `handler`，也可以调用具名的 `plugin`。最先匹配的命令生效。
+
+| 字段 | 类型 | 用途 |
+| --- | --- | --- |
+| `regex` | 字符串 | Go 正则表达式；`commands` 中的条目必填 |
+| `handler` | 字符串 | 静态响应体 |
+| `plugin` | 字符串 | 内置插件或已编译插件的名称 |
+| `name` | 字符串 | 可选的显示名称 |
+| `methods` | 字符串数组 | HTTP 方法；重复值和空值会被拒绝 |
+| `headers` | 字符串数组 | `Name: value` 形式的 HTTP 响应头 |
+| `statusCode` | 整数 | 100 到 599 之间的 HTTP 状态码 |
+| `closeAfter` | 布尔值 | TCP：写出该响应后关闭连接 |
+| `tlsUpgrade` | 布尔值 | TCP：写出该响应后执行服务端 TLS 升级 |
+| `tlsFraming` | 分帧对象 | TCP：TLS 升级成功后使用的分帧；需要 `tlsUpgrade` |
+| `nextFraming` | 分帧对象 | TCP：在本次交换之后替换分帧，同时保留流水线字节 |
+| `binaryOutput` | 布尔值 | TCP 命令插件的输出通过 Latin-1 映射为原始字节 |
+| `patches` | 补丁数组 | 在 wire 插件之前应用的 TCP 响应变换 |
+
+`fallbackCommand` 的结构相同，但其 regex 是可选的，因为它是在此前没有任何命令匹配时才被选中。既没有处理器也没有插件的命令会被接受，但会产生一条质量警告。
+
+## 二进制 TCP 字段 [#binary-tcp-fields]
+
+分帧在正则匹配之前作用于 TCP 字节流。单个帧的上限为 1 MiB。
+
+| 分帧字段 | 类型 | 适用模式 | 含义 |
+| --- | --- | --- | --- |
+| `mode` | 字符串 | 全部 | `length-prefix`（也是为空时的默认值）、`varint-length-prefix`、`ber` 或 `fixed` |
+| `lengthOffset` | 整数 | 长度类模式 | 长度字段从零开始计数的字节偏移量 |
+| `lengthSize` | 整数 | `length-prefix` | 固定的长度字段宽度，1 到 8 字节 |
+| `headerSize` | 整数 | `length-prefix` | 当编码的长度不含头部时需要加上的字节数 |
+| `bigEndian` | 布尔值 | `length-prefix` | 以大端而非小端字节序读取固定宽度的长度 |
+| `lengthIncludesHeader` | 布尔值 | `length-prefix` | 将编码的值视为整个帧的大小 |
+| `fixedSize` | 整数 | `fixed` | 确切的帧大小，1 字节到 1 MiB |
+| `maxLengthBytes` | 整数 | `varint-length-prefix` | base-128 长度字段的最大宽度，1 到 8 字节 |
+
+`ber` 读取一个定长形式的顶层 TLV，并拒绝不定长形式。`varint-length-prefix` 将 `lengthOffset` 之前的字节和完整的 varint 视为头部；解码出的值即为其后负载的长度。
+
+通用补丁支持 `random`（需要 `offset` 和正数的 `length`）和 `filetime`（在 `offset` 处写入一个 8 字节的小端 Windows FILETIME）。未知的补丁类型可以由已配置的 `WirePlugin` 解释。
+
+关于执行顺序、状态切换、TLS 行为和完整示例，请参阅[二进制 TCP 框架](/protocols/binary-tcp)。
+
+## MCP 工具 [#mcp-tools]
+
+MCP 工具必须有非空的 `name`。它们可以包含 `description`、静态的 `handler` 和 `params`，其中每个参数都必须有非空的 `name`，并可以附带描述。可选的 `annotations` 支持 `title`、`readOnlyHint`、`destructiveHint`、`idempotentHint` 和 `openWorldHint`。MCP 必须配置工具且不允许使用命令；其他协议则不允许使用工具。
+
+## 插件设置 [#plugin-settings]
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `llmProvider` | 字符串 | `openai` 或 `ollama`；使用 LLM 命令时必填 |
+| `llmModel` | 字符串 | 使用 LLM 命令时必须提供非空的模型名称 |
+| `host` | 字符串 | 提供商端点，常用于 Ollama |
+| `prompt` | 字符串 | 生成响应时的系统行为 |
+| `openAISecretKey` | 字符串 | 兼容性字段；请改用 `OPEN_AI_SECRET_KEY` |
+| `inputValidationEnabled` / `outputValidationEnabled` | 布尔值 | 启用相应的 LLM 安全检查 |
+| `inputValidationPrompt` / `outputValidationPrompt` | 字符串 | 相应安全检查所使用的提示词 |
+| `rateLimitEnabled` | 布尔值 | 启用按客户端的请求限流 |
+| `rateLimitRequests` | 整数 | 启用限流时必须大于零 |
+| `rateLimitWindowSeconds` | 整数 | 启用限流时必须大于零 |
+
+`LLMHoneypot` 需要 LLM 提供商和模型。`MazeHoneypot` 仅限用于 HTTP。
+
+权威的结构性契约以[运行时 schema](../schemas) 的形式提供，跨字段规则则在[配置校验](../validation)中说明。

@@ -1,0 +1,116 @@
+---
+title: サービス設定
+description: API バージョン v1 における、コアおよびサービスごとの YAML フィールドのリファレンスです。
+---
+
+Beelzebub は、1 つのコア YAML ファイルと、サービス YAML ファイルのディレクトリまたは `BEELZEBUB_SERVICES_CONFIG` の JSON 配列のいずれかを読み込みます。未知のサービスキーは拒否されます。環境変数は、YAML の解析後に、空でないコアの値を上書きします。
+
+## コア設定 [#core-configuration]
+
+すべてのコア設定は `core` の下にネストされます。
+
+| YAML パス | 型 | リポジトリのデフォルト | 目的 |
+| --- | --- | --- | --- |
+| `logging.debug` | 真偽値 | `false` | デバッグレベルのランタイムログを有効にする |
+| `logging.debugReportCaller` | 真偽値 | `false` | ログレコードに呼び出し元のソース位置を追加する |
+| `logging.logDisableTimestamp` | 真偽値 | `true` | ログ出力からタイムスタンプを取り除く |
+| `logging.logsPath` | 文字列 | `./logs` | ログファイルのディレクトリ |
+| `tracings.rabbit-mq.enabled` | 真偽値 | `false` | トレーシングイベントを RabbitMQ にパブリッシュする |
+| `tracings.rabbit-mq.uri` | 文字列 | 空 | AMQP の接続 URI |
+| `prometheus.enabled` | 真偽値 | `false` | メトリクスのリスナーを起動する。false または省略時は、メトリクス用のポートをバインドしない |
+| `prometheus.path` | 文字列 | `/metrics` | 有効時のメトリクスの HTTP パス |
+| `prometheus.port` | 文字列 | `:2112` | メトリクスの待ち受けアドレス |
+| `beelzebub-cloud.enabled` | 真偽値 | `false` | Beelzebub Cloud へのレポートを有効にする |
+| `beelzebub-cloud.uri` | 文字列 | 空 | Cloud のエンドポイント |
+| `beelzebub-cloud.auth-token` | 文字列 | 空 | Cloud の認証情報。環境変数によるシークレットを推奨 |
+
+## サービスのフィールド [#service-fields]
+
+| フィールド | 型 | 必須 | 備考 |
+| --- | --- | --- | --- |
+| `apiVersion` | 文字列 | はい | `v1` でなければならない |
+| `protocol` | 文字列 | はい | `http`、`ssh`、`tcp`、`telnet`、`mcp` のいずれか |
+| `address` | 文字列 | はい | `host:port`、`:port`、角括弧付きの IPv6、または Unix ソケットのパス |
+| `description` | 文字列 | いいえ | 人が読むためのサービスのラベル |
+| `commands` | コマンドの配列 | プロトコルによる | 順序付きのマッチルール。最大 1,000 件 |
+| `fallbackCommand` | コマンド | いいえ | マッチしなかった入力へのレスポンス |
+| `tools` | ツールの配列 | MCP のみ | MCP ツールの定義。最大 1,000 件 |
+| `serverName` | 文字列 | いいえ | クライアントに公開されるホスト名または製品名 |
+| `serverVersion` | 文字列 | いいえ | プロトコルのバナー/バージョン文字列 |
+| `banner` | 文字列 | いいえ | TCP の初期データまたは HTTP のグリーティングの内容 |
+| `deadlineTimeoutSeconds` | 整数 | いいえ | SSH、TCP、Telnet の接続デッドライン。ゼロの意味はプロトコルによって異なる |
+| `maxHistory` | 整数 | いいえ | サービスと送信元ごとに保持される TCP の履歴エントリ数。`0` の場合は 20、最大 1,000 |
+| `wireEncoding` | 文字列 | TCP のみ | `utf8` または `latin1`。Latin-1 は 1 つのコードポイントを 1 バイトに対応付け、フレーミングを必要とする |
+| `framing` | フレーミングオブジェクト | バイナリ TCP | TCP ストリームにおける、最初のアプリケーションメッセージの境界 |
+| `wirePlugins` | 文字列の配列 | TCP のみ | 登録済みのワイヤープラグイン名を最大 32 個。宣言順に実行される |
+| `passwordRegex` | 文字列 | SSH/Telnet | 認証情報の受け入れに使用する Go の正規表現 |
+| `trustedProxies` | 文字列の配列 | いいえ | 転送されたアドレスの提供を許可する HTTP プロキシの IP または CIDR |
+| `tlsCertPath` | 文字列 | ペアで指定 | 証明書のパス。`tlsKeyPath` が必要 |
+| `tlsKeyPath` | 文字列 | ペアで指定 | 秘密鍵のパス。`tlsCertPath` が必要 |
+| `plugin` | オブジェクト | プラグインによる | LLM、検証、レート制限の共通設定 |
+
+## コマンドとフォールバック [#commands-and-fallbacks]
+
+コマンドは `regex` を使って入力とマッチングし、静的な `handler` を返すか、名前を指定した `plugin` を呼び出すことができます。最初にマッチしたコマンドが採用されます。
+
+| フィールド | 型 | 目的 |
+| --- | --- | --- |
+| `regex` | 文字列 | Go の正規表現。`commands` のエントリでは必須 |
+| `handler` | 文字列 | 静的なレスポンスボディ |
+| `plugin` | 文字列 | 組み込みまたはコンパイル済みのプラグイン名 |
+| `name` | 文字列 | オプションの表示名 |
+| `methods` | 文字列の配列 | HTTP メソッド。重複や空の値は拒否される |
+| `headers` | 文字列の配列 | HTTP の `Name: value` 形式のレスポンスヘッダー |
+| `statusCode` | 整数 | 100 から 599 までの HTTP ステータス |
+| `closeAfter` | 真偽値 | TCP: このレスポンスの書き込み後に接続を閉じる |
+| `tlsUpgrade` | 真偽値 | TCP: このレスポンスの書き込み後に、サーバー側の TLS アップグレードを実行する |
+| `tlsFraming` | フレーミングオブジェクト | TCP: TLS アップグレードの成功後に使用するフレーミング。`tlsUpgrade` が必要 |
+| `nextFraming` | フレーミングオブジェクト | TCP: パイプライン化されたバイト列を保持したまま、このやり取りの後にフレーミングを置き換える |
+| `binaryOutput` | 真偽値 | TCP のコマンドプラグインの出力を、Latin-1 を介して生のバイト列に対応付ける |
+| `patches` | パッチの配列 | ワイヤープラグインの前に適用される、TCP レスポンスの変換 |
+
+`fallbackCommand` も同じ構成ですが、それより前のコマンドがどれもマッチしなかった場合に選択されるため、正規表現はオプションです。ハンドラーもプラグインも持たないコマンドは、品質に関する警告付きで受け入れられます。
+
+## バイナリ TCP のフィールド [#binary-tcp-fields]
+
+フレーミングは、正規表現のマッチングより前に、TCP のバイトストリームに対して動作します。1 つのフレームは 1 MiB に制限されます。
+
+| フレーミングのフィールド | 型 | 使用するモード | 意味 |
+| --- | --- | --- | --- |
+| `mode` | 文字列 | すべて | `length-prefix` (空の場合のデフォルトでもある)、`varint-length-prefix`、`ber`、`fixed` のいずれか |
+| `lengthOffset` | 整数 | 長さを使うモード | 長さフィールドの、0 始まりのバイトオフセット |
+| `lengthSize` | 整数 | `length-prefix` | 1 から 8 バイトまでの、固定の長さフィールド幅 |
+| `headerSize` | 整数 | `length-prefix` | エンコードされた長さにヘッダーが含まれない場合に加算されるバイト数 |
+| `bigEndian` | 真偽値 | `length-prefix` | 固定幅の長さを、リトルエンディアンではなくビッグエンディアンの順序で読み取る |
+| `lengthIncludesHeader` | 真偽値 | `length-prefix` | エンコードされた値をフレーム全体のサイズとして扱う |
+| `fixedSize` | 整数 | `fixed` | 1 バイトから 1 MiB までの、正確なフレームサイズ |
+| `maxLengthBytes` | 整数 | `varint-length-prefix` | 1 から 8 バイトまでの、base-128 の長さフィールドの最大幅 |
+
+`ber` は、確定長のトップレベル TLV を 1 つ読み取り、不定長を拒否します。`varint-length-prefix` は、`lengthOffset` より前のバイト列と varint 全体をヘッダーとして扱い、デコードされた値がその後に続くペイロードの長さになります。
+
+汎用パッチは、`offset` と正の値の `length` を必要とする `random` と、`offset` の位置に 8 バイトのリトルエンディアン Windows FILETIME を書き込む `filetime` をサポートします。未知のパッチタイプは、設定された `WirePlugin` によって解釈される場合があります。
+
+実行順序、遷移、TLS の挙動、完全なサンプルについては、[バイナリ TCP フレームワーク](/protocols/binary-tcp)を参照してください。
+
+## MCP ツール [#mcp-tools]
+
+MCP ツールには、空でない `name` が必須です。`description`、静的な `handler`、`params` を含めることができ、各パラメーターには空でない `name` が必須で、説明を含めることもできます。オプションの `annotations` は、`title`、`readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint` をサポートします。MCP ではツールが必須でコマンドは許可されず、その他のプロトコルではツールは許可されません。
+
+## プラグインの設定 [#plugin-settings]
+
+| フィールド | 型 | 備考 |
+| --- | --- | --- |
+| `llmProvider` | 文字列 | `openai` または `ollama`。LLM コマンドを使用する場合は必須 |
+| `llmModel` | 文字列 | LLM コマンドを使用する場合に必須の、空でないモデル名 |
+| `host` | 文字列 | プロバイダーのエンドポイント。主に Ollama で使用される |
+| `prompt` | 文字列 | 生成されるレスポンスのシステム上の振る舞い |
+| `openAISecretKey` | 文字列 | 互換性のためのフィールド。代わりに `OPEN_AI_SECRET_KEY` を使用する |
+| `inputValidationEnabled` / `outputValidationEnabled` | 真偽値 | 対応する LLM の安全性チェックを有効にする |
+| `inputValidationPrompt` / `outputValidationPrompt` | 文字列 | 対応する安全性チェックで使用されるプロンプト |
+| `rateLimitEnabled` | 真偽値 | クライアントごとのリクエスト制限を有効にする |
+| `rateLimitRequests` | 整数 | 制限が有効な場合は、0 より大きくなければならない |
+| `rateLimitWindowSeconds` | 整数 | 制限が有効な場合は、0 より大きくなければならない |
+
+`LLMHoneypot` には LLM のプロバイダーとモデルが必要です。`MazeHoneypot` は HTTP に限定されます。
+
+正式な構造上のコントラクトは[ランタイムスキーマ](../schemas)として公開されており、フィールド間のルールは[設定の検証](../validation)で説明しています。

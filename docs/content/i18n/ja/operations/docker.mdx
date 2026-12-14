@@ -1,0 +1,15 @@
+---
+title: Docker と Compose
+description: 再現性のあるコンテナ化されたデプロイで Beelzebub を運用します。
+---
+
+イメージは 2 段階でビルドされ、最小構成の scratch イメージから実行されます。ビルダーは宣言されたプラグインをインストールして 1 つのバイナリをコンパイルし、Compose は `configurations/` と `state/` をマウントして、設定されたポートを公開します。
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f beelzebub
+docker compose down
+```
+
+プライベートなプラグインへのアクセスには、ビルド引数または環境変数を使用します。本番環境で使用する前に、ポートの公開、再起動ポリシー、ボリューム、ホストネットワークを確認してください。コンテナのエントリーポイントは `main run` です。

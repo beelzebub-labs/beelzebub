@@ -1,0 +1,8 @@
+---
+title: SSH 디셉션
+description: 정적 명령 또는 상태를 유지하는 LLM 응답으로 대화형 SSH 세션을 에뮬레이션합니다.
+---
+
+`serverVersion`, `serverName`, `passwordRegex`를 설정해 핸드셰이크와 인증 표면의 모습을 결정하세요. 명령 핸들러는 원시 입력을 전달받으며, LLM 세션은 세션별 히스토리도 함께 전달받습니다. 유한한 `deadlineTimeoutSeconds`를 설정하고 가상의 자격 증명을 사용하세요.
+
+[LLM SSH 레시피](../../recipes/llm-ssh)는 YAML에 시크릿을 넣지 않고 OpenAI를 설정하는 방법을 보여 줍니다.

@@ -6,11 +6,14 @@ interface Props {
   description: string;
   image?: string;
   canonical?: string;
+  lang?: string;
+  alternates?: { hreflang: string; href: string }[];
 }
 
-const { title, description, image, canonical } = Astro.props;
+const { title, description, image, canonical, lang = 'en', alternates = [] } = Astro.props;
+const defaultAlternate = alternates.find((alternate) => alternate.hreflang === 'en');
 ---
-<html lang="en">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
@@ -27,6 +30,8 @@ const { title, description, image, canonical } = Astro.props;
     <meta name="twitter:description" content={description} />
     {image && <meta name="twitter:image" content={image} />}
     {canonical && <link rel="canonical" href={canonical} />}
+    {alternates.map((alternate) => <link rel="alternate" hreflang={alternate.hreflang} href={alternate.href} />)}
+    {defaultAlternate && <link rel="alternate" hreflang="x-default" href={defaultAlternate.href} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96" />
     <link rel="shortcut icon" href="/favicon.ico" />

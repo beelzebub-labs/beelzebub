@@ -1,0 +1,15 @@
+---
+title: Docker und Compose
+description: Beelzebub in einer reproduzierbaren, containerisierten Bereitstellung betreiben.
+---
+
+Das Image wird in zwei Stufen gebaut und läuft auf einem minimalen Scratch-Image. Der Builder installiert die deklarierten Plugins und kompiliert ein einzelnes Binary; Compose bindet `configurations/` und `state/` ein und veröffentlicht die konfigurierten Ports.
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f beelzebub
+docker compose down
+```
+
+Verwenden Sie Build-Argumente oder die Umgebung für den Zugriff auf private Plugins. Prüfen Sie Port-Veröffentlichung, Restart-Policy, Volumes und Host-Networking vor dem Produktiveinsatz. Der Entrypoint des Containers ist `main run`.

@@ -1,0 +1,12 @@
+---
+title: LLM を利用した SSH
+description: プロバイダーの認証情報をリポジトリの外に保ちながら、ステートフルな SSH デコイを作成します。
+---
+
+`examples/ssh-llm.yaml` のサービスを使用し、`OPEN_AI_SECRET_KEY` はランタイムの環境でのみエクスポートします。有限のデッドライン、ダミーの認証情報用の明示的なパスワード正規表現、入力/出力の検証用プロンプトを設定してください。隔離されたラボで起動し、発行されたセッションイベントを確認します。
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

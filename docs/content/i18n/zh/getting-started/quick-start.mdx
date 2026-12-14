@@ -1,0 +1,39 @@
+---
+title: 快速开始
+description: 在已获授权的实验环境中，使用 Docker 启动仓库自带的示例欺骗服务。
+---
+
+本路径使用仓库的安装脚本和随仓库提交的示例集合。主机上无需安装 Go，但默认集合同时包含特权和非特权监听器。请仅在每个已配置端口均获得授权的隔离实验主机上运行。
+
+## 前置条件 [#prerequisites]
+
+- 带有 Compose v2 的 Docker Engine。
+- 如果你自行克隆仓库，需要 Git 以及带有 `curl` 的 shell。
+- 一台你有权运行诱饵的实验主机或一个实验网络。
+
+## 运行 [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+安装脚本会构建镜像、启动 Compose 服务，并将 `configurations/` 挂载到容器中。在 Linux 上，它可能会使用主机网络模式，以便传感器能够观察主机网络接口。在 Docker Desktop 上，它会发布 Compose 端口，并报告已被占用的端口。
+
+仓库的默认集合包含许多示例。若只想运行一个非特权监听器，请在调用安装脚本之前，在一个用完即弃的检出副本中，将服务目录的内容替换为[你的第一个服务](../first-service)中维护的 `http-lab.yaml`。
+
+## 验证与查看 [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+Prometheus 默认处于禁用状态，Compose 文件也不会发布其端口。如需采集指标，请按照[可观测性配置](../../operations/observability)进行设置，然后查询 `http://localhost:2112/metrics`。
+
+使用 `docker compose down` 停止实验环境。请在确定如何保留已捕获的事件和日志之后，再删除生成的容器状态。
+
+<Callout type="warn" title="请勿使用真实凭据">
+  密码、请求体、请求头、环境变量值和命令都可能作为事件被捕获。测试之前，请使用虚构数据并隔离出站网络访问。
+</Callout>

@@ -1,0 +1,8 @@
+---
+title: Emulación de servicios TCP
+description: Emula un servicio de texto con un banner, handlers de carga útil ordenados y respuestas observables.
+---
+
+Empieza con `examples/tcp-redis.yaml` para un servicio orientado a líneas. Define un banner opcional y, después, coloca las expresiones de comandos específicas antes de una regla alternativa o comodín. Ejercita el servicio con el cliente real siempre que sea posible y confirma que las solicitudes, los handlers con nombre y las respuestas aparecen en los eventos de interacción.
+
+Para los protocolos cuyos mensajes contienen bytes arbitrarios o pueden abarcar varias lecturas TCP, usa en su lugar el [framework TCP binario](/protocols/binary-tcp). La [receta de captura de credenciales VNC](/recipes/vnc-credential-capture) muestra un handshake con tramas y con estado.

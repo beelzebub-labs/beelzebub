@@ -1,0 +1,15 @@
+---
+title: Docker y Compose
+description: Opera Beelzebub en un despliegue reproducible basado en contenedores.
+---
+
+La imagen se construye en dos etapas y se ejecuta a partir de una imagen scratch mínima. La etapa de compilación instala los plugins declarados y compila un único binario; Compose monta `configurations/` y `state/` y publica los puertos configurados.
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose logs -f beelzebub
+docker compose down
+```
+
+Usa los argumentos de compilación o el entorno para el acceso a plugins privados. Revisa la publicación de puertos, la política de reinicio, los volúmenes y la red del host antes de usarlo en producción. El punto de entrada del contenedor es `main run`.

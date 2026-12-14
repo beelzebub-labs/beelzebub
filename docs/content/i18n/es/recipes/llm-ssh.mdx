@@ -1,0 +1,12 @@
+---
+title: SSH basado en LLM
+description: Crea un señuelo SSH con estado manteniendo las credenciales del proveedor fuera del repositorio.
+---
+
+Usa el servicio `examples/ssh-llm.yaml` y exporta `OPEN_AI_SECRET_KEY` únicamente en el entorno del runtime. Define un plazo finito, una expresión regular de contraseña explícita para credenciales sintéticas y prompts de validación de entrada y salida. Empieza en un laboratorio aislado e inspecciona los eventos de sesión emitidos.
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

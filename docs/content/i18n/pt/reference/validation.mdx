@@ -1,0 +1,18 @@
+---
+title: Validação da configuração
+description: Entenda os erros de schema, as verificações procedurais, os avisos e os comandos de validação da CI.
+---
+
+A validação combina os JSON Schemas draft-07 embutidos com verificações em Go. Os schemas garantem os tipos, os campos obrigatórios, os enums, o formato específico de cada protocolo, os pares TLS, as dependências de rate limit e as condições de plugins. As verificações em Go compilam as regexes, interpretam as redes de proxies confiáveis, verificam os caminhos de arquivos, detectam colisões de endereços, validam as regras entre campos e emitem avisos de qualidade.
+
+A validação de TCP binário também verifica os limites do framing, exige framing explícito com `wireEncoding: latin1`, rejeita `wirePlugins` desconhecidos ou duplicados e verifica as transições dos comandos. `tlsFraming` exige `tlsUpgrade`; `nextFraming` não pode ser combinado com `tlsUpgrade`; e combinar `closeAfter` com um upgrade para TLS gera um aviso, porque a conexão criptografada é encerrada logo após o handshake.
+
+```bash
+make validate-specs
+make validate-all
+beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+```
+
+Os erros tornam inseguro iniciar o runtime. Os avisos não impedem necessariamente a inicialização, mas devem ser revisados quanto a timeouts, segredos inline, fallbacks ausentes, cabeçalhos malformados e rotas sem handler.
+
+Os arquivos de schema mantidos podem ser baixados em `/schemas/` e ficam no diretório `specs/` do repositório.

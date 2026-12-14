@@ -1,0 +1,10 @@
+---
+title: 設定モデル
+description: コア設定、サービスファイル、優先順位、マッチング、検証を理解します。
+---
+
+コア設定は `configurations/beelzebub.yaml` に記述し、各デコイは通常 `configurations/services/` 配下の 1 つのファイルに記述します。サービスの `protocol` で SSH、HTTP、TCP、TELNET、MCP のいずれかを選択します。`commands`、`fallbackCommand`、`tools` はプロトコル固有の項目です。
+
+環境変数はコア YAML の値を上書きします。`BEELZEBUB_SERVICES_CONFIG` が設定されている場合は、サービスディレクトリの代わりにその JSON 配列が使用されます。フィールドと優先順位の完全なリファレンスは[設定](../../reference/configuration)にあります。
+
+検証は 2 層で構成されています。組み込みの draft-07 JSON Schema が構造を強制し、Go のバリデーターがフィールド間の制約、正規表現、ファイル、衝突、品質に関する警告をチェックします。エラーは公開を妨げる問題として扱い、警告は公開前に確認してください。

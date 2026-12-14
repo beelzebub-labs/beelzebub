@@ -1,0 +1,8 @@
+---
+title: Trampa MCP contra la inyección de prompts
+description: Expón una herramienta señuelo y genera una alerta cuando un agente la invoque de forma inesperada.
+---
+
+Usa `examples/mcp-tripwire.yaml`, expón el servicio únicamente a un agente de prueba aislado y llama al endpoint Streamable HTTP en `/mcp`. El handler de la herramienta devuelve un resultado JSON sintético; la señal es su invocación, no una operación real.
+
+Nunca coloques herramientas de producción, credenciales ni acceso de red detrás del señuelo. Registra el nombre exacto de la herramienta, los parámetros, el cliente y la marca de tiempo, y genera alertas a partir de ellos.

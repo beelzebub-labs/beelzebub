@@ -1,0 +1,18 @@
+---
+title: 配置校验
+description: 了解 schema 错误、流程性检查、警告以及 CI 校验命令。
+---
+
+校验将内嵌的 draft-07 JSON Schema 与 Go 检查结合在一起。Schema 负责约束类型、必填字段、枚举、协议特有的结构、TLS 配对、速率限制的依赖关系以及插件条件。Go 检查则编译正则表达式、解析受信任的代理网络、检查文件路径、检测地址冲突、校验跨字段规则，并发出质量警告。
+
+二进制 TCP 校验还会核实分帧的边界，要求 `wireEncoding: latin1` 必须搭配显式分帧，拒绝未知或重复的 `wirePlugins`，并检查命令的状态切换。`tlsFraming` 需要 `tlsUpgrade`；`nextFraming` 不能与 `tlsUpgrade` 同时使用；而将 `closeAfter` 与 TLS 升级组合会产生一条警告，因为加密连接会在握手完成后立即关闭。
+
+```bash
+make validate-specs
+make validate-all
+beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+```
+
+存在错误时，启动运行时是不安全的。警告不一定会阻止启动，但应针对超时、内联密钥、缺失的回退、畸形的响应头以及没有处理器的路由逐一审视。
+
+官方维护的 schema 文件可从 `/schemas/` 下载，并存放在仓库的 `specs/` 目录中。

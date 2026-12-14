@@ -1,0 +1,32 @@
+---
+title: Deception TCP
+description: Emule serviços TCP de texto e binários com correspondência segura para bytes, respostas com estado e plugins opcionais.
+---
+
+Os serviços TCP podem modelar um protocolo orientado a linhas, como o Redis, ou um protocolo binário com framing, como MQTT, LDAP, SMB, RDP, MSSQL ou VNC. Use `banner` para os bytes enviados imediatamente após a conexão e `commands` ordenados para a correspondência de requisições. A primeira expressão regular correspondente vence.
+
+## Escolha um modo TCP [#choose-a-tcp-mode]
+
+| Modo | Configuração | Use quando |
+| --- | --- | --- |
+| Texto | Omita `wireEncoding` e, em geral, omita `framing` | As requisições são UTF-8 ou ASCII e os limites dos comandos são fáceis de reconhecer |
+| Binário | Defina `wireEncoding: latin1` e configure `framing` | Todos os bytes precisam sobreviver à correspondência e as respostas precisam ser gravadas byte a byte |
+
+Sem framing, o leitor acumula bytes até que um comando corresponda. Isso é conveniente para serviços de texto, mas um `Read` TCP não é um limite de mensagem de aplicação. Serviços binários devem sempre declarar o framing, para que requisições fragmentadas não sejam despachadas antes da hora e mensagens enviadas em pipeline não sejam mescladas.
+
+## Comportamento de requisições e respostas [#request-and-response-behavior]
+
+- Os `commands` são avaliados de cima para baixo; coloque as assinaturas específicas antes das expressões catch-all.
+- Os handlers estáticos usam o wire encoding do serviço. Com `latin1`, os valores `\xHH` do YAML são mapeados de volta para os bytes originais.
+- `fallbackCommand` trata a entrada orientada a texto sem correspondência. Em máquinas de estado binárias com framing, handlers explícitos deixam o estado e as evidências mais claros.
+- `closeAfter` grava a resposta e, em seguida, encerra a conexão.
+- Dados de requisição que não são UTF-8 válido são preservados no campo `CommandRaw` do evento de tracer como escapes reversíveis `\xNN`.
+- `maxHistory` limita o contexto de conversa armazenado por serviço e por origem; `0` usa o padrão do runtime, de 20 entradas.
+
+O TCP não tem um modelo de métodos HTTP nem de ferramentas MCP. Teste cada serviço com um cliente real e com entradas tanto fragmentadas quanto em pipeline.
+
+<Cards>
+  <Card title="Construa um serviço TCP de texto" href="/recipes/tcp-service" />
+  <Card title="Configure o TCP binário" href="/protocols/binary-tcp" />
+  <Card title="Capture evidências de autenticação VNC" href="/recipes/vnc-credential-capture" />
+</Cards>

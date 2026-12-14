@@ -1,0 +1,13 @@
+---
+title: Fehlerbehebung
+description: Häufige Fehler bei Installation, Konfiguration, Ports und Plugins diagnostizieren.
+---
+
+1. Führen Sie `beelzebub validate` aus, bevor Sie einen Listener debuggen. Der Befehl meldet Parse-Fehler, Schemafehler, prozedurale Fehler und Qualitätswarnungen.
+2. Überprüfen Sie die effektiven Pfade, die an `--conf-core` und `--conf-services` übergeben werden.
+3. Prüfen Sie mit `ss -lnt`, `lsof -iTCP` oder anhand der Docker-Port-Mappings, ob Portkonflikte vorliegen.
+4. Wenn kein Dienst startet, stellen Sie sicher, dass das Dienstverzeichnis nicht leer ist und nicht durch `BEELZEBUB_SERVICES_CONFIG` überschrieben wird.
+5. Überprüfen Sie bei LLM-Diensten Provider, Modell, Endpunkt und `OPEN_AI_SECRET_KEY`; committen Sie niemals einen Schlüssel in YAML.
+6. Führen Sie bei Plugins `beelzebub plugin list` aus, sehen Sie sich `configurations/lockfile.yaml` an und bauen Sie nach install/update/remove neu.
+
+Weiterführende Prüfungen finden Sie unter [Validierung](../../reference/validation), [Plugins](../../plugins/management) und [Produktionssicherheit](../../operations/production-safety).

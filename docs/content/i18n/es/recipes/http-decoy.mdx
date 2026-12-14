@@ -1,0 +1,15 @@
+---
+title: Señuelo HTTP estático
+description: Construye una pequeña superficie web con rutas ordenadas, cabeceras realistas y una alternativa segura.
+---
+
+Copia `examples/http-lab.yaml` en `configurations/services/`, ejecuta `beelzebub validate` e inicia el runtime. Prueba tanto la página esperada como un método que se rechaza de forma intencionada. Deja la ruta comodín en último lugar y evita el contenido de aplicaciones reales.
+
+<ExampleCode name="http-lab.yaml" />
+
+```bash
+curl -i http://localhost:8080/
+curl -i -X POST http://localhost:8080/
+```
+
+El ejemplo descargable se valida en la CI con el esquema HTTP.

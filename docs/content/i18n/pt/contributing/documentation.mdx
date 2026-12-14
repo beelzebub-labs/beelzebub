@@ -1,0 +1,29 @@
+---
+title: Fluxo de documentação
+description: Escreva páginas Fumadocs confiáveis e exemplos respaldados pelo repositório.
+---
+
+Execute o projeto de documentação com Node.js 24+ e pnpm 11.15. Os campos `.node-version` e `packageManager` fixam as versões das duas ferramentas; o Corepack pode ativar o pnpm localmente.
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+```
+
+Use Title Case nos títulos das páginas, exija uma descrição útil, prefira páginas curtas e orientadas a tarefas, aponte para a fonte autoritativa e marque os trechos de configuração que devem ser testados pelo validador. Limite os diagramas a relações de arquitetura, ciclo de vida e fluxo de dados que fiquem mais claras visualmente do que em texto.
+
+O site é estático e é implantado a partir de `docs/dist/`. Defina `SITE_URL` ao gerar um preview ou uma origem alternativa.
+
+## Traduções [#translations]
+
+As páginas em inglês em `docs/content/docs/` são a fonte da verdade. Uma tradução fica no mesmo caminho relativo dentro de `docs/content/i18n/<language>/` e é servida em `/<language>/`. As páginas sem tradução são servidas em inglês com um aviso, de modo que um idioma pode ser traduzido uma página por vez.
+
+- Escreva os links internos exatamente como na página em inglês, sem prefixo de idioma. Os links Markdown e os destinos de `<Card>` são localizados no momento do build; apenas os elementos `<a href>` brutos precisam do prefixo `/<language>`.
+- Traduza os títulos das seções em um `meta.json` ao lado das páginas e mantenha o array `pages` idêntico ao do arquivo em inglês.
+- As strings de interface e o nome do idioma exibido no seletor ficam em `docs/src/i18n/ui/<language>.json`.
+- Para adicionar um idioma, inclua o código dele em `languages` em `docs/src/lib/i18n.ts` e, em seguida, adicione as strings de interface e as primeiras páginas.
+
+Ao alterar uma página em inglês, atualize as traduções dela no mesmo pull request ou exclua as desatualizadas, para que os leitores voltem a receber o conteúdo atual. Os READMEs traduzidos ficam em `docs/readme/`.

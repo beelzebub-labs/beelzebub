@@ -1,0 +1,8 @@
+---
+title: Engaño MCP
+description: Expón herramientas señuelo que revelan intentos de inyección de prompts contra agentes de IA.
+---
+
+Los archivos de servicio MCP requieren `tools` y no usan `commands`. Cada herramienta tiene un nombre, una descripción, parámetros, anotaciones opcionales y un handler JSON. El endpoint Streamable HTTP es `/mcp` en la dirección configurada.
+
+Mantén la herramienta señuelo fuera de cualquier perímetro de ejecución de herramientas reales. Registra las invocaciones como eventos de seguridad, genera alertas ante un uso inesperado y haz las pruebas con un agente aislado. Consulta la [receta de la trampa MCP](../../recipes/mcp-tripwire).

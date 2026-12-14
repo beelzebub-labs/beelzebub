@@ -1,0 +1,4 @@
+{
+  "title": "文档",
+  "pages": ["index", "getting-started", "concepts", "protocols", "reference", "plugins", "operations", "recipes", "contributing"]
+}

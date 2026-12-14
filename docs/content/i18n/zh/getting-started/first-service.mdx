@@ -1,0 +1,16 @@
+---
+title: 你的第一个服务
+description: 创建、校验、运行并测试一个最小化的 HTTP 欺骗服务。
+---
+
+下载或复制维护中的示例到 `configurations/services/http-lab.yaml`。页面上展示的文件与下载的文件均由 CI 校验的同一份源文件生成。
+
+<ExampleCode name="http-lab.yaml" />
+
+在启动运行时之前先进行校验：
+
+```bash
+beelzebub validate
+```
+
+使用 `beelzebub run` 启动，然后测试 `/` 和一个未知路径。命令按顺序求值：请将具体的路由放在兜底路由之前。如果某个路由的正则表达式匹配，但其方法列表不包含该请求的方法，则返回 `405` 并附带 `Allow`；未设置 `methods` 的兜底路由接受所有方法。

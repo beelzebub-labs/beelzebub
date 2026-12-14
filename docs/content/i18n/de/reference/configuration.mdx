@@ -1,0 +1,116 @@
+---
+title: Dienstkonfiguration
+description: Referenz der Core- und dienstspezifischen YAML-Felder in API-Version v1.
+---
+
+Beelzebub liest eine Core-YAML-Datei sowie entweder ein Verzeichnis mit Dienst-YAML-Dateien oder das JSON-Array aus `BEELZEBUB_SERVICES_CONFIG`. Unbekannte Schlüssel in Diensten werden abgelehnt. Umgebungsvariablen überschreiben nach dem YAML-Parsing nicht leere Core-Werte.
+
+## Core-Konfiguration [#core-configuration]
+
+Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
+
+| YAML-Pfad | Typ | Standard im Repository | Zweck |
+| --- | --- | --- | --- |
+| `logging.debug` | Boolean | `false` | Runtime-Logging auf Debug-Ebene aktivieren |
+| `logging.debugReportCaller` | Boolean | `false` | Den aufrufenden Quellcode-Ort zu Log-Einträgen hinzufügen |
+| `logging.logDisableTimestamp` | Boolean | `true` | Zeitstempel aus der Log-Ausgabe entfernen |
+| `logging.logsPath` | String | `./logs` | Verzeichnis für Log-Dateien |
+| `tracings.rabbit-mq.enabled` | Boolean | `false` | Tracing-Events an RabbitMQ veröffentlichen |
+| `tracings.rabbit-mq.uri` | String | leer | AMQP-Verbindungs-URI |
+| `prometheus.enabled` | Boolean | `false` | Den Metrik-Listener starten; bei false oder fehlendem Wert wird kein Metrik-Port gebunden |
+| `prometheus.path` | String | `/metrics` | HTTP-Pfad für Metriken, wenn aktiviert |
+| `prometheus.port` | String | `:2112` | Listen-Adresse für Metriken |
+| `beelzebub-cloud.enabled` | Boolean | `false` | Reporting an Beelzebub Cloud aktivieren |
+| `beelzebub-cloud.uri` | String | leer | Cloud-Endpunkt |
+| `beelzebub-cloud.auth-token` | String | leer | Cloud-Zugangsdaten; bevorzugen Sie ein Secret aus der Umgebung |
+
+## Dienstfelder [#service-fields]
+
+| Feld | Typ | Erforderlich | Hinweise |
+| --- | --- | --- | --- |
+| `apiVersion` | String | ja | Muss `v1` sein |
+| `protocol` | String | ja | `http`, `ssh`, `tcp`, `telnet` oder `mcp` |
+| `address` | String | ja | `host:port`, `:port`, IPv6 in eckigen Klammern oder ein Unix-Socket-Pfad |
+| `description` | String | nein | Menschenlesbare Bezeichnung des Dienstes |
+| `commands` | Command-Array | je nach Protokoll | Geordnete Match-Regeln; maximal 1.000 |
+| `fallbackCommand` | Command | nein | Antwort auf nicht gematchte Eingaben |
+| `tools` | Tool-Array | nur MCP | MCP-Tool-Definitionen; maximal 1.000 |
+| `serverName` | String | nein | Hostname oder Produktname, der Clients angezeigt wird |
+| `serverVersion` | String | nein | Banner-/Versionsstring des Protokolls |
+| `banner` | String | nein | Initiale TCP-Daten oder HTTP-Begrüßungsinhalt |
+| `deadlineTimeoutSeconds` | Integer | nein | Verbindungs-Deadline für SSH, TCP und Telnet; die Bedeutung von null unterscheidet sich je nach Protokoll |
+| `maxHistory` | Integer | nein | Pro Dienst und Quelle aufbewahrte TCP-Verlaufseinträge; `0` verwendet 20; maximal 1.000 |
+| `wireEncoding` | String | nur TCP | `utf8` oder `latin1`; Latin-1 bildet einen Codepoint auf ein Byte ab und erfordert Framing |
+| `framing` | Framing-Objekt | binäres TCP | Initiale Grenze der Anwendungsnachrichten für den TCP-Stream |
+| `wirePlugins` | String-Array | nur TCP | Bis zu 32 registrierte Wire-Plugin-Namen, ausgeführt in der Reihenfolge ihrer Deklaration |
+| `passwordRegex` | String | SSH/Telnet | Regulärer Go-Ausdruck, mit dem Zugangsdaten akzeptiert werden |
+| `trustedProxies` | String-Array | nein | IPs oder CIDRs von HTTP-Proxys, die weitergeleitete Adressen liefern dürfen |
+| `tlsCertPath` | String | als Paar | Zertifikatspfad; erfordert `tlsKeyPath` |
+| `tlsKeyPath` | String | als Paar | Pfad zum privaten Schlüssel; erfordert `tlsCertPath` |
+| `plugin` | Objekt | plugin-abhängig | Gemeinsame Einstellungen für LLM, Validierung und Rate-Limit |
+
+## Commands und Fallbacks [#commands-and-fallbacks]
+
+Commands verwenden `regex`, um Eingaben zu matchen, und können einen statischen `handler` zurückgeben oder ein benanntes `plugin` aufrufen. Das erste passende Command gewinnt.
+
+| Feld | Typ | Zweck |
+| --- | --- | --- |
+| `regex` | String | Regulärer Go-Ausdruck; für Einträge in `commands` erforderlich |
+| `handler` | String | Statischer Antwort-Body |
+| `plugin` | String | Name eines integrierten oder einkompilierten Plugins |
+| `name` | String | Optionaler Anzeigename |
+| `methods` | String-Array | HTTP-Methoden; Duplikate und leere Werte werden abgelehnt |
+| `headers` | String-Array | HTTP-Antwort-Header im Format `Name: value` |
+| `statusCode` | Integer | HTTP-Status von 100 bis 599 |
+| `closeAfter` | Boolean | TCP: die Verbindung nach dem Schreiben dieser Antwort schließen |
+| `tlsUpgrade` | Boolean | TCP: nach dem Schreiben dieser Antwort ein serverseitiges TLS-Upgrade durchführen |
+| `tlsFraming` | Framing-Objekt | TCP: Framing, das nach einem erfolgreichen TLS-Upgrade verwendet wird; erfordert `tlsUpgrade` |
+| `nextFraming` | Framing-Objekt | TCP: das Framing nach diesem Exchange ersetzen und dabei per Pipelining gesendete Bytes beibehalten |
+| `binaryOutput` | Boolean | Die Ausgabe eines TCP-Command-Plugins wird über Latin-1 auf Rohbytes abgebildet |
+| `patches` | Patch-Array | Transformationen der TCP-Antwort, die vor den Wire-Plugins angewendet werden |
+
+`fallbackCommand` hat dieselbe Struktur, seine Regex ist jedoch optional, da es gewählt wird, wenn kein früheres Command passt. Ein Command ohne Handler und ohne Plugin wird mit einer Qualitätswarnung akzeptiert.
+
+## Binary-TCP-Felder [#binary-tcp-fields]
+
+Das Framing arbeitet auf dem TCP-Bytestrom, noch vor dem Regex-Matching. Ein einzelner Frame ist auf 1 MiB begrenzt.
+
+| Framing-Feld | Typ | Verwendet von | Bedeutung |
+| --- | --- | --- | --- |
+| `mode` | String | alle | `length-prefix` (auch der leere Standardwert), `varint-length-prefix`, `ber` oder `fixed` |
+| `lengthOffset` | Integer | Längenmodi | Nullbasierter Byte-Offset des Längenfelds |
+| `lengthSize` | Integer | `length-prefix` | Feste Breite des Längenfelds von 1 bis 8 Bytes |
+| `headerSize` | Integer | `length-prefix` | Bytes, die addiert werden, wenn die kodierte Länge den Header nicht einschließt |
+| `bigEndian` | Boolean | `length-prefix` | Die Länge fester Breite in Big-Endian- statt in Little-Endian-Reihenfolge lesen |
+| `lengthIncludesHeader` | Boolean | `length-prefix` | Den kodierten Wert als Gesamtgröße des Frames behandeln |
+| `fixedSize` | Integer | `fixed` | Exakte Frame-Größe von 1 Byte bis 1 MiB |
+| `maxLengthBytes` | Integer | `varint-length-prefix` | Maximale Breite des Base-128-Längenfelds von 1 bis 8 Bytes |
+
+`ber` liest ein TLV der obersten Ebene mit definiter Länge und lehnt indefinite Längen ab. `varint-length-prefix` behandelt die Bytes vor `lengthOffset` und den vollständigen Varint als Header; der dekodierte Wert ist die Länge der darauf folgenden Payload.
+
+Generische Patches unterstützen `random`, das `offset` und eine positive `length` erfordert, sowie `filetime`, das an `offset` einen 8 Byte langen Windows-FILETIME-Wert in Little-Endian schreibt. Unbekannte Patch-Typen können von einem konfigurierten `WirePlugin` interpretiert werden.
+
+Ausführungsreihenfolge, Übergänge, TLS-Verhalten und vollständige Beispiele finden Sie auf der Seite zum [Binary-TCP-Framework](/protocols/binary-tcp).
+
+## MCP-Tools [#mcp-tools]
+
+MCP-Tools erfordern einen nicht leeren `name`. Sie können eine `description`, einen statischen `handler` und `params` enthalten, wobei jeder Parameter einen nicht leeren `name` erfordert und eine Beschreibung enthalten kann. Optionale `annotations` unterstützen `title`, `readOnlyHint`, `destructiveHint`, `idempotentHint` und `openWorldHint`. MCP erfordert Tools und lässt keine Commands zu; die anderen Protokolle lassen keine Tools zu.
+
+## Plugin-Einstellungen [#plugin-settings]
+
+| Feld | Typ | Hinweise |
+| --- | --- | --- |
+| `llmProvider` | String | `openai` oder `ollama`; bei einem LLM-Command erforderlich |
+| `llmModel` | String | Nicht leerer Modellname, bei einem LLM-Command erforderlich |
+| `host` | String | Endpunkt des Providers, üblicherweise für Ollama verwendet |
+| `prompt` | String | Systemverhalten für generierte Antworten |
+| `openAISecretKey` | String | Kompatibilitätsfeld; verwenden Sie stattdessen `OPEN_AI_SECRET_KEY` |
+| `inputValidationEnabled` / `outputValidationEnabled` | Boolean | Die jeweilige LLM-Sicherheitsprüfung aktivieren |
+| `inputValidationPrompt` / `outputValidationPrompt` | String | Prompt, den die jeweilige Sicherheitsprüfung verwendet |
+| `rateLimitEnabled` | Boolean | Request-Begrenzung pro Client aktivieren |
+| `rateLimitRequests` | Integer | Muss größer als null sein, wenn die Begrenzung aktiviert ist |
+| `rateLimitWindowSeconds` | Integer | Muss größer als null sein, wenn die Begrenzung aktiviert ist |
+
+`LLMHoneypot` erfordert LLM-Provider und Modell. `MazeHoneypot` ist auf HTTP beschränkt.
+
+Die maßgeblichen strukturellen Verträge stehen als [Runtime-Schemas](../schemas) zur Verfügung, und die feldübergreifenden Regeln sind unter [Konfigurationsvalidierung](../validation) beschrieben.

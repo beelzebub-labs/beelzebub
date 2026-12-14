@@ -1,0 +1,14 @@
+---
+title: Внешний плагин
+description: Установите blueprint hello-demon, привяжите его к маршруту и проверьте скомпилированное расширение.
+---
+
+Используйте этот рецепт, чтобы проверить процесс установки на поддерживаемом [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint). Чтобы сначала превратить его в собственное расширение, следуйте руководству [Начните с Plugin Blueprint](/plugins/blueprint).
+
+```bash
+beelzebub plugin install https://github.com/beelzebub-labs/beelzebub-plugin-blueprint --no-build
+beelzebub plugin list
+make build
+```
+
+Добавьте маршрут с `plugin: "hello-demon"`, разместите его перед catch-all, перезапустите runtime и обратитесь к маршруту. Прежде чем использовать любое стороннее расширение, изучите репозиторий плагина и lockfile.

@@ -1,0 +1,74 @@
+---
+title: Scrivere un plugin
+description: Estendi le risposte ai comandi, il comportamento HTTP, gli scambi TCP binari o i servizi in background tramite l'SDK Go pubblico.
+---
+
+Per un repository pronto da personalizzare, parti dal [Beelzebub Plugin Blueprint](/plugins/blueprint). Include un modulo Go compatibile, `plugins.yaml`, la registrazione automatica e uno unit test mirato.
+
+Implementa una o più interfacce di `pkg/plugin`, restituisci i metadati ed esegui la registrazione da `init()`:
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest` include il comando grezzo, l'IP del client, il protocollo, la cronologia della sessione e la configurazione del plugin. `HTTPPlugin` restituisce stato, header, content type e corpo. `ServicePlugin` gestisce un ciclo di vita di avvio e arresto. Aggiungi gli unit test, un manifest `plugins.yaml` e un `go.mod` compatibile; quindi installa dal repository del plugin e fai riferimento al nome dei suoi metadati in una route del servizio.
+
+## Implementare un wire plugin [#implement-a-wire-plugin]
+
+Usa `WirePlugin` quando un servizio TCP con framing ha bisogno di un accesso, consapevole del protocollo, ai byte esatti di richiesta e risposta. Un wire plugin viene eseguito dopo la generazione della risposta al comando e dopo le patch generiche, ma prima che la risposta venga scritta e che l'evento di interazione venga emesso.
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+Abilita il nome dei metadati solo sui servizi che ne hanno bisogno:
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext` fornisce `Request`, `Response`, `CommandOutput`, `Metadata`, `History`, `ConnID`, l'identità del client e gli snapshot pubblici del comando e del servizio. Tratta come di sola lettura i valori di richiesta, cronologia, comando e servizio. Vengono applicati solo i byte della risposta, l'output logico del comando e i metadati, e solo quando `OnExchange` restituisce `nil`. Il runtime isola errori e panic all'interno di quell'hook e prosegue con il successivo wire plugin configurato.
+
+Gli hook possono essere eseguiti in concorrenza per connessioni TCP diverse. Sincronizza lo stato condiviso e indicizza lo stato dell'handshake per `ConnID`, non per `SessionKey`, perché quest'ultima può essere condivisa da più connessioni provenienti dalla stessa sorgente. Se lo stato sopravvive tra uno scambio e l'altro, implementa l'interfaccia opzionale `WireSessionCloser`:
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+Gli hook di shutdown ricevono un context con scadenza e devono terminare rapidamente. Copia tutte le slice di byte che conservi, imponi un limite allo stato per connessione, elimina le sessioni incomplete e testa sia le connessioni simultanee sia gli errori e i panic del plugin. L'implementazione VNC integrata è il riferimento per correlare un challenge e una risposta senza stato di sessione globale al processo.
+
+Leggi il [framework TCP binario](/protocols/binary-tcp) per framing, patch, ordine delle risposte e comportamento degli eventi.
+
+## Oltre Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

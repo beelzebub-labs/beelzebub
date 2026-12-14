@@ -1,0 +1,39 @@
+---
+title: Início rápido
+description: Inicie os serviços de deception de exemplo do repositório com o Docker em um laboratório autorizado.
+---
+
+Este caminho usa o instalador do repositório e o conjunto de exemplos versionado nele. Não é necessário ter o Go no host, mas o conjunto padrão inclui listeners privilegiados e não privilegiados. Execute-o apenas em um host de laboratório isolado, onde todas as portas configuradas estejam autorizadas.
+
+## Pré-requisitos [#prerequisites]
+
+- Docker Engine com Compose v2.
+- Git e um shell com `curl`, caso você mesmo vá clonar o repositório.
+- Um host ou uma rede de laboratório onde você tenha autorização para executar um decoy.
+
+## Execute [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+O instalador constrói a imagem, inicia o serviço do Compose e monta `configurations/` no container. No Linux, ele pode usar host networking para que o sensor observe as interfaces do host. No Docker Desktop, ele publica as portas do Compose e informa quais portas já estão em uso.
+
+O conjunto padrão do repositório inclui muitos exemplos. Para executar apenas um listener não privilegiado, substitua o conteúdo do diretório de serviços, em um checkout descartável, pelo `http-lab.yaml` mantido em [seu primeiro serviço](../first-service) antes de chamar o instalador.
+
+## Verifique e inspecione [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+O Prometheus fica desabilitado por padrão e o arquivo do Compose não publica a porta dele. Para coletar métricas, siga a [configuração de observabilidade](../../operations/observability) e depois consulte `http://localhost:2112/metrics`.
+
+Encerre o laboratório com `docker compose down`. Remova o estado gerado do container somente depois de decidir como os eventos e logs capturados devem ser retidos.
+
+<Callout type="warn" title="Não use credenciais reais">
+  Senhas, corpos de requisição, cabeçalhos, valores de ambiente e comandos podem ser capturados como eventos. Use dados sintéticos e isole o acesso de saída à rede antes de testar.
+</Callout>

@@ -1,0 +1,33 @@
+---
+title: Umgebungsvariablen
+description: Core-Einstellungen überschreiben und Deployment-Secrets bereitstellen, ohne YAML zu bearbeiten.
+---
+
+Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche Werte folgen der von Go akzeptierten Syntax, darunter `true`/`false`, `1`/`0` und `t`/`f` in den akzeptierten Varianten der Groß- und Kleinschreibung. Ein ungültiger boolescher Wert bricht das Laden der Konfiguration ab.
+
+| Variable | Typ | Bedeutung |
+| --- | --- | --- |
+| `BEELZEBUB_LOGGING_DEBUG` | Boolean | Debug-Logging aktivieren |
+| `BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER` | Boolean | Informationen zum Aufrufer einschließen |
+| `BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP` | Boolean | Zeitstempel im Log deaktivieren |
+| `BEELZEBUB_LOGGING_LOGS_PATH` | String | Log-Verzeichnis |
+| `BEELZEBUB_RABBITMQ_ENABLED` | Boolean | RabbitMQ-Tracing aktivieren |
+| `BEELZEBUB_RABBITMQ_URI` | String | AMQP-Verbindungs-URI |
+| `BEELZEBUB_PROMETHEUS_ENABLED` | Boolean | Den Metrik-Listener aktivieren (Standard `false`); überschreibt `core.prometheus.enabled` |
+| `BEELZEBUB_PROMETHEUS_PATH` | String | HTTP-Pfad für Metriken; aktiviert den Listener nicht |
+| `BEELZEBUB_PROMETHEUS_PORT` | String | Listen-Adresse für Metriken, etwa `:2112` |
+| `BEELZEBUB_CLOUD_ENABLED` | Boolean | Optionales Cloud-Reporting aktivieren |
+| `BEELZEBUB_CLOUD_URI` | String | Cloud-Endpunkt |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | Secret-String | Cloud-Zugangsdaten |
+| `BEELZEBUB_SERVICES_CONFIG` | JSON-Array | Das Laden aus dem Dienstverzeichnis durch Inline-Dienstobjekte ersetzen |
+| `OPEN_AI_SECRET_KEY` | Secret-String | OpenAI-Zugangsdaten, die die LLM-Integration verwendet |
+| `BEELZEBUB_GITHUB_TOKEN` | Secret-String | Zugangsdaten für private GitHub-Repositorys, verwendet von den Plugin-Befehlen und dem Installer |
+| `NO_COLOR` | Präsenz-Flag | Farbige CLI-Ausgabe deaktivieren |
+
+`BEELZEBUB_SERVICES_CONFIG` hat Vorrang vor `--conf-services`. Der Wert muss ein JSON-Array sein, verwendet dieselben Feldnamen wie das Dienst-YAML und wird von demselben Schema und denselben prozeduralen Prüfungen validiert.
+
+## Variablen nur für den Installer [#installer-only-variables]
+
+Das Installationsskript akzeptiert außerdem `BEELZEBUB_INSTALL_REF`, um ein Git-Tag, einen Branch oder einen Commit auszuwählen, und `BEELZEBUB_INSTALL_DIR`, um das Klonverzeichnis festzulegen. Cloud-URI/-Token und das GitHub-Token können zudem die Abfragen des Installers vorbelegen. Diese Variablen steuern die Installation und sind keine Überschreibungen des Core-YAML.
+
+Committen Sie niemals Werte, die Zugangsdaten enthalten. Verwenden Sie den Secret Store Ihres Orchestrators und beschränken Sie die Aufbewahrung in Logs, Queues und Cloud.

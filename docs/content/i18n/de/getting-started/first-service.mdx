@@ -1,0 +1,16 @@
+---
+title: Ihr erster Dienst
+description: Einen minimalen HTTP-Deception-Dienst erstellen, validieren, ausführen und testen.
+---
+
+Laden Sie das gepflegte Beispiel herunter oder kopieren Sie es nach `configurations/services/http-lab.yaml`. Die angezeigte Datei und der Download werden aus derselben Quelle erzeugt, die auch die CI validiert.
+
+<ExampleCode name="http-lab.yaml" />
+
+Validieren Sie, bevor Sie die Runtime starten:
+
+```bash
+beelzebub validate
+```
+
+Starten Sie die Runtime mit `beelzebub run` und testen Sie anschließend `/` sowie einen unbekannten Pfad. Commands werden der Reihe nach ausgewertet: Platzieren Sie spezifische Routen vor einem Catch-all. Eine Route, deren Regex passt, deren Methodenliste die Anfrage aber ausschließt, antwortet mit `405` und `Allow`; ein Catch-all ohne `methods` akzeptiert jede Methode.

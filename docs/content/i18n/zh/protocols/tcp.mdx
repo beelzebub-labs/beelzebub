@@ -1,0 +1,32 @@
+---
+title: TCP 欺骗
+description: 通过字节安全的匹配、有状态的响应和可选的插件来模拟文本和二进制 TCP 服务。
+---
+
+TCP 服务既可以模拟 Redis 这类面向行的协议，也可以模拟 MQTT、LDAP、SMB、RDP、MSSQL 或 VNC 这类分帧的二进制协议。使用 `banner` 定义连接建立后立即发送的字节，使用有序的 `commands` 进行请求匹配。最先匹配的正则表达式生效。
+
+## 选择 TCP 模式 [#choose-a-tcp-mode]
+
+| 模式 | 配置 | 适用场景 |
+| --- | --- | --- |
+| 文本 | 省略 `wireEncoding`，通常也省略 `framing` | 请求为 UTF-8 或 ASCII，且命令边界易于识别 |
+| 二进制 | 设置 `wireEncoding: latin1` 并配置 `framing` | 每个字节都必须在匹配过程中完好保留，且响应必须逐字节写出 |
+
+在没有分帧的情况下，读取器会不断累积字节，直到某个命令匹配为止。这对文本服务来说很方便，但一次 TCP `Read` 并不等于一个应用消息的边界。二进制服务应始终声明分帧，这样被分片的请求不会被过早分发，流水线发送的消息也不会被合并。
+
+## 请求与响应行为 [#request-and-response-behavior]
+
+- `commands` 自上而下求值；请将具体的特征放在兜底表达式之前。
+- 静态处理器使用服务的线路编码。使用 `latin1` 时，YAML 中的 `\xHH` 值会映射回其原始字节。
+- `fallbackCommand` 处理未匹配的面向文本的输入。对于分帧的二进制状态机，显式的处理器能让状态和证据更加清晰。
+- `closeAfter` 会在写出响应后结束连接。
+- 非法的 UTF-8 请求数据会以可逆的 `\xNN` 转义形式保留在 tracer 事件的 `CommandRaw` 字段中。
+- `maxHistory` 限定了按服务和来源保存的对话上下文数量；`0` 表示使用运行时默认的 20 条。
+
+TCP 没有 HTTP 方法或 MCP 工具这样的模型。请使用真实的客户端测试每一个服务，并同时测试分片输入和流水线输入。
+
+<Cards>
+  <Card title="构建文本 TCP 服务" href="/recipes/tcp-service" />
+  <Card title="配置二进制 TCP" href="/protocols/binary-tcp" />
+  <Card title="捕获 VNC 认证证据" href="/recipes/vnc-credential-capture" />
+</Cards>

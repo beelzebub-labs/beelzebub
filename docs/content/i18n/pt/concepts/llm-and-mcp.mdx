@@ -1,0 +1,10 @@
+---
+title: Deception com LLM e tripwires MCP
+description: Use respostas adaptativas e ferramentas decoy para estudar o comportamento de atacantes e os bypasses de guardrails de agentes.
+---
+
+O `LLMHoneypot` usa OpenAI ou Ollama para gerar respostas no formato do protocolo e pode manter o histórico por sessão. Configure o provedor, o modelo, o host, os prompts de validação e o rate limiting quando fizer sentido. As credenciais da OpenAI devem vir de `OPEN_AI_SECRET_KEY`.
+
+Os serviços MCP expõem ferramentas decoy via Streamable HTTP em `/mcp`. Uma invocação de ferramenta que nunca deveria ocorrer no comportamento normal de um agente é um indicador de prompt injection de alto sinal. Escreva descrições de ferramentas realistas, registre a invocação exata e isole o serviço MCP de ferramentas e credenciais reais.
+
+A saída de um LLM é uma entrada não confiável. Aplique guardrails, limite o tráfego de saída, evite segredos reais e teste o comportamento em caso de falha do provedor antes de expor um serviço.

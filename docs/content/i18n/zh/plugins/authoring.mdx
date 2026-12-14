@@ -1,0 +1,74 @@
+---
+title: 编写插件
+description: 通过公开的 Go SDK 扩展命令响应、HTTP 行为、二进制 TCP 交换或后台服务。
+---
+
+如果需要一个开箱即可定制的仓库，请从 [Beelzebub Plugin Blueprint](/plugins/blueprint) 开始。它包含一个兼容的 Go 模块、`plugins.yaml`、自动注册逻辑以及一个有针对性的单元测试。
+
+实现 `pkg/plugin` 中的一个或多个接口，返回元数据，并在 `init()` 中注册：
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest` 包含原始命令、客户端 IP、协议、会话历史和插件配置。`HTTPPlugin` 返回状态码、响应头、内容类型和响应体。`ServicePlugin` 拥有自己的启动/停止生命周期。添加单元测试、`plugins.yaml` 清单和兼容的 `go.mod`；然后从插件仓库安装，并在服务路由中引用其元数据名称。
+
+## 实现 Wire 插件 [#implement-a-wire-plugin]
+
+当一个分帧的 TCP 服务需要以感知协议的方式访问确切的请求和响应字节时，请使用 `WirePlugin`。wire 插件在命令响应生成和通用补丁应用之后运行，但早于响应写出和交互事件发出。
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+仅在需要它的服务上启用该元数据名称：
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext` 提供 `Request`、`Response`、`CommandOutput`、`Metadata`、`History`、`ConnID`、客户端身份，以及公开的命令和服务快照。请将请求、历史、命令和服务的值视为只读。只有响应字节、逻辑命令输出和元数据会被提交，并且仅在 `OnExchange` 返回 `nil` 时才会提交。运行时会将错误和 panic 隔离在该钩子之内，并继续执行下一个已配置的 wire 插件。
+
+对于不同的 TCP 连接，钩子可能并发运行。请对共享状态进行同步，并以 `ConnID` 而不是 `SessionKey` 作为握手状态的键，因为后者可能被来自同一来源的多个连接共享。如果状态需要在多次交换之间保留，请实现可选的 `WireSessionCloser` 接口：
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+关闭钩子会收到一个有时限的 context，必须及时返回。请复制你需要保留的任何字节切片，为每个连接的状态设置上限，删除未完成的会话，并测试并发连接以及插件出错和 panic 的情况。内置的 VNC 实现是一个参考范例，展示了如何在不使用进程全局会话状态的前提下关联挑战与响应。
+
+关于分帧、补丁、响应顺序和事件行为，请阅读[二进制 TCP 框架](/protocols/binary-tcp)。
+
+## Beelzebub 运行时之外 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

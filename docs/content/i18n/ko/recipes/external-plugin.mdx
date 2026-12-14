@@ -1,0 +1,14 @@
+---
+title: 외부 Plugin
+description: hello-demon 블루프린트를 설치하고, 라우트에 연결하고, 컴파일된 확장 기능을 확인합니다.
+---
+
+이 레시피를 사용해 관리형 [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint)로 설치 흐름을 확인하세요. 먼저 이를 자신만의 확장 기능으로 바꾸려면 [Plugin 블루프린트에서 시작하기](/plugins/blueprint)를 따르세요.
+
+```bash
+beelzebub plugin install https://github.com/beelzebub-labs/beelzebub-plugin-blueprint --no-build
+beelzebub plugin list
+make build
+```
+
+`plugin: "hello-demon"`이 지정된 라우트를 추가하고, catch-all보다 앞에 배치하고, runtime을 재시작한 다음 해당 라우트를 요청하세요. 서드파티 확장 기능을 사용하기 전에 plugin 저장소와 lockfile을 검토하세요.

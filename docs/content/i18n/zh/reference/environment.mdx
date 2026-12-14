@@ -1,0 +1,33 @@
+---
+title: 环境变量
+description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
+---
+
+非空的运行时环境变量值会覆盖核心 YAML。布尔值采用 Go 所接受的布尔语法，包括 `true`/`false`、`1`/`0` 和 `t`/`f`，以及受支持的大小写变体。无效的布尔值会中止配置加载。
+
+| 变量 | 类型 | 含义 |
+| --- | --- | --- |
+| `BEELZEBUB_LOGGING_DEBUG` | 布尔值 | 启用调试日志 |
+| `BEELZEBUB_LOGGING_DEBUG_REPORT_CALLER` | 布尔值 | 包含调用方信息 |
+| `BEELZEBUB_LOGGING_LOG_DISABLE_TIMESTAMP` | 布尔值 | 禁用日志时间戳 |
+| `BEELZEBUB_LOGGING_LOGS_PATH` | 字符串 | 日志目录 |
+| `BEELZEBUB_RABBITMQ_ENABLED` | 布尔值 | 启用 RabbitMQ 追踪 |
+| `BEELZEBUB_RABBITMQ_URI` | 字符串 | AMQP 连接 URI |
+| `BEELZEBUB_PROMETHEUS_ENABLED` | 布尔值 | 启用指标监听器（默认 `false`）；覆盖 `core.prometheus.enabled` |
+| `BEELZEBUB_PROMETHEUS_PATH` | 字符串 | 指标的 HTTP 路径；不会启用监听器 |
+| `BEELZEBUB_PROMETHEUS_PORT` | 字符串 | 指标监听地址，例如 `:2112` |
+| `BEELZEBUB_CLOUD_ENABLED` | 布尔值 | 启用可选的 Cloud 上报 |
+| `BEELZEBUB_CLOUD_URI` | 字符串 | Cloud 端点 |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | 密钥字符串 | Cloud 凭据 |
+| `BEELZEBUB_SERVICES_CONFIG` | JSON 数组 | 用内联的服务对象取代从服务目录加载 |
+| `OPEN_AI_SECRET_KEY` | 密钥字符串 | LLM 集成使用的 OpenAI 凭据 |
+| `BEELZEBUB_GITHUB_TOKEN` | 密钥字符串 | 供插件命令和安装脚本使用的 GitHub 私有仓库凭据 |
+| `NO_COLOR` | 存在性标志 | 禁用 CLI 的彩色输出 |
+
+`BEELZEBUB_SERVICES_CONFIG` 的优先级高于 `--conf-services`。它必须是一个 JSON 数组，使用与服务 YAML 相同的字段名，并由相同的 schema 和流程性检查进行校验。
+
+## 仅供安装脚本使用的变量 [#installer-only-variables]
+
+安装脚本还接受 `BEELZEBUB_INSTALL_REF`（用于选择 Git 标签、分支或 commit）和 `BEELZEBUB_INSTALL_DIR`（用于选择克隆目录）。Cloud URI/令牌以及 GitHub 令牌也可以用来预填安装脚本的提示。这些变量控制的是安装过程，并不是对核心 YAML 的覆盖。
+
+切勿提交包含凭据的值。请使用编排系统的密钥存储，并限制日志、队列和 Cloud 的数据保留。

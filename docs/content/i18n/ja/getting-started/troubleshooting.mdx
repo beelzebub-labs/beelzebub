@@ -1,0 +1,13 @@
+---
+title: トラブルシューティング
+description: インストール、設定、ポート、プラグインに関するよくある障害を診断します。
+---
+
+1. リスナーをデバッグする前に `beelzebub validate` を実行します。パースエラー、スキーマエラー、手続き上のエラー、品質に関する警告が報告されます。
+2. `--conf-core` と `--conf-services` に実際に渡されているパスを確認します。
+3. `ss -lnt`、`lsof -iTCP`、または Docker のポートマッピングで、ポートの競合がないか確認します。
+4. サービスが 1 つも起動しない場合は、サービスディレクトリが空でないこと、および `BEELZEBUB_SERVICES_CONFIG` によって上書きされていないことを確認します。
+5. LLM サービスの場合は、プロバイダー、モデル、エンドポイント、`OPEN_AI_SECRET_KEY` を確認します。キーを YAML に記述してコミットしてはいけません。
+6. プラグインの場合は、`beelzebub plugin list` を実行し、`configurations/lockfile.yaml` を確認し、インストール、更新、削除の後に再ビルドします。
+
+より詳しい確認方法については、[検証](../../reference/validation)、[プラグイン](../../plugins/management)、[本番環境の安全性](../../operations/production-safety)を参照してください。

@@ -1,0 +1,74 @@
+---
+title: Créer un plugin
+description: Étendez les réponses aux commandes, le comportement HTTP, les échanges TCP binaires ou les services d'arrière-plan grâce au SDK Go public.
+---
+
+Pour un dépôt prêt à personnaliser, commencez par le [Beelzebub Plugin Blueprint](/plugins/blueprint). Il comprend un module Go compatible, un `plugins.yaml`, l'enregistrement automatique et un test unitaire ciblé.
+
+Implémentez une ou plusieurs interfaces de `pkg/plugin`, renvoyez les métadonnées et enregistrez le plugin depuis `init()` :
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest` contient la commande brute, l'IP du client, le protocole, l'historique de session et la configuration du plugin. `HTTPPlugin` renvoie le statut, les en-têtes, le type de contenu et le corps. `ServicePlugin` gère un cycle de vie démarrage/arrêt. Ajoutez des tests unitaires, un manifeste `plugins.yaml` et un `go.mod` compatible ; installez ensuite le plugin depuis son dépôt et référencez son nom de métadonnées dans une route de service.
+
+## Implémenter un plugin wire [#implement-a-wire-plugin]
+
+Utilisez `WirePlugin` lorsqu'un service TCP à trames a besoin d'un accès, conscient du protocole, aux octets exacts de la requête et de la réponse. Un plugin wire s'exécute après la génération de la réponse à la commande et l'application des patchs génériques, mais avant l'écriture de la réponse et l'émission de l'événement d'interaction.
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+N'activez le nom de métadonnées que sur les services qui en ont besoin :
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext` fournit `Request`, `Response`, `CommandOutput`, `Metadata`, `History`, `ConnID`, l'identité du client ainsi que des instantanés publics de la commande et du service. Considérez les valeurs de requête, d'historique, de commande et de service comme étant en lecture seule. Seuls les octets de la réponse, la sortie logique de la commande et les métadonnées sont validés, et uniquement lorsque `OnExchange` renvoie `nil`. Le runtime isole les erreurs et les panics de ce hook et poursuit avec le plugin wire configuré suivant.
+
+Les hooks peuvent s'exécuter en parallèle pour différentes connexions TCP. Synchronisez l'état partagé et indexez l'état du handshake par `ConnID`, et non par `SessionKey`, car cette dernière peut être partagée par plusieurs connexions issues d'une même source. Si un état persiste entre les échanges, implémentez l'interface facultative `WireSessionCloser` :
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+Les hooks d'arrêt reçoivent un contexte borné et doivent rendre la main rapidement. Copiez toute tranche d'octets que vous conservez, plafonnez l'état par connexion, supprimez les sessions incomplètes et testez les connexions simultanées ainsi que les erreurs et les panics des plugins. L'implémentation VNC intégrée sert de référence pour corréler un challenge et une réponse sans état de session global au processus.
+
+Lisez le [framework TCP binaire](/protocols/binary-tcp) pour le framing, les patchs, l'ordre des réponses et le comportement des événements.
+
+## Au-delà de Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

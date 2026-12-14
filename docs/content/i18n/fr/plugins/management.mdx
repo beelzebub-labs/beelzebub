@@ -1,0 +1,23 @@
+---
+title: Gestion des plugins
+description: Installez, épinglez, recompilez, inspectez, mettez à jour et supprimez des plugins Go de confiance.
+---
+
+Déclarez les sources dans `configurations/plugins.yaml` :
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+Puis installez-les et compilez-les :
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+Le lockfile épingle le commit, le module, la version et les métadonnées d'import. Les plugins s'exécutent dans le processus : inspectez donc le code source et épinglez des refs de confiance. Docker installe les plugins déclarés pendant le build de l'image ; le mode local les installe avant `make build`.

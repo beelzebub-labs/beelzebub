@@ -1,0 +1,10 @@
+---
+title: Deception HTTP
+description: Emula applicazioni web con risposte statiche, TLS, routing sensibile al metodo e plugin dinamici.
+---
+
+Le regex dei comandi HTTP vengono confrontate con l'URI della richiesta. `methods` è opzionale; quando è presente, un URI corrispondente senza alcun metodo consentito restituisce `405 Method Not Allowed` e un header `Allow`. `GET` non implica `HEAD`. Per i comandi vale la prima corrispondenza: posiziona quindi le route specifiche prima delle catch-all.
+
+Usa `statusCode`, `headers` e `handler` per le risposte statiche. `LLMHoneypot` può essere usato come fallback per le richieste senza corrispondenza, mentre `MazeHoneypot` genera un labirinto di directory in stile Apache che si espande progressivamente. Configura sempre insieme certificato e chiave TLS. Configura `trustedProxies` solo per le reti sotto il tuo controllo.
+
+Prova [il primo servizio](../../getting-started/first-service) e la [ricetta HTTP](../../recipes/http-decoy).

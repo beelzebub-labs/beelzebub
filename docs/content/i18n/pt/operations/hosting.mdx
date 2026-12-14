@@ -1,0 +1,17 @@
+---
+title: Hospedagem estática
+description: Publique o site gerado em qualquer host estático, sem um adaptador de servidor do Astro.
+---
+
+Gere o artefato implantável:
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+SITE_URL=https://docs.beelzebub.ai pnpm build
+```
+
+Envie o conteúdo de `docs/dist/` para o seu host estático. Configure as requisições de URLs limpas, como `/getting-started/quick-start`, para servir o `index.html` desse diretório, preserve o `404.html` gerado e sirva `sitemap-index.xml`, `llms.txt`, os schemas e os exemplos como arquivos estáticos comuns.
+
+O artefato independe de provedor: não exige Node.js em tempo de execução, nem um servidor de API, nem um banco de dados. Defina `SITE_URL` no momento do build para domínios de preview e, depois, refaça o build para o domínio canônico, para que as URLs do sitemap e dos metadados fiquem corretas.

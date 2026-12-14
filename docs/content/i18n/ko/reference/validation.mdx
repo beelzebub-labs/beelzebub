@@ -1,0 +1,18 @@
+---
+title: 설정 검증
+description: 스키마 오류, 절차적 검사, 경고, CI 검증 명령을 이해합니다.
+---
+
+검증은 내장된 draft-07 JSON Schema와 Go 검사를 결합합니다. 스키마는 타입, 필수 필드, 열거형, 프로토콜별 구조, TLS 쌍, 레이트 리밋 의존성, plugin 조건을 강제합니다. Go 검사는 정규식을 컴파일하고, 신뢰할 수 있는 프록시 네트워크를 파싱하고, 파일 경로를 확인하고, 주소 충돌을 감지하고, 필드 간 규칙을 검증하고, 품질 경고를 내보냅니다.
+
+바이너리 TCP 검증은 추가로 프레이밍 범위를 확인하고, `wireEncoding: latin1`과 함께 명시적 프레이밍을 요구하고, 알 수 없거나 중복된 `wirePlugins`를 거부하고, 명령 전환을 검사합니다. `tlsFraming`에는 `tlsUpgrade`가 필요하고, `nextFraming`은 `tlsUpgrade`와 함께 사용할 수 없으며, `closeAfter`를 TLS 업그레이드와 함께 사용하면 암호화된 연결이 핸드셰이크 직후 닫히기 때문에 경고가 발생합니다.
+
+```bash
+make validate-specs
+make validate-all
+beelzebub validate --conf-core ./configurations/beelzebub.yaml --conf-services ./configurations/services/
+```
+
+오류가 있으면 runtime을 시작하는 것이 안전하지 않습니다. 경고가 반드시 시작을 막는 것은 아니지만, 타임아웃, 인라인 시크릿, 누락된 폴백, 잘못된 형식의 헤더, 핸들러가 없는 라우트에 대해서는 검토해야 합니다.
+
+관리되는 스키마 파일은 `/schemas/`에서 다운로드할 수 있으며 저장소의 `specs/` 디렉터리에 있습니다.

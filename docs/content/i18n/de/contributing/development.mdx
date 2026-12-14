@@ -1,0 +1,13 @@
+---
+title: Entwicklungsworkflow
+description: Änderungen an Beelzebub lokal bauen, testen, validieren und reviewen.
+---
+
+```bash
+go test ./...
+go vet ./...
+make validate-specs
+make validate-all
+```
+
+Integrationstests erfordern Docker und verwenden `integration_test/docker-compose.yml`. Decken Sie das Protokollverhalten durch gezielte Tests ab, aktualisieren Sie bei Konfigurationsänderungen auch Beispiele und Schemas und beschreiben Sie in Pull Requests die Auswirkungen auf die Sicherheit sowie Überlegungen zu erfassten Daten.

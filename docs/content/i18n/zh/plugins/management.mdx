@@ -1,0 +1,23 @@
+---
+title: 插件管理
+description: 安装、锁定、重新构建、查看、更新和移除受信任的 Go 插件。
+---
+
+在 `configurations/plugins.yaml` 中声明来源：
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+然后安装并编译它们：
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+lockfile 会锁定 commit、模块、版本和导入元数据。插件在进程内运行，因此请检查源代码并锁定受信任的 ref。Docker 模式在镜像构建期间安装已声明的插件；本地模式则在 `make build` 之前安装它们。

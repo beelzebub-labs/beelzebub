@@ -1,0 +1,20 @@
+---
+title: Protocolos
+description: Elige la estrategia de engaño que corresponda a la superficie de ataque que quieres observar.
+---
+
+| Protocolo | Ideal para | Forma requerida |
+| --- | --- | --- |
+| HTTP | Aplicaciones web, API, rastreadores | `commands` y rutas sensibles al método |
+| SSH | Shells interactivos y ataques a credenciales | identidad del servidor, expresión regular de contraseña, comandos |
+| TCP | Bases de datos, brokers, servicios de texto y binarios | banner, entramado y/o handlers de comandos |
+| TELNET | Routers, switches, terminales heredados | identidad del servidor, expresión regular de contraseña, comandos |
+| MCP | Superficies de herramientas de agentes de IA | una o varias `tools` señuelo |
+
+Todos los servicios comparten `apiVersion`, `protocol`, `address`, las descripciones, los tiempos de espera, las opciones de TLS y proxy, y los ajustes de plugins. Las páginas de cada protocolo explican las diferencias y enlazan a ejemplos probados.
+
+Los servicios TCP binarios añaden un entramado explícito de los mensajes de aplicación, coincidencia que conserva los bytes, transiciones de estado, parches de respuesta, actualizaciones a TLS y wire plugins de activación opcional. Empieza por el [engaño TCP](./tcp) y, después, usa el [framework TCP binario](./binary-tcp) cuando los límites de las lecturas TCP no sean suficientes.
+
+## Más allá de Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

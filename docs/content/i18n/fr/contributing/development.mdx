@@ -1,0 +1,13 @@
+---
+title: Workflow de développement
+description: Compilez, testez, validez et relisez localement les modifications apportées à Beelzebub.
+---
+
+```bash
+go test ./...
+go vet ./...
+make validate-specs
+make validate-all
+```
+
+Les tests d'intégration nécessitent Docker et utilisent `integration_test/docker-compose.yml`. Couvrez le comportement des protocoles par des tests ciblés, mettez à jour les exemples et les schémas lors de tout changement de configuration, et mentionnez dans les pull requests l'impact sur la sécurité ainsi que les considérations relatives aux données capturées.

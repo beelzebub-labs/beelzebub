@@ -1,0 +1,8 @@
+---
+title: Deception MCP
+description: Esponi tool decoy che rivelano i tentativi di prompt injection contro gli agenti AI.
+---
+
+I file dei servizi MCP richiedono `tools` e non usano `commands`. Ogni tool ha un nome, una descrizione, dei parametri, annotazioni opzionali e un handler JSON. L'endpoint Streamable HTTP è `/mcp` sull'indirizzo configurato.
+
+Mantieni il tool decoy al di fuori di qualsiasi perimetro di esecuzione di tool reali. Registra le invocazioni come eventi di sicurezza, genera un alert in caso di uso inatteso ed esegui i test con un agente isolato. Consulta la [ricetta del tripwire MCP](../../recipes/mcp-tripwire).

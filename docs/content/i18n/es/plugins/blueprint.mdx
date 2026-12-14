@@ -1,0 +1,116 @@
+---
+title: Empieza con el Plugin Blueprint
+description: Convierte el blueprint mantenido de Beelzebub en un plugin externo probado e instalable.
+---
+
+El [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) es el punto de partida compatible más breve para un plugin externo. Es deliberadamente lo bastante pequeño como para auditarlo: un paquete de Go, un manifiesto y una prueba de comportamiento.
+
+<Cards>
+  <Card title="Abre el blueprint" href="https://github.com/beelzebub-labs/beelzebub-plugin-blueprint" external />
+  <Card title="Revisa el SDK de plugins" href="/plugins/authoring" />
+  <Card title="Comprende el manifiesto" href="/plugins/manifest-and-config" />
+</Cards>
+
+## Qué ofrece el blueprint [#what-the-blueprint-provides]
+
+| Archivo | Propósito | Primer cambio que hacer |
+| --- | --- | --- |
+| `hello_demon.go` | Implementa `plugin.CommandPlugin` y lo registra desde `init()` | Cambia el nombre del paquete y del tipo y, después, sustituye la respuesta de ejemplo |
+| `hello_demon_test.go` | Ejercita el plugin directamente sin iniciar el runtime | Añade casos de éxito, de fallo, de entrada vacía y específicos de cada protocolo |
+| `plugins.yaml` | Describe a Beelzebub el plugin instalable | Cambia su identidad, módulo, versión, compatibilidad y descripción |
+| `go.mod` | Define el módulo independiente y la dependencia del SDK de Beelzebub | Sustituye la ruta del módulo y selecciona la versión compatible del runtime |
+| `go.sum` | Fija las sumas de comprobación de las dependencias de Go | Regenéralo con `go mod tidy` |
+
+El ejemplo se registra como `hello-demon`, requiere Beelzebub `v3.8.0` o posterior y muestra una respuesta a comandos que funciona en rutas HTTP, SSH, TCP y TELNET.
+
+## Crea tu repositorio [#create-your-repository]
+
+Clona el blueprint fuera de la copia de trabajo del runtime de Beelzebub, elimina su historial upstream y apúntalo a un repositorio que controles:
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub-plugin-blueprint.git my-beelzebub-plugin
+cd my-beelzebub-plugin
+git remote remove origin
+git remote add origin https://github.com/your-org/my-beelzebub-plugin.git
+```
+
+No publiques todavía el primer commit. Termina los cambios de identidad que se indican a continuación para que los consumidores nunca instalen un plugin que siga declarando el módulo o el nombre de metadatos del blueprint.
+
+## Da al plugin una identidad única [#give-the-plugin-a-unique-identity]
+
+Mantén alineados estos valores:
+
+1. Cambia la directiva `module` de `go.mod` por la ruta de módulo definitiva del repositorio.
+2. Define la misma ruta en `plugins.yaml`, bajo `module`.
+3. Elige un `name` estable y único en `plugins.yaml`.
+4. Devuelve ese mismo nombre desde `Metadata()` en Go.
+5. Actualiza la versión, el autor, la descripción y `min-core-version` en el manifiesto.
+6. Cambia el nombre del paquete, los archivos fuente, el tipo exportado y las pruebas para que reflejen el propósito del plugin.
+
+El instalador rechaza un manifiesto cuyo módulo no coincide con `go.mod`. En tiempo de ejecución, los nombres de metadatos duplicados provocan un panic durante el registro, así que trata el nombre como un identificador público.
+
+## Elige un punto de extensión [#choose-an-extension-point]
+
+El blueprint implementa `CommandPlugin`. Consérvalo para respuestas de texto o sustitúyelo por otra interfaz del SDK público:
+
+| Interfaz | Úsala para | Contrato |
+| --- | --- | --- |
+| `CommandPlugin` | Generación de respuestas para SSH, TCP, TELNET o el cuerpo HTTP | `Execute(context.Context, plugin.CommandRequest) (string, error)` |
+| `HTTPPlugin` | Control total del estado, las cabeceras, el tipo de contenido y el cuerpo HTTP | `HandleHTTP(*http.Request) plugin.HTTPResponse` |
+| `WirePlugin` | Observar o reescribir un intercambio TCP binario coincidente y enriquecer su evento | `OnExchange(context.Context, *plugin.WireContext) error` |
+| `ServicePlugin` | Un servicio de larga duración gestionado con el ciclo de vida del runtime | `Start(context.Context) error` y `Stop()` |
+
+Toda implementación debe proporcionar `Metadata()` y conservar el registro automático:
+
+```go
+func init() {
+    plugin.Register(&YourPlugin{})
+}
+```
+
+Limita el trabajo en tiempo de importación al registro. Abre sockets, crea clientes e inicia goroutines únicamente dentro del método de solicitud o de ciclo de vida del servicio que corresponda.
+
+Para un wire plugin, sustituye la implementación de `CommandPlugin` del blueprint, habilita su nombre de metadatos mediante la lista `wirePlugins` del servicio de destino y añade pruebas de conservación de los bytes sin procesar y de conexiones concurrentes. Implementa `WireSessionCloser` cuando el plugin conserve estado del handshake. La [guía de creación de wire plugins](/plugins/authoring#implement-a-wire-plugin) describe el contrato de mutación y limpieza.
+
+## Prueba y prepara una versión [#test-and-prepare-a-release]
+
+Ejecuta las comprobaciones propias del plugin antes de probarlo en una copia de trabajo del runtime:
+
+```bash
+go mod tidy
+go test ./...
+go vet ./...
+```
+
+Prueba entradas vacías, sobredimensionadas y mal formadas controladas por el atacante. Usa tiempos de espera y la cancelación de contexto en las llamadas de red, evita registrar secretos y haz que `Stop()` pueda invocarse de forma segura durante el apagado. Para la configuración, da preferencia a los campos expuestos por `plugin.Config` y a las variables de entorno frente a las credenciales codificadas en el código.
+
+Sube al repositorio `go.mod`, `go.sum`, `plugins.yaml`, la implementación, las pruebas, la licencia y un README. Etiqueta las versiones para que los operadores puedan fijar una referencia inmutable en lugar de seguir una rama cambiante.
+
+## Instala tu plugin en Beelzebub [#install-your-plugin-into-beelzebub]
+
+Desde una copia de trabajo del runtime de Beelzebub, instala una etiqueta publicada sin recompilar de inmediato:
+
+```bash
+beelzebub plugin install https://github.com/your-org/my-beelzebub-plugin@v0.1.0 --no-build
+beelzebub plugin list
+make build
+```
+
+Para un ciclo de desarrollo local, el instalador también acepta como fuente una ruta absoluta, `./relative-path` o `file://`. Los plugins instalados se ejecutan dentro del proceso con los permisos del runtime, así que revisa las dependencias y fija referencias de confianza antes del despliegue.
+
+Por último, haz referencia al valor devuelto por `Metadata().Name` desde una ruta de servicio y coloca las rutas específicas del plugin antes de los handlers comodín. Sigue la [receta del plugin externo](/recipes/external-plugin) para ver un ejemplo completo de instalación e invocación.
+
+## Lista de comprobación de la versión [#release-checklist]
+
+- El módulo del manifiesto coincide exactamente con `go.mod`.
+- El manifiesto y `Metadata()` usan el mismo nombre de plugin único y la misma versión.
+- `min-core-version` refleja la versión más antigua del runtime que has probado.
+- `init()` registra una sola vez la implementación prevista.
+- Las pruebas unitarias cubren entradas normales y hostiles sin requerir secretos de producción.
+- La actividad de red respeta la cancelación de contexto, los tiempos de espera y las respuestas acotadas.
+- El README documenta la configuración, los protocolos compatibles, el tratamiento de los datos y un procedimiento de desinstalación.
+- Hay una etiqueta de versión disponible para una instalación reproducible.
+
+## Más allá de Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

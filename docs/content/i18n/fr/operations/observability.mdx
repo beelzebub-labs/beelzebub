@@ -1,0 +1,22 @@
+---
+title: Observabilité
+description: Surveillez les interactions, la santé du runtime et l'acheminement des événements sans perdre le contrôle des données sensibles.
+---
+
+Prometheus est désactivé par défaut. Lorsque `core.prometheus.enabled` vaut `false` ou est omis, le runtime ne démarre aucun serveur HTTP de métriques et n'ouvre aucun port de métriques, même si `path` et `port` sont configurés. Les configurations existantes doivent activer explicitement les métriques après une mise à niveau.
+
+Définissez `core.prometheus.enabled: true` ou `BEELZEBUB_PROMETHEUS_ENABLED=true` pour écouter sur le `path` et le `port` configurés. Les deux champs sont obligatoires lorsque les métriques sont activées ; la configuration du dépôt fournit `/metrics` et `:2112`. Les valeurs d'environnement remplacent le YAML : `BEELZEBUB_PROMETHEUS_ENABLED=false` désactive donc aussi un listener activé dans le YAML.
+
+```yaml
+core:
+  prometheus:
+    enabled: true
+    path: "/metrics"
+    port: ":2112"
+```
+
+Le fichier Docker Compose par défaut ne publie pas le port des métriques. Pour scraper depuis l'hôte en réseau bridge, activez les métriques et ajoutez `"127.0.0.1:2112:2112"` aux `ports` du service `beelzebub`, puis recréez le conteneur. En mode réseau host, le flag du runtime contrôle directement le listener. Le chart Helm utilise lui aussi `enabled: false` par défaut dans `beelzebubCoreConfigs`.
+
+Les compteurs sont `beelzebub_events_total`, `beelzebub_ssh_events_total`, `beelzebub_http_events_total`, `beelzebub_tcp_events_total`, `beelzebub_telnet_events_total` et `beelzebub_mcp_events_total`.
+
+Le tracing RabbitMQ publie des événements JSON dans la file `event` lorsqu'il est activé. Utilisez TLS, l'authentification, des permissions sur les files, des contrôles de rétention et un vhost dédié. Les logs et les événements peuvent contenir des identifiants, des en-têtes, des corps de requêtes, des commandes et des données d'environnement ; restreignez l'accès et caviardez les données en aval.

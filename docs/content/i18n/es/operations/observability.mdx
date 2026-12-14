@@ -1,0 +1,22 @@
+---
+title: Observabilidad
+description: Monitoriza las interacciones, el estado del runtime y la entrega de eventos sin perder el control de los datos sensibles.
+---
+
+Prometheus está deshabilitado de forma predeterminada. Cuando `core.prometheus.enabled` es `false` o se omite, el runtime no inicia un servidor HTTP de métricas ni abre un puerto de métricas, aunque `path` y `port` estén configurados. Las configuraciones existentes deben habilitar las métricas de forma explícita después de actualizar.
+
+Define `core.prometheus.enabled: true` o `BEELZEBUB_PROMETHEUS_ENABLED=true` para escuchar en el `path` y el `port` configurados. Ambos campos son obligatorios cuando está habilitado; la configuración del repositorio proporciona `/metrics` y `:2112`. Los valores de entorno sobrescriben el YAML, por lo que `BEELZEBUB_PROMETHEUS_ENABLED=false` también deshabilita un listener habilitado en el YAML.
+
+```yaml
+core:
+  prometheus:
+    enabled: true
+    path: "/metrics"
+    port: ":2112"
+```
+
+El archivo de Docker Compose predeterminado no publica el puerto de métricas. Para recopilar métricas desde el host con una red bridge, habilita las métricas y añade `"127.0.0.1:2112:2112"` a los `ports` del servicio `beelzebub`; después, vuelve a crear el contenedor. Con la red del host, el flag del runtime controla directamente el listener. El chart de Helm también usa `enabled: false` de forma predeterminada en `beelzebubCoreConfigs`.
+
+Los contadores son `beelzebub_events_total`, `beelzebub_ssh_events_total`, `beelzebub_http_events_total`, `beelzebub_tcp_events_total`, `beelzebub_telnet_events_total` y `beelzebub_mcp_events_total`.
+
+El trazado con RabbitMQ publica eventos JSON en la cola `event` cuando está habilitado. Usa TLS, autenticación, permisos de cola, controles de retención y un vhost dedicado. Los registros y los eventos pueden incluir credenciales, cabeceras, cuerpos de solicitudes, comandos y datos de entorno; restringe el acceso y redacta los datos sensibles en los sistemas posteriores.

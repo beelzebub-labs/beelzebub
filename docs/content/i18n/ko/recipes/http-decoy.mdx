@@ -1,0 +1,15 @@
+---
+title: 정적 HTTP Decoy
+description: 순서가 있는 라우트, 현실적인 헤더, 안전한 폴백을 갖춘 작은 웹 표면을 구축합니다.
+---
+
+`examples/http-lab.yaml`을 `configurations/services/`에 복사하고, `beelzebub validate`를 실행한 다음 runtime을 시작하세요. 예상되는 페이지와 의도적으로 거부되는 메서드를 모두 테스트하세요. catch-all은 마지막에 두고 실제 애플리케이션 콘텐츠는 사용하지 마세요.
+
+<ExampleCode name="http-lab.yaml" />
+
+```bash
+curl -i http://localhost:8080/
+curl -i -X POST http://localhost:8080/
+```
+
+다운로드 가능한 예제는 CI에서 HTTP 스키마를 기준으로 검증됩니다.

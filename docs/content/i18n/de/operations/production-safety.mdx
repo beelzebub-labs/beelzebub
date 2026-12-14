@@ -1,0 +1,17 @@
+---
+title: Produktionssicherheit
+description: Eine Checkliste für autorisierte, isolierte und datenschutzbewusste Deception-Bereitstellungen.
+---
+
+Bevor Sie einen Dienst exponieren:
+
+- Holen Sie eine schriftliche Autorisierung ein und legen Sie den überwachten Bereich, die Aufbewahrungsfrist und den Verantwortlichen für Vorfälle fest.
+- Isolieren Sie die Runtime von produktiven Zugangsdaten, Metadatendiensten, Control Planes und vertrauenswürdigen internen Netzwerken.
+- Verwenden Sie nach Möglichkeit nicht privilegierte Listener; wenn privilegierte Ports erforderlich sind, wenden Sie das Least-Privilege-Prinzip und Kontrollen auf Host-Ebene an.
+- Beschränken Sie ausgehenden Datenverkehr, insbesondere zu LLM-Providern, Plugins, Queues und Cloud-Endpunkten.
+- Verwenden Sie synthetische Identitäten und Secrets. Legen Sie niemals einen OpenAI-Schlüssel oder betriebliche Zugangsdaten im Dienst-YAML ab.
+- Behandeln Sie externe Plugins als beliebigen Code, der im selben Prozess läuft; prüfen, pinnen, testen und bauen Sie sie bewusst neu.
+- Konfigurieren Sie `trustedProxies` nur für bekannte Proxy-CIDRs und schützen Sie TLS-Schlüssel und erfasste Logs.
+- Überwachen Sie Metriken und Event-Zustellung, testen Sie das Herunterfahren und proben Sie das Löschen von Daten.
+
+Die Runtime ist eine Komponente für Forschung und Erkennung, keine Sicherheitsgrenze. Validieren Sie jede Konfiguration mit `beelzebub validate` und führen Sie einen authentifizierten, autorisierten Smoke-Test durch, bevor Sie Ingress aktivieren.

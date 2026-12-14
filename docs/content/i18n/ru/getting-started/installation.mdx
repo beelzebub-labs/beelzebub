@@ -1,0 +1,50 @@
+---
+title: Варианты установки
+description: Выберите режим развёртывания, подходящий для вашего лабораторного стенда или production-окружения.
+---
+
+## Установщик (рекомендуется для первого запуска) [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+Установщик можно запустить и в интерактивном режиме командой `./install.sh`. Флаг `-y` автоматически подтверждает запросы об установке необходимых компонентов. Флаги `--plugin`, `--token`, `--uri`, `--github-token` и `--ref` настраивают плагины, необязательную отправку отчётов в Cloud, приватные репозитории и ref для checkout.
+
+## Локальная сборка Go [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+Для локального режима требуются Go 1.25.9, Git и Make. Примеры по умолчанию используют привилегированные порты; запускайте от имени надлежащим образом изолированного пользователя или выберите набор сервисов на непривилегированных портах.
+
+## Compose напрямую [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+Compose собирает объявленные плагины внутри образа и монтирует `configurations/` и `state/`. Для приватных источников плагинов передайте `BEELZEBUB_GITHUB_TOKEN` через окружение сборки.
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+Прежде чем публиковать сервис, проверьте и переопределите значения chart. Chart монтирует в pod одну конфигурацию ядра и одну конфигурацию сервиса; порт его service должен совпадать с адресом, указанным в конфигурации сервиса.
+
+## Обновления [#upgrades]
+
+В контролируемых окружениях фиксируйте Git-ревизии, теги Docker-образов, теги образов в Helm и ref-ы плагинов. Перед переключением трафика на новый runtime выполните `beelzebub validate` и smoke-тест.
+
+## За пределами Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

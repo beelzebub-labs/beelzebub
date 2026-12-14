@@ -1,0 +1,8 @@
+---
+title: Manifeste et configuration des plugins
+description: Les métadonnées de package et le YAML par plugin qui rendent les extensions externes reproductibles.
+---
+
+Chaque dépôt de plugin externe fournit un `plugins.yaml` contenant `name`, `version`, `module`, `entrypoint`, ainsi que les champs facultatifs `description`, `author`, `min-core-version` et les métadonnées de dépendances. `module` doit correspondre à `go.mod` et `entrypoint` doit contenir le package qui appelle `plugin.Register`.
+
+Des paramètres d'exécution facultatifs peuvent être placés sous `configurations/plugins/<name>.yaml`. En mode Docker, l'installateur initialise un fichier de configuration fourni par le plugin sans écraser un fichier existant de l'opérateur. Conservez les identifiants dans des variables d'environnement ou dans le gestionnaire de secrets d'un orchestrateur.

@@ -1,0 +1,14 @@
+---
+title: オプションの連携
+description: データフローを明示的に制御しながら、RabbitMQ、Prometheus、LLM プロバイダー、Beelzebub Cloud を接続します。
+---
+
+RabbitMQ は `core.tracings.rabbit-mq` 配下で設定します。Beelzebub Cloud は `core.beelzebub-cloud` または `BEELZEBUB_CLOUD_*` 変数を使用し、URI と認可トークンの両方が必要です。インストーラーは Cloud のエンドポイントを確認でき、認証情報をプライベートな `.env` ファイルに書き込みます。
+
+LLM プロバイダーはサービスごとに設定します。OpenAI は `OPEN_AI_SECRET_KEY` を使用し、Ollama は設定された `host` を使用します。プロバイダーへの外向き通信は許可リストで管理し、取得した入力のうち何が各プロバイダーに送信されるのかを文書化してください。
+
+これらの連携はオプションであり、静的ハンドラーによるローカルデプロイには必要ありません。
+
+## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

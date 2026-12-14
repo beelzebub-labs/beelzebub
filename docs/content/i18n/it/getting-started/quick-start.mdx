@@ -1,0 +1,39 @@
+---
+title: Avvio rapido
+description: Avvia con Docker i servizi di deception di esempio del repository in un laboratorio autorizzato.
+---
+
+Questo percorso usa l'installer del repository e il bundle di esempio incluso. Non richiede Go sull'host, ma il bundle predefinito comprende listener privilegiati e non privilegiati. Eseguilo solo su un host di laboratorio isolato in cui ogni porta configurata sia autorizzata.
+
+## Prerequisiti [#prerequisites]
+
+- Docker Engine con Compose v2.
+- Git e una shell con `curl`, se cloni il repository in autonomia.
+- Un host o una rete di laboratorio in cui sei autorizzato a eseguire un decoy.
+
+## Esecuzione [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+L'installer compila l'immagine, avvia il servizio Compose e monta `configurations/` nel container. Su Linux può usare l'host networking, così il sensore può osservare le interfacce dell'host. Su Docker Desktop pubblica le porte di Compose e segnala quelle già in uso.
+
+Il bundle predefinito del repository contiene molti esempi. Per eseguire un solo listener non privilegiato, sostituisci il contenuto della directory dei servizi, in un checkout usa e getta, con il file `http-lab.yaml` mantenuto descritto in [il tuo primo servizio](../first-service) prima di lanciare l'installer.
+
+## Verifica e ispezione [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+Prometheus è disabilitato per impostazione predefinita e il file Compose non ne pubblica la porta. Per raccogliere le metriche, segui la [configurazione dell'osservabilità](../../operations/observability), quindi interroga `http://localhost:2112/metrics`.
+
+Ferma il laboratorio con `docker compose down`. Rimuovi lo stato generato del container solo dopo aver deciso come conservare gli eventi e i log acquisiti.
+
+<Callout type="warn" title="Non usare credenziali reali">
+  Password, corpi delle richieste, header, valori di ambiente e comandi possono essere acquisiti come eventi. Usa dati sintetici e isola l'accesso di rete in uscita prima di fare test.
+</Callout>

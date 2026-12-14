@@ -1,0 +1,34 @@
+---
+title: ホーム
+description: インフラストラクチャと AI エージェントの攻撃対象領域に向けて、適応型のデセプションサービスを展開します。
+keywords: [honeypot, deception, cybersecurity, MCP, LLM]
+---
+
+Beelzebub は、SSH、HTTP、TCP、TELNET、MCP に対応したオープンソースのデセプションランタイムです。リアルなデコイを YAML で定義し、忠実度の高いイベントを収集し、Go プラグインでランタイムを拡張できます。
+
+<div class="not-prose grid gap-4 sm:grid-cols-3 my-8">
+  <a class="rounded-xl border p-4 hover:bg-fd-accent" href="/ja/getting-started/quick-start"><strong>最初のデコイをデプロイする</strong><br /><span class="text-fd-muted-foreground">Docker で安全に始めましょう。</span></a>
+  <a class="rounded-xl border p-4 hover:bg-fd-accent" href="/ja/concepts/architecture"><strong>ランタイムを理解する</strong><br /><span class="text-fd-muted-foreground">設定とイベントの流れを追います。</span></a>
+  <a class="rounded-xl border p-4 hover:bg-fd-accent" href="/ja/plugins/authoring"><strong>拡張機能を作成する</strong><br /><span class="text-fd-muted-foreground">信頼できる Go プラグインを追加します。</span></a>
+</div>
+
+## 目的に合った進め方を選ぶ [#choose-your-path]
+
+- **セキュリティ運用担当者:** デコイのインストール、設定、公開、監視、そして安全な撤去までを行います。
+- **AI セキュリティチーム:** MCP トリップワイヤーと LLM によるインタラクションを展開し、エージェントのガードレール回避を計測します。
+- **開発者:** 公開されているプラグイン SDK を利用し、プロトコルを追加し、スキーマ、バリデーター、テスト、ドキュメントの整合性を保ちます。
+
+## ドキュメントのバージョン [#documentation-version]
+
+これらのページはリポジトリの `main` ブランチに追従しており、最新のタグ付きリリースよりも新しい機能が含まれている場合があります。リリース版をデプロイしている場合は、該当する Git タグを選択し、そのタグにコミットされているスキーマを互換性の境界として扱ってください。
+
+<Cards>
+  <Card title="インストール" href="/getting-started/installation" />
+  <Card title="設定" href="/reference/configuration" />
+  <Card title="プロトコル" href="/protocols" />
+  <Card title="運用" href="/operations/production-safety" />
+</Cards>
+
+## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

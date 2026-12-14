@@ -1,0 +1,26 @@
+---
+title: CLI 参考
+description: 用于运行、校验、查看和扩展 Beelzebub 的命令与标志。
+---
+
+全局标志会被每个子命令继承，可以出现在命令之前或之后：
+
+```text
+-c, --conf-core       core YAML path (default ./configurations/beelzebub.yaml)
+-s, --conf-services   service directory (default ./configurations/services/)
+-l, --log-level       debug, info, warn, error, fatal, or panic (default info)
+```
+
+| 命令 | 参数与标志 | 行为 |
+| --- | --- | --- |
+| `beelzebub run` | `-m, --mem-limit-mib`（默认 `100`；`-1` 表示禁用） | 校验、构建并启动每个已配置的服务；收到 SIGINT/SIGTERM 时优雅停止 |
+| `beelzebub validate` | 无本地标志 | 解析 schema 和流程性规则，但不打开监听器；警告不会改变退出状态 |
+| `beelzebub version` | 无本地标志 | 打印版本、commit、构建日期、Go 版本以及操作系统/架构 |
+| `beelzebub plugin list` | 无本地标志 | 将已锁定的插件与编译进二进制文件的插件进行比较 |
+| `beelzebub plugin install [github-link]` | `--ref`、`--token`、`--force`、`--no-build` | 安装一个仓库并声明它；未提供链接时则安装所有已声明的插件 |
+| `beelzebub plugin update [name]` | `--token` | 重新拉取一个或所有已声明的插件，更新锁定信息并重新构建 |
+| `beelzebub plugin remove <name>` | 别名 `uninstall`、`rm` | 移除声明和已安装的源代码，然后重新构建 |
+
+`--token` 会覆盖 `BEELZEBUB_GITHUB_TOKEN`。插件的安装和更新会重新构建本地二进制文件，除非安装时使用了 `--no-build`。
+
+运行 `beelzebub --help` 以及各子命令的 `--help`，可查看二进制文件生成的确切帮助文本。

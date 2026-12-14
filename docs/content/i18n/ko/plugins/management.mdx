@@ -1,0 +1,23 @@
+---
+title: Plugin 관리
+description: 신뢰할 수 있는 Go plugin을 설치, 고정, 재빌드, 점검, 업데이트, 제거합니다.
+---
+
+`configurations/plugins.yaml`에 소스를 선언합니다.
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+그런 다음 설치하고 컴파일합니다.
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+lockfile은 커밋, 모듈, 버전, 임포트 메타데이터를 고정합니다. plugin은 프로세스 내에서 실행되므로 소스를 점검하고 신뢰할 수 있는 ref를 고정하세요. Docker는 이미지 빌드 중에 선언된 plugin을 설치하고, 로컬 모드는 `make build` 전에 설치합니다.

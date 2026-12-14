@@ -1,0 +1,4 @@
+{
+  "title": "リファレンス",
+  "pages": ["configuration", "environment", "cli", "validation", "schemas"]
+}

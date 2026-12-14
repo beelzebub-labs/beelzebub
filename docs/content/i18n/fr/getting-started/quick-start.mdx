@@ -1,0 +1,39 @@
+---
+title: Démarrage rapide
+description: Démarrez les services de déception d'exemple du dépôt avec Docker dans un laboratoire autorisé.
+---
+
+Ce parcours utilise l'installateur du dépôt et le lot d'exemples versionné. Il ne nécessite pas Go sur l'hôte, mais le lot par défaut comprend des listeners privilégiés et non privilégiés. Ne l'exécutez que sur un hôte de laboratoire isolé où chaque port configuré est autorisé.
+
+## Prérequis [#prerequisites]
+
+- Docker Engine avec Compose v2.
+- Git et un shell avec `curl` si vous clonez le dépôt vous-même.
+- Un hôte ou un réseau de laboratoire sur lequel vous êtes autorisé à exécuter un decoy.
+
+## Lancement [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+L'installateur construit l'image, démarre le service Compose et monte `configurations/` dans le conteneur. Sous Linux, il peut utiliser le mode réseau host afin que la sonde puisse observer les interfaces de l'hôte. Sous Docker Desktop, il publie les ports Compose et signale ceux qui sont déjà utilisés.
+
+Le lot par défaut du dépôt comprend de nombreux exemples. Pour n'exécuter qu'un seul listener non privilégié, remplacez le contenu du répertoire des services, dans un checkout jetable, par le fichier `http-lab.yaml` maintenu de [votre premier service](../first-service) avant de lancer l'installateur.
+
+## Vérification et inspection [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+Prometheus est désactivé par défaut et le fichier Compose ne publie pas son port. Pour collecter des métriques, suivez la [mise en place de l'observabilité](../../operations/observability), puis interrogez `http://localhost:2112/metrics`.
+
+Arrêtez le laboratoire avec `docker compose down`. Ne supprimez l'état généré du conteneur qu'après avoir décidé de la manière de conserver les événements et les logs capturés.
+
+<Callout type="warn" title="N'utilisez pas d'identifiants réels">
+  Les mots de passe, corps de requêtes, en-têtes, valeurs d'environnement et commandes peuvent être capturés sous forme d'événements. Utilisez des données synthétiques et isolez l'accès réseau sortant avant de tester.
+</Callout>

@@ -1,0 +1,12 @@
+---
+title: LLM-gestütztes SSH
+description: Einen zustandsbehafteten SSH-Decoy erstellen und die Zugangsdaten des Providers außerhalb des Repositorys halten.
+---
+
+Verwenden Sie den Dienst `examples/ssh-llm.yaml` und exportieren Sie `OPEN_AI_SECRET_KEY` ausschließlich in der Runtime-Umgebung. Setzen Sie eine endliche Deadline, eine explizite Passwort-Regex für synthetische Zugangsdaten sowie Validierungs-Prompts für Ein- und Ausgabe. Beginnen Sie in einem isolierten Lab und untersuchen Sie die erzeugten Sitzungs-Events.
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

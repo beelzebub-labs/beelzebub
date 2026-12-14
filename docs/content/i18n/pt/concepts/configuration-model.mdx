@@ -1,0 +1,10 @@
+---
+title: Modelo de configuração
+description: Entenda as configurações core, os arquivos de serviço, a precedência, a correspondência e a validação.
+---
+
+As configurações core ficam em `configurations/beelzebub.yaml`; cada decoy normalmente fica em um arquivo dentro de `configurations/services/`. O campo `protocol` do serviço seleciona SSH, HTTP, TCP, TELNET ou MCP. `commands`, `fallbackCommand` e `tools` são específicos de cada protocolo.
+
+As variáveis de ambiente sobrescrevem os valores do YAML core. Quando `BEELZEBUB_SERVICES_CONFIG` está definida, o array JSON dela é usado no lugar do diretório de serviços. A referência completa de campos e de precedência está em [configuração](../../reference/configuration).
+
+A validação tem duas camadas: os JSON Schemas draft-07 embutidos garantem a estrutura, enquanto os validadores Go verificam restrições entre campos, regexes, arquivos, colisões e avisos de qualidade. Trate os erros como impeditivos; revise os avisos antes da exposição.

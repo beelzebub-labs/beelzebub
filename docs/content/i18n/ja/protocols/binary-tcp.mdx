@@ -1,0 +1,118 @@
+---
+title: バイナリ TCP フレームワーク
+description: アプリケーションメッセージをフレーム化し、バイト列を保持し、プロトコルの状態を遷移させ、TLS にアップグレードし、ワイヤープラグインでやり取りを拡張します。
+---
+
+バイナリプロトコルでは、個々の TCP の読み取りを完全なリクエストとして扱うことは安全ではありません。Beelzebub の TCP フレームワークは、まずサイズに上限のあるアプリケーションフレームを 1 つ再構成し、その後、バイト列を保持したままコマンドのマッチングとレスポンスの生成を行います。現在のフレームを超えて読み取られたバイト列は、次のやり取りのために保持されます。
+
+<BinaryTcpFlow />
+
+## 明示的なフレーミングから始める [#start-with-explicit-framing]
+
+`wireEncoding: latin1` を設定すると、各バイトが正規表現の 1 つのコードポイントに対応付けられ、ハンドラーの各コードポイントが 1 バイトに戻されます。このモードでは `framing` が必須であり、これによって TCP セグメントの断片がコマンドハンドラーに届くことはありません。
+
+```yaml
+wireEncoding: "latin1"
+framing:
+  mode: "length-prefix"
+  lengthOffset: 2
+  lengthSize: 2
+  headerSize: 8
+  bigEndian: true
+  lengthIncludesHeader: true
+```
+
+すべてのフレーミングモードは、不正な形式のフレームやサイズが過大なフレームを拒否し、1 つのアプリケーションメッセージの上限を 1 MiB とします。
+
+| モード | 必須フィールド | 長さの意味 | 代表的な用途 |
+| --- | --- | --- | --- |
+| `length-prefix` | `lengthOffset`、`lengthSize`、`headerSize` | 固定幅の整数。バイトオーダーは `bigEndian` に従い、`lengthIncludesHeader` は `headerSize` を加算するかどうかを制御する | TDS/MSSQL、TPKT/RDP、NetBIOS セッションのフレーミング |
+| `varint-length-prefix` | `lengthOffset`、`maxLengthBytes` | varint の後に続くペイロード長を表す、符号なしの base-128 リトルエンディアン値 | MQTT の Remaining Length |
+| `ber` | なし | 確定長のトップレベル BER TLV を 1 つ | LDAP |
+| `fixed` | `fixedSize` | 設定されたバイト数ちょうど | RFB/VNC などの固定長のハンドシェイクフェーズ |
+
+`lengthSize` は 1–8 バイトです。`maxLengthBytes` も 1–8 です。BER の不定長は拒否されます。構造上の制限については [TCP スキーマ](/schemas/runtime-tcp.schema.json)を参照してください。
+
+## ステートフルなハンドシェイクをモデル化する [#model-stateful-handshakes]
+
+マッチしたコマンドは、次のフェーズに向けてリーダーのフレーミングを置き換えることができます。`nextFraming` は、すでにバッファリングされているパイプライン化されたバイト列を保持します。これは、クライアントが連続するハンドシェイクメッセージを 1 回のネットワーク書き込みで送信する場合に重要です。
+
+```yaml
+framing:
+  mode: "fixed"
+  fixedSize: 12
+commands:
+  - name: "protocol_version"
+    regex: "^RFB 003\\.008\\n$"
+    handler: "\x01\x02"
+    nextFraming:
+      mode: "fixed"
+      fixedSize: 1
+```
+
+ワイヤープラグインがハンドシェイクのフェーズを区別する必要がある場合は、コマンドに安定した `name` の値を使用してください。最初にマッチしたものが採用されるため、コマンドは対象の狭いものから広いものへと順に並べます。
+
+## 動的なバイナリレスポンスを生成する [#generate-dynamic-binary-responses]
+
+静的なハンドラーは `patches` を宣言できます。ランタイムは、ワイヤープラグインを実行する前に、サポートされている汎用パッチを適用します。
+
+| パッチ | フィールド | 結果 |
+| --- | --- | --- |
+| `random` | `offset`、正の値の `length` | 選択された範囲が、暗号論的に安全な乱数のバイト列で置き換えられる |
+| `filetime` | `offset` | 選択された範囲が、現在の UTC 時刻を表す 8 バイトのリトルエンディアン Windows FILETIME で置き換えられる |
+
+```yaml
+handler: "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+patches:
+  - type: "random"
+    offset: 0
+    length: 16
+```
+
+範囲外の汎用パッチはスキップされ、ログに記録されます。未知のパッチタイプは、設定されたワイヤープラグインが解釈できるように変更されずに残されます。`CommandPlugin` がバイナリデータを生成する場合は、`binaryOutput: true` を設定してください。その場合、文字列の出力は Latin-1 を介して対応付けられ、汎用パッチが適用されます。通常のコマンドプラグインの出力は UTF-8 のままです。
+
+## 接続を TLS にアップグレードする [#upgrade-a-connection-to-tls]
+
+プロトコル主導の TLS ハンドシェイクの直前にある平文のコマンドに `tlsUpgrade: true` を設定します。まずレスポンスが書き込まれ、その後 Beelzebub が TLS 1.2 以降のサーバー側ハンドシェイクを実行します。
+
+```yaml
+- name: "start_tls"
+  regex: "..."
+  handler: "..."
+  tlsUpgrade: true
+  tlsFraming:
+    mode: "ber"
+```
+
+`tlsFraming` は、アップグレードが成功した後に有効になります。`nextFraming` と `tlsUpgrade` を組み合わせないでください。暗号化されたフェーズには `tlsFraming` を使用します。運用担当者が管理する証明書を提示するには、`tlsCertPath` と `tlsKeyPath` の両方を設定します。どちらも設定されていない場合、ランタイムは `serverName` を識別情報として、一時的な自己署名の P-256 証明書を作成します。
+
+アップグレードコマンドより後にバッファリングされた平文のバイト列は、TLS の解析前に意図的に破棄されます。ハンドシェイクに失敗すると、接続は閉じられます。
+
+## ワイヤーレベルの挙動を追加する [#add-wire-level-behavior]
+
+`wirePlugins` は、1 つの TCP サービスに対して、登録済みの `WirePlugin` 実装を宣言順に有効にします。
+
+```yaml
+wirePlugins:
+  - "vnc"
+```
+
+各プラグインは、正確なリクエストと現在のレスポンスのバイト列、コマンドとサービスのスナップショット、それまでの履歴、クライアントのデータ、接続 ID、イベントのメタデータを受け取ります。プラグインは `Response`、`CommandOutput`、`Metadata` を置き換えることができます。その他のフィールドは、コントラクト上、読み取り専用です。変更はフックが `nil` を返した場合にのみコミットされます。エラーとパニックは封じ込められるため、後続の設定済みワイヤープラグインは引き続き実行できます。
+
+ワイヤーフックは、異なる接続に対して並行して実行される可能性があります。接続ごとの状態を保持する実装では、`ConnID` をキーにして状態を管理し、共有状態を同期し、`WireSessionCloser` を実装し、接続の終了時には速やかに戻るようにしてください。[プラグインの作成](/plugins/authoring#implement-a-wire-plugin)を参照してください。
+
+## 証跡を理解する [#understand-the-evidence]
+
+マッチしたすべてのやり取りは、`Command`、`CommandOutput`、`Handler`、および共有の接続 ID を発行します。リクエストが有効な UTF-8 でない場合、`CommandRaw` には正確なバイト列を可逆にエスケープした表現が格納されます。ワイヤープラグインはプロトコル固有の値を `Metadata` に追加できます。組み込みの VNC プラグインは、認証の試行が完了した後に `vnc_challenge`、`vnc_response`、`vnc_john` を記録します。
+
+取得した認証関連のデータは機微な情報として扱ってください。テストではダミーの認証情報を使用し、イベントの送信先を制限し、[本番環境の安全性](/operations/production-safety)に従ってください。
+
+## メンテナンスされているサンプルを使う [#use-maintained-examples]
+
+リポジトリでは、MSSQL、MQTT、RDP、LDAP、SMB、VNC 向けの検証済みバイナリ設定を `configurations/services/` 配下で管理しています。最も近いフレーミングモデルから始め、実際のクライアント実装に対して動作を確認してください。
+
+<Cards>
+  <Card title="VNC 認証情報キャプチャのレシピ" href="/recipes/vnc-credential-capture" />
+  <Card title="サービス設定リファレンス" href="/reference/configuration#binary-tcp-fields" />
+  <Card title="設定の検証" href="/reference/validation" />
+</Cards>

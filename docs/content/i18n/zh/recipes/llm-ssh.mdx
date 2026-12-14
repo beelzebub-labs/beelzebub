@@ -1,0 +1,12 @@
+---
+title: 由 LLM 驱动的 SSH
+description: 创建一个有状态的 SSH 诱饵，同时将提供商凭据保留在仓库之外。
+---
+
+使用 `examples/ssh-llm.yaml` 服务，并且只在运行时环境中导出 `OPEN_AI_SECRET_KEY`。请设置有限的截止时间、用于虚构凭据的显式密码正则表达式，以及输入/输出校验提示词。先在隔离的实验环境中启动，并检查发出的会话事件。
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

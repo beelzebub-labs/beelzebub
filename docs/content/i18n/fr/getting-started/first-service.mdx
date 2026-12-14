@@ -1,0 +1,16 @@
+---
+title: Votre premier service
+description: Créez, validez, exécutez et testez un service de déception HTTP minimal.
+---
+
+Téléchargez ou copiez l'exemple maintenu dans `configurations/services/http-lab.yaml`. Le fichier affiché et le téléchargement sont générés à partir de la même source que celle validée par la CI.
+
+<ExampleCode name="http-lab.yaml" />
+
+Validez avant de démarrer le runtime :
+
+```bash
+beelzebub validate
+```
+
+Démarrez-le avec `beelzebub run`, puis testez `/` et un chemin inconnu. Les commandes sont évaluées dans l'ordre : placez les routes spécifiques avant un catch-all. Une route dont la regex correspond mais dont la liste de méthodes exclut la requête renvoie `405` avec `Allow` ; un catch-all sans `methods` accepte toutes les méthodes.

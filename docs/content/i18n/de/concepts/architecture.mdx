@@ -1,0 +1,10 @@
+---
+title: Runtime-Architektur
+description: Wie Konfiguration, Protokollstrategien, Plugins und Tracing zusammenspielen.
+---
+
+Beim Start liest die CLI das Core-YAML sowie entweder die YAML-Dateien der Dienste oder das JSON-Array aus `BEELZEBUB_SERVICES_CONFIG`. Sie validiert das Ergebnis, erzeugt pro Dienst eine Protokollstrategie und startet die Listener. Jede Strategie erzeugt ein einheitliches Tracer-Event; die konfigurierte Tracing-Strategie schreibt Logs und kann Events an RabbitMQ oder Beelzebub Cloud weiterleiten.
+
+<RuntimeArchitecture />
+
+Commands können statische Handler zurückgeben oder an ein registriertes `CommandPlugin` delegieren. HTTP-Plugins können Status, Header und Body steuern; Service-Plugins können Hintergrundarbeit ausführen. Die TCP-Strategie kann binäre Anwendungsnachrichten in Frames zerlegen und dienstbezogene `WirePlugin`-Hooks aufrufen, nachdem eine Antwort erzeugt wurde, aber bevor sie geschrieben und das abschließende Event ausgegeben wird. Externe Plugins werden in denselben Prozess wie die Runtime kompiliert und müssen daher genauso vertrauenswürdig sein wie der Runtime-Code selbst.

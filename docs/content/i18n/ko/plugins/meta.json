@@ -1,0 +1,9 @@
+{
+  "title": "플러그인",
+  "pages": [
+    "management",
+    "authoring",
+    "blueprint",
+    "manifest-and-config"
+  ]
+}

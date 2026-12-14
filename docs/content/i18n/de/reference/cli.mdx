@@ -1,0 +1,26 @@
+---
+title: CLI-Referenz
+description: Befehle und Flags zum Ausführen, Validieren, Untersuchen und Erweitern von Beelzebub.
+---
+
+Globale Flags werden an jeden Unterbefehl vererbt und können vor oder nach dem Befehl stehen:
+
+```text
+-c, --conf-core       core YAML path (default ./configurations/beelzebub.yaml)
+-s, --conf-services   service directory (default ./configurations/services/)
+-l, --log-level       debug, info, warn, error, fatal, or panic (default info)
+```
+
+| Befehl | Argumente und Flags | Verhalten |
+| --- | --- | --- |
+| `beelzebub run` | `-m, --mem-limit-mib` (Standard `100`; `-1` deaktiviert das Limit) | Validiert, baut und startet jeden konfigurierten Dienst; beendet sich bei SIGINT/SIGTERM geordnet |
+| `beelzebub validate` | keine lokalen Flags | Prüft Schemas und prozedurale Regeln, ohne Listener zu öffnen; Warnungen ändern den Exit-Status nicht |
+| `beelzebub version` | keine lokalen Flags | Gibt Version, Commit, Build-Datum, Go-Version und Betriebssystem/Architektur aus |
+| `beelzebub plugin list` | keine lokalen Flags | Vergleicht die im Lockfile fixierten Plugins mit den in das Binary einkompilierten |
+| `beelzebub plugin install [github-link]` | `--ref`, `--token`, `--force`, `--no-build` | Installiert ein Repository und deklariert es oder installiert alle Deklarationen, wenn kein Link angegeben ist |
+| `beelzebub plugin update [name]` | `--token` | Ruft ein oder alle deklarierten Plugins erneut ab, aktualisiert die Pins und baut neu |
+| `beelzebub plugin remove <name>` | Aliasse `uninstall`, `rm` | Entfernt die Deklaration und den installierten Quellcode und baut anschließend neu |
+
+`--token` überschreibt `BEELZEBUB_GITHUB_TOKEN`. Installation und Aktualisierung von Plugins bauen das lokale Binary neu, sofern die Installation nicht `--no-build` verwendet.
+
+Führen Sie `beelzebub --help` sowie `--help` für jeden Unterbefehl aus, um den exakten, vom Binary generierten Text zu sehen.

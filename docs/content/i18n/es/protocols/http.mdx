@@ -1,0 +1,10 @@
+---
+title: Engaño HTTP
+description: Emula aplicaciones web con respuestas estáticas, TLS, enrutamiento sensible al método y plugins dinámicos.
+---
+
+Las expresiones regulares de los comandos HTTP se comparan con la URI de la solicitud. `methods` es opcional; cuando está presente, una URI coincidente sin ningún método permitido devuelve `405 Method Not Allowed` y una cabecera `Allow`. `GET` no implica `HEAD`. En los comandos prevalece la primera coincidencia, así que coloca las rutas específicas antes de las rutas comodín.
+
+Usa `statusCode`, `headers` y `handler` para las respuestas estáticas. `LLMHoneypot` puede usarse como alternativa para las solicitudes sin coincidencia, mientras que `MazeHoneypot` genera un laberinto de directorios al estilo de Apache que se expande continuamente. Configura conjuntamente el par de certificado y clave TLS. Configura `trustedProxies` únicamente para las redes que controles.
+
+Prueba el [primer servicio](../../getting-started/first-service) y la [receta HTTP](../../recipes/http-decoy).

@@ -1,0 +1,13 @@
+---
+title: Fluxo de desenvolvimento
+description: Compile, teste, valide e revise localmente as alterações no Beelzebub.
+---
+
+```bash
+go test ./...
+go vet ./...
+make validate-specs
+make validate-all
+```
+
+Os testes de integração exigem Docker e usam `integration_test/docker-compose.yml`. Mantenha o comportamento dos protocolos coberto por testes focados, atualize os exemplos e os schemas junto com as alterações de configuração e inclua nos pull requests o impacto de segurança e as considerações sobre dados capturados.

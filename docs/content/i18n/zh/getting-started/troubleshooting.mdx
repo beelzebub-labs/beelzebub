@@ -1,0 +1,13 @@
+---
+title: 故障排查
+description: 诊断常见的安装、配置、端口和插件故障。
+---
+
+1. 在调试监听器之前先运行 `beelzebub validate`。它会报告解析错误、schema 错误、流程性错误和质量警告。
+2. 确认传给 `--conf-core` 和 `--conf-services` 的实际生效路径。
+3. 使用 `ss -lnt`、`lsof -iTCP` 或 Docker 端口映射检查端口冲突。
+4. 如果没有任何服务启动，请确认服务目录不为空，且 `BEELZEBUB_SERVICES_CONFIG` 没有覆盖它。
+5. 对于 LLM 服务，请核实提供商、模型、端点和 `OPEN_AI_SECRET_KEY`；切勿将密钥提交到 YAML 中。
+6. 对于插件，请运行 `beelzebub plugin list`，检查 `configurations/lockfile.yaml`，并在安装、更新或移除之后重新构建。
+
+更深入的检查请参阅[校验](../../reference/validation)、[插件](../../plugins/management)和[生产安全](../../operations/production-safety)。

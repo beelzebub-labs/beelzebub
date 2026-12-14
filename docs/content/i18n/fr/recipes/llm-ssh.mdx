@@ -1,0 +1,12 @@
+---
+title: SSH propulsé par LLM
+description: Créez un decoy SSH à états tout en gardant les identifiants du fournisseur hors du dépôt.
+---
+
+Utilisez le service `examples/ssh-llm.yaml` et n'exportez `OPEN_AI_SECRET_KEY` que dans l'environnement du runtime. Définissez une échéance finie, une regex de mot de passe explicite pour des identifiants synthétiques, ainsi que des prompts de validation des entrées et des sorties. Commencez dans un laboratoire isolé et inspectez les événements de session émis.
+
+```bash
+export OPEN_AI_SECRET_KEY='replace-with-a-secret-store-reference'
+beelzebub validate
+beelzebub run -s ./configurations/services
+```

@@ -1,0 +1,116 @@
+---
+title: 从 Plugin Blueprint 开始
+description: 将官方维护的 Beelzebub blueprint 改造成一个经过测试、可安装的外部插件。
+---
+
+[Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) 是开发外部插件时受支持的最短起步路径。它被刻意保持得足够小，便于审计：一个 Go 包、一份清单和一个行为测试。
+
+<Cards>
+  <Card title="打开 Blueprint" href="https://github.com/beelzebub-labs/beelzebub-plugin-blueprint" external />
+  <Card title="查看插件 SDK" href="/plugins/authoring" />
+  <Card title="了解清单" href="/plugins/manifest-and-config" />
+</Cards>
+
+## Blueprint 提供了什么 [#what-the-blueprint-provides]
+
+| 文件 | 用途 | 首先要做的修改 |
+| --- | --- | --- |
+| `hello_demon.go` | 实现 `plugin.CommandPlugin` 并在 `init()` 中注册 | 重命名包和类型，然后替换示例响应 |
+| `hello_demon_test.go` | 无需启动运行时即可直接测试插件 | 添加成功、失败、空输入以及特定协议的用例 |
+| `plugins.yaml` | 向 Beelzebub 描述这个可安装的插件 | 修改其标识、模块、版本、兼容性和描述 |
+| `go.mod` | 定义独立模块以及对 Beelzebub SDK 的依赖 | 替换模块路径，并选择兼容的运行时版本 |
+| `go.sum` | 锁定 Go 依赖的校验和 | 使用 `go mod tidy` 重新生成 |
+
+该示例以 `hello-demon` 为名注册，要求 Beelzebub `v3.8.0` 或更新版本，并演示了一个可在 HTTP、SSH、TCP 和 TELNET 路由中通用的命令响应。
+
+## 创建你的仓库 [#create-your-repository]
+
+在 Beelzebub 运行时检出目录之外克隆 blueprint，移除其上游历史，并将其指向一个由你掌控的仓库：
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub-plugin-blueprint.git my-beelzebub-plugin
+cd my-beelzebub-plugin
+git remote remove origin
+git remote add origin https://github.com/your-org/my-beelzebub-plugin.git
+```
+
+先不要发布第一个提交。请先完成下面的标识修改，这样使用者就不会安装到一个仍然声称使用 blueprint 模块或元数据名称的插件。
+
+## 为插件设定唯一标识 [#give-the-plugin-a-unique-identity]
+
+请保持以下各项的值一致：
+
+1. 将 `go.mod` 中的 `module` 指令改为最终的仓库模块路径。
+2. 在 `plugins.yaml` 的 `module` 下设置相同的路径。
+3. 在 `plugins.yaml` 中选择一个稳定且唯一的 `name`。
+4. 在 Go 代码的 `Metadata()` 中返回同一个名称。
+5. 更新清单中的版本、作者、描述和 `min-core-version`。
+6. 重命名包、源文件、导出类型和测试，使其与插件的用途相符。
+
+如果清单中的模块与 `go.mod` 不一致，安装程序会拒绝该清单。在运行时，重复的元数据名称会在注册期间触发 panic，因此请将该名称视为公开标识符。
+
+## 选择扩展点 [#choose-an-extension-point]
+
+blueprint 实现的是 `CommandPlugin`。如果只需要文本响应，可以保留它；也可以换成公开 SDK 中的其他接口：
+
+| 接口 | 适用场景 | 契约 |
+| --- | --- | --- |
+| `CommandPlugin` | 生成 SSH、TCP、TELNET 响应或 HTTP 响应体 | `Execute(context.Context, plugin.CommandRequest) (string, error)` |
+| `HTTPPlugin` | 完全控制 HTTP 状态码、响应头、内容类型和响应体 | `HandleHTTP(*http.Request) plugin.HTTPResponse` |
+| `WirePlugin` | 观察或改写匹配到的二进制 TCP 交换，并丰富其事件 | `OnExchange(context.Context, *plugin.WireContext) error` |
+| `ServicePlugin` | 随运行时生命周期管理的长时间运行的服务 | `Start(context.Context) error` 和 `Stop()` |
+
+每个实现都必须提供 `Metadata()`，并保留自动注册：
+
+```go
+func init() {
+    plugin.Register(&YourPlugin{})
+}
+```
+
+导入阶段的工作应仅限于注册。只在相应的请求或服务生命周期方法内部打开套接字、创建客户端和启动 goroutine。
+
+对于 wire 插件，请替换 blueprint 中的 `CommandPlugin` 实现，通过目标服务的 `wirePlugins` 列表启用其元数据名称，并为原始字节的保留和并发连接添加测试。当插件需要保留握手状态时，请实现 `WireSessionCloser`。[wire 插件编写指南](/plugins/authoring#implement-a-wire-plugin)描述了有关修改与清理的契约。
+
+## 测试并准备发布 [#test-and-prepare-a-release]
+
+在运行时检出目录中测试插件之前，先运行插件自身的检查：
+
+```bash
+go mod tidy
+go test ./...
+go vet ./...
+```
+
+请测试由攻击者控制的空输入、超大输入和畸形输入。对网络调用使用超时和 context 取消，避免在日志中记录密钥，并确保 `Stop()` 在关闭期间可以被安全调用。在配置方面，优先使用 `plugin.Config` 暴露的字段和环境变量，而不是硬编码的凭据。
+
+提交 `go.mod`、`go.sum`、`plugins.yaml`、实现代码、测试、许可证和 README。为发布版本打上标签，以便运维人员可以锁定一个不可变的 ref，而不是跟随一个不断移动的分支。
+
+## 将你的插件安装到 Beelzebub [#install-your-plugin-into-beelzebub]
+
+在 Beelzebub 运行时的检出目录中，安装一个已发布的标签，但不立即重新构建：
+
+```bash
+beelzebub plugin install https://github.com/your-org/my-beelzebub-plugin@v0.1.0 --no-build
+beelzebub plugin list
+make build
+```
+
+对于本地开发循环，安装程序同样接受绝对路径、`./relative-path` 或 `file://` 来源。已安装的插件以运行时的权限在进程内执行，因此请在部署之前审查依赖并锁定受信任的 ref。
+
+最后，在服务路由中引用 `Metadata().Name` 返回的值，并将具体的插件路由放在兜底处理器之前。完整的安装与调用示例请参阅[外部插件实践示例](/recipes/external-plugin)。
+
+## 发布检查清单 [#release-checklist]
+
+- 清单中的模块与 `go.mod` 完全一致。
+- 清单和 `Metadata()` 使用相同的唯一插件名称和版本。
+- `min-core-version` 反映了你测试过的最旧的运行时版本。
+- `init()` 只注册一次预期的实现。
+- 单元测试覆盖了正常输入和恶意输入，且不需要生产密钥。
+- 网络活动遵循 context 取消、超时和有界响应。
+- README 记录了配置、支持的协议、数据处理方式以及卸载方法。
+- 提供了版本标签，以便进行可复现的安装。
+
+## Beelzebub 运行时之外 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

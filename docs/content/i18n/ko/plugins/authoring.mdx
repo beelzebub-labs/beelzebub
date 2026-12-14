@@ -1,0 +1,74 @@
+---
+title: Plugin 작성하기
+description: 공개 Go SDK를 통해 명령 응답, HTTP 동작, 바이너리 TCP 교환, 백그라운드 서비스를 확장합니다.
+---
+
+바로 커스터마이즈할 수 있는 저장소가 필요하다면 [Beelzebub Plugin Blueprint](/plugins/blueprint)에서 시작하세요. 호환되는 Go 모듈, `plugins.yaml`, 자동 등록, 범위가 명확한 단위 테스트가 포함되어 있습니다.
+
+`pkg/plugin`의 인터페이스를 하나 이상 구현하고, 메타데이터를 반환하고, `init()`에서 등록하세요.
+
+```go
+type MyPlugin struct{}
+
+func (MyPlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyPlugin) Execute(ctx context.Context, req plugin.CommandRequest) (string, error) {
+    return "simulated response to: " + req.Command, nil
+}
+
+func init() { plugin.Register(&MyPlugin{}) }
+```
+
+`CommandRequest`에는 원시 명령, 클라이언트 IP, 프로토콜, 세션 히스토리, plugin 설정이 포함됩니다. `HTTPPlugin`은 상태 코드, 헤더, 콘텐츠 타입, 본문을 반환합니다. `ServicePlugin`은 시작/중지 라이프사이클을 직접 관리합니다. 단위 테스트, `plugins.yaml` 매니페스트, 호환되는 `go.mod`를 추가한 다음, plugin 저장소에서 설치하고 서비스 라우트에서 메타데이터 이름으로 참조하세요.
+
+## Wire Plugin 구현하기 [#implement-a-wire-plugin]
+
+프레이밍된 TCP 서비스가 정확한 요청 및 응답 바이트에 프로토콜을 인식하는 방식으로 접근해야 할 때 `WirePlugin`을 사용하세요. wire plugin은 명령 응답 생성과 범용 패치 이후, 그리고 응답이 기록되고 상호작용 이벤트가 발생하기 전에 실행됩니다.
+
+```go
+type MyWirePlugin struct{}
+
+func (MyWirePlugin) Metadata() plugin.Metadata {
+    return plugin.Metadata{Name: "my-wire-plugin", Version: "1.0.0", Author: "you"}
+}
+
+func (MyWirePlugin) OnExchange(ctx context.Context, exchange *plugin.WireContext) error {
+    if exchange.Command.Name == "selected_phase" {
+        if exchange.Metadata == nil {
+            exchange.Metadata = make(map[string]string)
+        }
+        exchange.Metadata["protocol_state"] = "observed"
+    }
+    return nil
+}
+
+func init() { plugin.Register(&MyWirePlugin{}) }
+```
+
+메타데이터 이름은 필요한 서비스에서만 활성화하세요.
+
+```yaml
+wirePlugins:
+  - "my-wire-plugin"
+```
+
+`WireContext`는 `Request`, `Response`, `CommandOutput`, `Metadata`, `History`, `ConnID`, 클라이언트 식별 정보, 그리고 공개된 명령 및 서비스 스냅샷을 제공합니다. 요청, 히스토리, 명령, 서비스 값은 읽기 전용으로 취급하세요. 응답 바이트, 논리적 명령 출력, 메타데이터만 커밋되며, 그것도 `OnExchange`가 `nil`을 반환할 때만 커밋됩니다. runtime은 오류와 패닉을 해당 훅 안으로 격리하고, 설정된 다음 wire plugin으로 계속 진행합니다.
+
+훅은 서로 다른 TCP 연결에 대해 동시에 실행될 수 있습니다. 공유 상태는 동기화하고, 핸드셰이크 상태의 키로는 `SessionKey`가 아닌 `ConnID`를 사용하세요. `SessionKey`는 하나의 출발지에서 오는 여러 연결이 공유할 수 있기 때문입니다. 상태가 교환 사이에 유지된다면 선택적 인터페이스인 `WireSessionCloser`를 구현하세요.
+
+```go
+func (p *MyWirePlugin) OnSessionClose(ctx context.Context, connID string) error {
+    p.deleteState(connID)
+    return nil
+}
+```
+
+종료 훅은 시간이 제한된 컨텍스트를 전달받으며 신속하게 반환해야 합니다. 보관하는 바이트 슬라이스는 모두 복사하고, 연결별 상태에 상한을 두고, 완료되지 않은 세션을 삭제하고, plugin 오류와 패닉뿐 아니라 동시 연결도 테스트하세요. 내장 VNC 구현은 프로세스 전역 세션 상태 없이 챌린지와 응답을 연관시키는 방법에 대한 참조 구현입니다.
+
+프레이밍, 패치, 응답 순서, 이벤트 동작에 대해서는 [바이너리 TCP 프레임워크](/protocols/binary-tcp)를 읽어 보세요.
+
+## Beelzebub Runtime 그 너머 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

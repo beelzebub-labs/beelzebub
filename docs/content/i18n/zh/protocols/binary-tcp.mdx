@@ -1,0 +1,118 @@
+---
+title: 二进制 TCP 框架
+description: 对应用消息进行分帧、保留字节、切换协议状态、升级到 TLS，并通过 wire 插件扩展交换过程。
+---
+
+二进制协议不能安全地把单次 TCP 读取当作一个完整的请求。Beelzebub 的 TCP 框架会先重组出一个有界的应用帧，然后在保留字节的前提下进行命令匹配和响应生成。读取到的超出当前帧的字节会被保留，用于下一次交换。
+
+<BinaryTcpFlow />
+
+## 从显式分帧开始 [#start-with-explicit-framing]
+
+设置 `wireEncoding: latin1`，可以将每个字节映射为一个正则表达式码点，并将处理器中的每个码点映射回一个字节。该模式要求配置 `framing`，这样不完整的 TCP 分段就永远不会到达命令处理器。
+
+```yaml
+wireEncoding: "latin1"
+framing:
+  mode: "length-prefix"
+  lengthOffset: 2
+  lengthSize: 2
+  headerSize: 8
+  bigEndian: true
+  lengthIncludesHeader: true
+```
+
+所有分帧模式都会拒绝畸形或超大的帧，并将单条应用消息的上限设为 1 MiB。
+
+| 模式 | 必填字段 | 长度的含义 | 典型用途 |
+| --- | --- | --- | --- |
+| `length-prefix` | `lengthOffset`、`lengthSize`、`headerSize` | 固定宽度的整数；字节序由 `bigEndian` 决定；`lengthIncludesHeader` 控制是否加上 `headerSize` | TDS/MSSQL、TPKT/RDP、NetBIOS 会话分帧 |
+| `varint-length-prefix` | `lengthOffset`、`maxLengthBytes` | 无符号的 base-128 小端值，表示 varint 之后的负载长度 | MQTT Remaining Length |
+| `ber` | 无 | 一个定长形式的顶层 BER TLV | LDAP |
+| `fixed` | `fixedSize` | 恰好为所配置的字节数 | 固定长度的握手阶段，例如 RFB/VNC |
+
+`lengthSize` 为 1–8 字节。`maxLengthBytes` 同样为 1–8。BER 不定长形式会被拒绝。结构性限制请查阅 [TCP schema](/schemas/runtime-tcp.schema.json)。
+
+## 为有状态的握手建模 [#model-stateful-handshakes]
+
+匹配到的命令可以为下一阶段替换读取器的分帧方式。`nextFraming` 会保留已缓冲的流水线字节，当客户端在一次网络写入中连续发送多条握手消息时，这一点非常重要。
+
+```yaml
+framing:
+  mode: "fixed"
+  fixedSize: 12
+commands:
+  - name: "protocol_version"
+    regex: "^RFB 003\\.008\\n$"
+    handler: "\x01\x02"
+    nextFraming:
+      mode: "fixed"
+      fixedSize: 1
+```
+
+当 wire 插件需要区分握手阶段时，请使用稳定的命令 `name` 值。请按从最窄到最宽的顺序排列命令，因为最先匹配的命令生效。
+
+## 生成动态的二进制响应 [#generate-dynamic-binary-responses]
+
+静态处理器可以声明 `patches`。运行时会在 wire 插件运行之前应用受支持的通用补丁：
+
+| 补丁 | 字段 | 结果 |
+| --- | --- | --- |
+| `random` | `offset`、正数的 `length` | 用密码学安全的随机字节替换所选范围 |
+| `filetime` | `offset` | 用表示当前 UTC 时间的 8 字节小端 Windows FILETIME 替换所选范围 |
+
+```yaml
+handler: "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+patches:
+  - type: "random"
+    offset: 0
+    length: 16
+```
+
+超出范围的通用补丁会被跳过并记录日志。未知的补丁类型会保持原样，留给已配置的 wire 插件解释。当 `CommandPlugin` 生成二进制数据时，请设置 `binaryOutput: true`；此时其字符串输出会通过 Latin-1 进行映射，并应用通用补丁。普通的命令插件输出仍为 UTF-8。
+
+## 将连接升级到 TLS [#upgrade-a-connection-to-tls]
+
+在由协议驱动的 TLS 握手之前的那条明文命令上设置 `tlsUpgrade: true`。响应会先被写出，然后 Beelzebub 执行 TLS 1.2 或更高版本的服务端握手。
+
+```yaml
+- name: "start_tls"
+  regex: "..."
+  handler: "..."
+  tlsUpgrade: true
+  tlsFraming:
+    mode: "ber"
+```
+
+`tlsFraming` 在升级成功后生效。不要同时使用 `nextFraming` 和 `tlsUpgrade`；加密阶段请使用 `tlsFraming`。同时配置 `tlsCertPath` 和 `tlsKeyPath`，即可出示由运维人员管理的证书。如果两者均未设置，运行时会以 `serverName` 作为身份，创建一个临时的自签名 P-256 证书。
+
+在升级命令之后缓冲的任何明文字节，都会在 TLS 解析之前被有意丢弃。握手失败会关闭连接。
+
+## 添加线路层面的行为 [#add-wire-level-behavior]
+
+`wirePlugins` 会为单个 TCP 服务启用已注册的 `WirePlugin` 实现，并按声明顺序执行：
+
+```yaml
+wirePlugins:
+  - "vnc"
+```
+
+每个插件都会收到确切的请求字节和当前的响应字节、命令和服务快照、此前的历史、客户端数据、连接 ID 以及事件元数据。它可以替换 `Response`、`CommandOutput` 或 `Metadata`。按照契约，其他字段是只读的。只有当钩子返回 `nil` 时，修改才会被提交；错误和 panic 会被隔离，因此后续已配置的 wire 插件仍然可以运行。
+
+wire 钩子可以在不同的连接上并发执行。保存每连接状态的实现应以 `ConnID` 作为键，对共享状态进行同步，实现 `WireSessionCloser`，并在连接结束时及时返回。请参阅[编写插件](/plugins/authoring#implement-a-wire-plugin)。
+
+## 理解证据 [#understand-the-evidence]
+
+每一次匹配到的交换都会发出 `Command`、`CommandOutput`、`Handler` 以及共享的连接 ID。当请求不是合法的 UTF-8 时，`CommandRaw` 会包含确切字节的可逆转义表示。wire 插件可以向 `Metadata` 添加协议特有的值；内置的 VNC 插件会在一次完整的认证尝试之后记录 `vnc_challenge`、`vnc_response` 和 `vnc_john`。
+
+请将捕获到的认证材料视为敏感数据。在测试中使用虚构凭据，限制事件的目的地，并遵循[生产安全](/operations/production-safety)。
+
+## 使用官方维护的示例 [#use-maintained-examples]
+
+仓库在 `configurations/services/` 下保存了经过校验的 MSSQL、MQTT、RDP、LDAP、SMB 和 VNC 二进制配置。请从最接近的分帧模型入手，然后用真实的客户端实现加以验证。
+
+<Cards>
+  <Card title="VNC 凭据捕获实践示例" href="/recipes/vnc-credential-capture" />
+  <Card title="服务配置参考" href="/reference/configuration#binary-tcp-fields" />
+  <Card title="配置校验" href="/reference/validation" />
+</Cards>

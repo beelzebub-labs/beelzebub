@@ -1,0 +1,32 @@
+---
+title: Engaño TCP
+description: Emula servicios TCP de texto y binarios con coincidencia segura a nivel de byte, respuestas con estado y plugins opcionales.
+---
+
+Los servicios TCP pueden modelar un protocolo orientado a líneas, como Redis, o un protocolo binario con tramas, como MQTT, LDAP, SMB, RDP, MSSQL o VNC. Usa `banner` para los bytes que se envían inmediatamente después de la conexión y `commands` ordenados para la coincidencia de solicitudes. Prevalece la primera expresión regular que coincide.
+
+## Elige un modo TCP [#choose-a-tcp-mode]
+
+| Modo | Configuración | Úsalo cuando |
+| --- | --- | --- |
+| Texto | Omite `wireEncoding` y, por lo general, omite `framing` | Las solicitudes son UTF-8 o ASCII y los límites de los comandos son fáciles de reconocer |
+| Binario | Define `wireEncoding: latin1` y configura `framing` | Cada byte debe sobrevivir a la coincidencia y las respuestas deben escribirse byte a byte |
+
+Sin entramado, el lector acumula bytes hasta que un comando coincide. Esto resulta cómodo para los servicios de texto, pero un `Read` de TCP no es un límite de mensaje de aplicación. Los servicios binarios deben declarar siempre un entramado para que las solicitudes fragmentadas no se despachen antes de tiempo y los mensajes encadenados no se fusionen.
+
+## Comportamiento de solicitudes y respuestas [#request-and-response-behavior]
+
+- Los `commands` se evalúan de arriba abajo; coloca las firmas específicas antes de las expresiones comodín.
+- Los handlers estáticos usan la codificación de cable del servicio. Con `latin1`, los valores `\xHH` del YAML se asignan de vuelta a sus bytes originales.
+- `fallbackCommand` gestiona la entrada orientada a texto sin coincidencia. En las máquinas de estados binarias con tramas, los handlers explícitos hacen más claros el estado y las evidencias.
+- `closeAfter` escribe la respuesta y, a continuación, finaliza la conexión.
+- Los datos de solicitud que no son UTF-8 válido se conservan en el campo `CommandRaw` del evento de trazado como secuencias de escape `\xNN` reversibles.
+- `maxHistory` limita el contexto conversacional almacenado por servicio y origen; `0` usa el valor predeterminado del runtime, de 20 entradas.
+
+TCP no tiene un modelo de métodos HTTP ni de herramientas MCP. Prueba cada servicio con un cliente real y con entrada tanto fragmentada como encadenada.
+
+<Cards>
+  <Card title="Crea un servicio TCP de texto" href="/recipes/tcp-service" />
+  <Card title="Configura TCP binario" href="/protocols/binary-tcp" />
+  <Card title="Captura evidencias de autenticación VNC" href="/recipes/vnc-credential-capture" />
+</Cards>

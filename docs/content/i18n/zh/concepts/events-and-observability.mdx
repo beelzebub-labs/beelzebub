@@ -1,0 +1,10 @@
+---
+title: 事件与可观测性
+description: 通过日志、Prometheus、RabbitMQ 和可选的 Cloud 上报收集交互证据。
+---
+
+每一次交互都会成为一个 tracer 事件，其中包含协议、源地址、命令/请求数据、响应、状态、身份字段以及协议特有的元数据。不是合法 UTF-8 的二进制 TCP 输入会以可逆的 `\xNN` 转义形式保留在 `CommandRaw` 中。wire 插件可以丰富事件的 `Metadata` 映射；内置的 VNC 插件就用它来记录相互关联的挑战、响应以及供授权分析使用的表示形式。
+
+Prometheus 默认处于禁用状态，除非 `core.prometheus.enabled` 为 `true`（或 `BEELZEBUB_PROMETHEUS_ENABLED=true`），否则不会绑定任何指标端口。启用后，它会在已配置的端点（仓库配置中为 `:2112/metrics`）暴露 `beelzebub_events_total`，以及 `beelzebub_ssh_events_total`、`beelzebub_http_events_total`、`beelzebub_tcp_events_total`、`beelzebub_telnet_events_total` 和 `beelzebub_mcp_events_total` 等协议计数器。
+
+启用 RabbitMQ 后，结构化的 JSON 会被发布到 `event` 队列。Cloud 上报是可选的；在将捕获的数据发送到主机之外以前，请先阅读 [Cloud 集成](../../operations/integrations)。

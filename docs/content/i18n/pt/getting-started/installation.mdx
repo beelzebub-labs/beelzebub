@@ -1,0 +1,50 @@
+---
+title: Opções de instalação
+description: Escolha o modo de implantação adequado ao seu laboratório ou ambiente de produção.
+---
+
+## Instalador (recomendado para a primeira execução) [#installer-recommended-for-a-first-run]
+
+```bash
+./install.sh --docker
+./install.sh --local
+./install.sh --local --no-run
+```
+
+O instalador também pode ser executado de forma interativa com `./install.sh`. `-y` responde automaticamente aos prompts de pré-requisitos, sem intervenção. `--plugin`, `--token`, `--uri`, `--github-token` e `--ref` configuram plugins, o envio opcional de relatórios ao Cloud, repositórios privados e a ref do checkout.
+
+## Build local com Go [#local-go-build]
+
+```bash
+go run . plugin install --no-build
+make build
+./beelzebub run
+```
+
+O modo local exige Go 1.25.9, Git e Make. Os exemplos padrão incluem portas privilegiadas; execute com um usuário devidamente isolado ou selecione um conjunto de serviços não privilegiados.
+
+## Compose diretamente [#compose-directly]
+
+```bash
+docker compose up -d --build
+docker compose logs -f beelzebub
+```
+
+O Compose compila os plugins declarados dentro da imagem e monta `configurations/` e `state/`. Passe `BEELZEBUB_GITHUB_TOKEN` pelo ambiente de build para fontes de plugins privadas.
+
+## Helm [#helm]
+
+```bash
+helm install beelzebub ./beelzebub-chart
+helm upgrade beelzebub ./beelzebub-chart
+```
+
+Revise e sobrescreva os values do chart antes de expor um serviço. O chart monta uma configuração core e uma configuração de serviço no pod; a porta do service precisa corresponder ao endereço de serviço configurado.
+
+## Atualizações [#upgrades]
+
+Em ambientes controlados, fixe os checkouts do Git, as tags das imagens Docker, as tags de imagem do Helm e as refs dos plugins. Execute `beelzebub validate` e um smoke test antes de direcionar o tráfego para um novo runtime.
+
+## Além do Beelzebub Runtime [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

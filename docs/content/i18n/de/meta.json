@@ -1,0 +1,4 @@
+{
+  "title": "Dokumentation",
+  "pages": ["index", "getting-started", "concepts", "protocols", "reference", "plugins", "operations", "recipes", "contributing"]
+}

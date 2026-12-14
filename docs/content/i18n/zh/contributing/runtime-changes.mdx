@@ -1,0 +1,8 @@
+---
+title: 运行时变更检查清单
+description: 在运行时演进的过程中，保持代码、schema、示例、校验和文档的一致。
+---
+
+新增字段时：更新 Go 结构体、共享/各协议的 schema、解析器测试、校验测试、一个有代表性的示例以及配置参考。新增校验器时：实现并注册 `ServiceValidator`，对结构性的约束补充 schema 限制，并测试错误和警告。新增协议或插件时：更新策略/SDK、注册逻辑、示例、CLI 或部署参考，以及相关指南。
+
+CLI、解析器、协议、内置插件、schema、安装脚本、Docker、Compose、Helm 或公开 SDK 文件中的行为变更都与文档密切相关。请在同一个 pull request 中新增或更新文档，或者请维护者添加 `nodoc` 标签并说明理由。仅涉及 Go 依赖元数据（`go.mod` 和 `go.sum`）的 pull request 无需更新文档。

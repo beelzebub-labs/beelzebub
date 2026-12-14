@@ -1,0 +1,10 @@
+---
+title: 运行时架构
+description: 配置、协议策略、插件和追踪如何协同工作。
+---
+
+启动时，CLI 会读取核心 YAML，以及服务 YAML 文件或 `BEELZEBUB_SERVICES_CONFIG` JSON 数组。它对结果进行校验，为每个服务构建一个协议策略，并启动监听器。每个策略都会发出统一的 tracer 事件；已配置的追踪策略负责写入日志，并可将事件转发到 RabbitMQ 或 Beelzebub Cloud。
+
+<RuntimeArchitecture />
+
+命令可以返回静态处理器，也可以分发给已注册的 `CommandPlugin`。HTTP 插件可以控制状态码、响应头和响应体；服务插件可以执行后台任务。TCP 策略可以对二进制应用消息进行分帧，并在构建响应之后、写出响应并发出最终事件之前，调用服务级别的 `WirePlugin` 钩子。外部插件与运行时被编译进同一个进程，因此必须像对待运行时代码一样对其予以信任。

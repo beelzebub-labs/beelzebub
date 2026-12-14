@@ -1,0 +1,20 @@
+---
+title: Protokolle
+description: Wählen Sie die Deception-Strategie, die zu der Angriffsfläche passt, die Sie beobachten möchten.
+---
+
+| Protokoll | Am besten geeignet für | Erforderliche Struktur |
+| --- | --- | --- |
+| HTTP | Webanwendungen, APIs, Crawler | `commands` und methodenabhängige Routen |
+| SSH | Interaktive Shells und Angriffe auf Zugangsdaten | Serveridentität, Passwort-Regex, Commands |
+| TCP | Datenbanken, Broker, Text- und Binärdienste | Banner, Framing und/oder Command-Handler |
+| TELNET | Router, Switches, Legacy-Terminals | Serveridentität, Passwort-Regex, Commands |
+| MCP | Tool-Oberflächen von KI-Agenten | ein oder mehrere Decoy-`tools` |
+
+Alle Dienste teilen sich `apiVersion`, `protocol`, `address`, Beschreibungen, Timeouts, TLS-/Proxy-Optionen und Plugin-Einstellungen. Die Protokollseiten erläutern die Unterschiede und verlinken auf getestete Beispiele.
+
+Binäre TCP-Dienste ergänzen explizites Framing von Anwendungsnachrichten, byteerhaltendes Matching, Zustandsübergänge, Response-Patches, TLS-Upgrades und optional aktivierbare Wire-Plugins. Beginnen Sie mit [TCP-Deception](./tcp) und verwenden Sie anschließend das [Binary-TCP-Framework](./binary-tcp), wenn die Grenzen von TCP-Reads nicht ausreichen.
+
+## Über die Beelzebub Runtime hinaus [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

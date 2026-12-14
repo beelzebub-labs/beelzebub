@@ -1,0 +1,14 @@
+---
+title: 可选集成
+description: 在明确的数据流管控下接入 RabbitMQ、Prometheus、LLM 提供商和 Beelzebub Cloud。
+---
+
+RabbitMQ 在 `core.tracings.rabbit-mq` 下配置。Beelzebub Cloud 使用 `core.beelzebub-cloud` 或 `BEELZEBUB_CLOUD_*` 变量，并且同时需要 URI 和授权令牌。安装脚本可以验证 Cloud 端点，并将凭据写入一个私有的 `.env` 文件。
+
+LLM 提供商按服务配置。OpenAI 使用 `OPEN_AI_SECRET_KEY`；Ollama 使用已配置的 `host`。请将访问提供商的出站流量限制在白名单内，并记录哪些捕获到的输入会被发送给各个提供商。
+
+这些集成都是可选的，对于仅使用静态处理器的本地部署并非必需。
+
+## Beelzebub 运行时之外 [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

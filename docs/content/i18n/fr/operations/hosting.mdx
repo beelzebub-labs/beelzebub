@@ -1,0 +1,17 @@
+---
+title: Hébergement statique
+description: Publiez le site généré sur n'importe quel hébergeur statique, sans adaptateur serveur Astro.
+---
+
+Construisez l'artefact déployable :
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+SITE_URL=https://docs.beelzebub.ai pnpm build
+```
+
+Téléversez le contenu de `docs/dist/` sur votre hébergeur statique. Configurez les requêtes à URL propres telles que `/getting-started/quick-start` pour qu'elles servent le fichier `index.html` de ce répertoire, conservez le `404.html` généré, et servez `sitemap-index.xml`, `llms.txt`, les schémas et les exemples comme de simples fichiers statiques.
+
+L'artefact est indépendant de tout fournisseur : il ne nécessite ni Node.js à l'exécution, ni serveur d'API, ni base de données. Définissez `SITE_URL` au moment du build pour les domaines de préversion, puis reconstruisez pour le domaine canonique afin que les URL du sitemap et des métadonnées soient correctes.

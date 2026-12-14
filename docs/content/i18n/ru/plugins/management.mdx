@@ -1,0 +1,23 @@
+---
+title: Управление плагинами
+description: Устанавливайте, фиксируйте, пересобирайте, проверяйте, обновляйте и удаляйте доверенные Go-плагины.
+---
+
+Объявите источники в `configurations/plugins.yaml`:
+
+```yaml
+plugins:
+  - source: github.com/your-org/myplugin@v1.2.0
+```
+
+Затем установите и скомпилируйте их:
+
+```bash
+beelzebub plugin install github.com/your-org/myplugin
+beelzebub plugin list
+beelzebub plugin update myplugin
+beelzebub plugin remove myplugin
+make build
+```
+
+Lockfile фиксирует коммит, модуль, версию и метаданные импорта. Плагины выполняются внутри процесса, поэтому изучайте исходный код и фиксируйте доверенные ref-ы. Docker устанавливает объявленные плагины при сборке образа; в локальном режиме они устанавливаются перед `make build`.

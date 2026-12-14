@@ -1,0 +1,8 @@
+---
+title: Emulation eines TCP-Dienstes
+description: Einen Textdienst mit Banner, geordneten Payload-Handlern und beobachtbaren Antworten emulieren.
+---
+
+Beginnen Sie bei einem zeilenorientierten Dienst mit `examples/tcp-redis.yaml`. Definieren Sie ein optionales Banner und platzieren Sie anschließend spezifische Command-Ausdrücke vor einer Fallback- oder Catch-all-Regel. Testen Sie den Dienst nach Möglichkeit mit dem echten Client und vergewissern Sie sich, dass Requests, benannte Handler und Antworten in den Interaktions-Events erscheinen.
+
+Für Protokolle, deren Nachrichten beliebige Bytes enthalten oder sich über mehrere TCP-Reads erstrecken können, verwenden Sie stattdessen das [Binary-TCP-Framework](/protocols/binary-tcp). Das [Rezept zum Erfassen von VNC-Zugangsdaten](/recipes/vnc-credential-capture) zeigt einen zustandsbehafteten Handshake mit Framing.

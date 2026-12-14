@@ -1,0 +1,10 @@
+---
+title: 이벤트와 옵저버빌리티
+description: 로그, Prometheus, RabbitMQ, 선택적 Cloud 리포팅을 통해 상호작용 증거를 수집합니다.
+---
+
+모든 상호작용은 프로토콜, 출발지 주소, 명령/요청 데이터, 응답, 상태, 식별 필드, 프로토콜별 메타데이터를 담은 tracer 이벤트가 됩니다. 유효한 UTF-8이 아닌 바이너리 TCP 입력은 복원 가능한 `\xNN` 이스케이프 형태로 `CommandRaw`에 보존됩니다. wire plugin은 이벤트의 `Metadata` 맵을 보강할 수 있으며, 내장 VNC plugin은 이를 사용해 상호 연관된 챌린지, 응답, 승인된 분석용 표현을 기록합니다.
+
+Prometheus는 기본적으로 비활성화되어 있으며, `core.prometheus.enabled`가 `true`(또는 `BEELZEBUB_PROMETHEUS_ENABLED=true`)가 아니면 메트릭 포트를 바인딩하지 않습니다. 활성화하면 설정된 엔드포인트(저장소 설정에서는 `:2112/metrics`)에서 `beelzebub_events_total`과 함께 `beelzebub_ssh_events_total`, `beelzebub_http_events_total`, `beelzebub_tcp_events_total`, `beelzebub_telnet_events_total`, `beelzebub_mcp_events_total` 같은 프로토콜별 카운터를 노출합니다.
+
+RabbitMQ는 활성화된 경우 구조화된 JSON을 `event` 큐에 게시합니다. Cloud 리포팅은 선택 사항입니다. 수집된 데이터를 호스트 외부로 보내기 전에 [Cloud 통합](../../operations/integrations)을 읽어 보세요.

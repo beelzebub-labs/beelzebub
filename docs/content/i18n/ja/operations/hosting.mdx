@@ -1,0 +1,17 @@
+---
+title: 静的ホスティング
+description: Astro のサーバーアダプターを使わずに、生成されたサイトを任意の静的ホストに公開します。
+---
+
+デプロイ可能な成果物をビルドします。
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+SITE_URL=https://docs.beelzebub.ai pnpm build
+```
+
+`docs/dist/` の内容を静的ホストにアップロードします。`/getting-started/quick-start` のようなクリーン URL へのリクエストがそのディレクトリの `index.html` を返すように設定し、生成された `404.html` を維持し、`sitemap-index.xml`、`llms.txt`、スキーマ、サンプルを通常の静的ファイルとして配信してください。
+
+成果物は特定のプロバイダーに依存しません。実行時に Node.js も、API サーバーも、データベースも必要ありません。プレビュー用ドメインではビルド時に `SITE_URL` を設定し、その後、サイトマップとメタデータの URL が正しくなるように正規ドメイン向けに再ビルドしてください。

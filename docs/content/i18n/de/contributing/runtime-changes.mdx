@@ -1,0 +1,8 @@
+---
+title: Checkliste für Runtime-Änderungen
+description: Code, Schemas, Beispiele, Validierung und Dokumentation synchron halten, wenn sich die Runtime weiterentwickelt.
+---
+
+Für ein neues Feld: Aktualisieren Sie das Go-Struct, das gemeinsame bzw. protokollspezifische Schema, die Parser-Tests, die Validierungstests, ein repräsentatives Beispiel und die Konfigurationsreferenz. Für einen neuen Validator: Implementieren und registrieren Sie einen `ServiceValidator`, ergänzen Sie Schema-Constraints, wo es um Struktur geht, und testen Sie Fehler und Warnungen. Für ein neues Protokoll oder Plugin: Aktualisieren Sie Strategie bzw. SDK, Registrierung, Beispiele, CLI- oder Deployment-Referenzen und die zugehörige Anleitung.
+
+Verhaltensänderungen an CLI, Parser, Protokollen, integrierten Plugins, Schemas, Installer, Docker, Compose, Helm oder Dateien des öffentlichen SDK sind dokumentationsrelevant. Ergänzen oder aktualisieren Sie die Dokumentation im selben Pull Request oder bitten Sie einen Maintainer, das Label `nodoc` mit Begründung zu vergeben. Pull Requests, die sich auf Go-Abhängigkeitsmetadaten (`go.mod` und `go.sum`) beschränken, erfordern keine Aktualisierung der Dokumentation.

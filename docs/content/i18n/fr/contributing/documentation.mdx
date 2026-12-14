@@ -1,0 +1,29 @@
+---
+title: Workflow de documentation
+description: Rédigez des pages Fumadocs fiables et des exemples adossés au dépôt.
+---
+
+Exécutez le projet de documentation avec Node.js 24+ et pnpm 11.15. Les champs `.node-version` et `packageManager` épinglent les versions de ces deux outils ; Corepack peut activer pnpm localement.
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+```
+
+Utilisez la casse Title Case pour les titres de page, exigez une description utile, privilégiez des pages courtes orientées tâche, renvoyez vers la source faisant autorité et signalez les extraits de configuration qui doivent être testés par le validateur. Limitez les diagrammes aux relations d'architecture, de cycle de vie et de flux de données qui sont plus claires visuellement qu'en prose.
+
+Le site est statique et se déploie à partir de `docs/dist/`. Définissez `SITE_URL` lorsque vous construisez une préversion ou ciblez une autre origine.
+
+## Traductions [#translations]
+
+Les pages anglaises de `docs/content/docs/` font foi. Une traduction se trouve au même chemin relatif sous `docs/content/i18n/<language>/` et est servie sous `/<language>/`. Les pages sans traduction sont servies en anglais avec un avertissement, ce qui permet de traduire une langue page par page.
+
+- Écrivez les liens internes exactement comme dans la page anglaise, sans préfixe de langue. Les liens Markdown et les cibles des `<Card>` sont localisés au moment du build ; seuls les éléments `<a href>` bruts nécessitent le préfixe `/<language>`.
+- Traduisez les titres de section dans un `meta.json` placé à côté des pages et gardez son tableau `pages` identique à celui du fichier anglais.
+- Les chaînes d'interface et le nom de la langue affiché dans le sélecteur se trouvent dans `docs/src/i18n/ui/<language>.json`.
+- Pour ajouter une langue, ajoutez son code à `languages` dans `docs/src/lib/i18n.ts`, puis ajoutez les chaînes d'interface et les premières pages.
+
+Lorsque vous modifiez une page anglaise, mettez à jour ses traductions dans la même pull request ou supprimez celles qui sont obsolètes afin que les lecteurs retombent sur un contenu à jour. Les README traduits se trouvent dans `docs/readme/`.

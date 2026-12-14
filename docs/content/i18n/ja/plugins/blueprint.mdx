@@ -1,0 +1,116 @@
+---
+title: Plugin Blueprint から始める
+description: メンテナンスされている Beelzebub のブループリントを、テスト済みでインストール可能な外部プラグインに仕上げます。
+---
+
+[Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) は、外部プラグインを作成するための、サポートされている最短の出発点です。Go パッケージ 1 つ、マニフェスト 1 つ、挙動テスト 1 つという、監査できる程度に意図的に小さな構成になっています。
+
+<Cards>
+  <Card title="ブループリントを開く" href="https://github.com/beelzebub-labs/beelzebub-plugin-blueprint" external />
+  <Card title="プラグイン SDK を確認する" href="/plugins/authoring" />
+  <Card title="マニフェストを理解する" href="/plugins/manifest-and-config" />
+</Cards>
+
+## ブループリントに含まれるもの [#what-the-blueprint-provides]
+
+| ファイル | 目的 | 最初に行う変更 |
+| --- | --- | --- |
+| `hello_demon.go` | `plugin.CommandPlugin` を実装し、`init()` から登録する | パッケージと型の名前を変更し、サンプルのレスポンスを置き換える |
+| `hello_demon_test.go` | ランタイムを起動せずにプラグインを直接実行する | 成功、失敗、空の入力、プロトコル固有のケースを追加する |
+| `plugins.yaml` | インストール可能なプラグインを Beelzebub に対して記述する | 識別情報、モジュール、バージョン、互換性、説明を変更する |
+| `go.mod` | スタンドアロンのモジュールと Beelzebub SDK への依存関係を定義する | モジュールパスを置き換え、互換性のあるランタイムのリリースを選択する |
+| `go.sum` | Go の依存関係のチェックサムを固定する | `go mod tidy` で再生成する |
+
+このサンプルは `hello-demon` として登録され、Beelzebub `v3.8.0` 以降を必要とし、HTTP、SSH、TCP、TELNET のいずれのルートでも動作するコマンドレスポンスを示します。
+
+## リポジトリを作成する [#create-your-repository]
+
+ブループリントを Beelzebub ランタイムのチェックアウトの外側にクローンし、上流の履歴を削除して、自分が管理するリポジトリを指すようにします。
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub-plugin-blueprint.git my-beelzebub-plugin
+cd my-beelzebub-plugin
+git remote remove origin
+git remote add origin https://github.com/your-org/my-beelzebub-plugin.git
+```
+
+最初のコミットはまだ公開しないでください。ブループリントのモジュールやメタデータ名を名乗ったままのプラグインを利用者がインストールすることのないよう、まず以下の識別情報の変更を完了させます。
+
+## プラグインに一意の識別情報を与える [#give-the-plugin-a-unique-identity]
+
+次の値の整合性を保ってください。
+
+1. `go.mod` の `module` ディレクティブを、最終的なリポジトリのモジュールパスに変更します。
+2. `plugins.yaml` の `module` に同じパスを設定します。
+3. `plugins.yaml` で、安定していて一意な `name` を選びます。
+4. Go の `Metadata()` から同じ名前を返します。
+5. マニフェストのバージョン、作者、説明、`min-core-version` を更新します。
+6. パッケージ、ソースファイル、エクスポートされた型、テストの名前を、プラグインの目的に合わせて変更します。
+
+インストーラーは、モジュールが `go.mod` と一致しないマニフェストを拒否します。実行時には、メタデータ名が重複していると登録中にパニックが発生するため、名前は公開される識別子として扱ってください。
+
+## 拡張ポイントを選ぶ [#choose-an-extension-point]
+
+ブループリントは `CommandPlugin` を実装しています。テキストのレスポンスであればそのまま使い、そうでなければ別の公開 SDK インターフェースに置き換えてください。
+
+| インターフェース | 用途 | コントラクト |
+| --- | --- | --- |
+| `CommandPlugin` | SSH、TCP、TELNET、または HTTP ボディのレスポンス生成 | `Execute(context.Context, plugin.CommandRequest) (string, error)` |
+| `HTTPPlugin` | HTTP のステータス、ヘッダー、コンテンツタイプ、ボディの完全な制御 | `HandleHTTP(*http.Request) plugin.HTTPResponse` |
+| `WirePlugin` | マッチしたバイナリ TCP のやり取りを観測または書き換え、そのイベントに情報を追加する | `OnExchange(context.Context, *plugin.WireContext) error` |
+| `ServicePlugin` | ランタイムのライフサイクルで管理される長時間稼働のサービス | `Start(context.Context) error` と `Stop()` |
+
+どの実装も `Metadata()` を提供し、自動登録を維持する必要があります。
+
+```go
+func init() {
+    plugin.Register(&YourPlugin{})
+}
+```
+
+インポート時の処理は登録だけにとどめてください。ソケットのオープン、クライアントの生成、ゴルーチンの起動は、該当するリクエストまたはサービスのライフサイクルメソッドの中でのみ行います。
+
+ワイヤープラグインの場合は、ブループリントの `CommandPlugin` 実装を置き換え、対象サービスの `wirePlugins` リストでそのメタデータ名を有効にし、生のバイト列の保持と並行接続のテストを追加します。プラグインがハンドシェイクの状態を保持する場合は、`WireSessionCloser` を実装してください。変更とクリーンアップに関するコントラクトは、[ワイヤープラグインの作成ガイド](/plugins/authoring#implement-a-wire-plugin)で説明しています。
+
+## テストとリリースの準備 [#test-and-prepare-a-release]
+
+ランタイムのチェックアウトでテストする前に、プラグイン自身のチェックを実行します。
+
+```bash
+go mod tidy
+go test ./...
+go vet ./...
+```
+
+攻撃者が制御できる、空の入力、過大な入力、不正な形式の入力をテストしてください。ネットワーク呼び出しにはタイムアウトとコンテキストのキャンセルを使用し、シークレットをログに出力することを避け、`Stop()` はシャットダウン中に呼び出されても安全であるようにします。設定については、認証情報をハードコードするのではなく、`plugin.Config` が公開するフィールドと環境変数を優先してください。
+
+`go.mod`、`go.sum`、`plugins.yaml`、実装、テスト、ライセンス、README をコミットします。運用担当者が、動き続けるブランチを追うのではなく不変の ref を固定できるように、リリースにはタグを付けてください。
+
+## プラグインを Beelzebub にインストールする [#install-your-plugin-into-beelzebub]
+
+Beelzebub ランタイムのチェックアウトから、すぐには再ビルドせずに、公開済みのタグをインストールします。
+
+```bash
+beelzebub plugin install https://github.com/your-org/my-beelzebub-plugin@v0.1.0 --no-build
+beelzebub plugin list
+make build
+```
+
+ローカルでの開発ループ向けに、インストーラーは絶対パス、`./relative-path`、`file://` のソースも受け付けます。インストールされたプラグインはランタイムの権限でプロセス内で実行されるため、デプロイの前に依存関係をレビューし、信頼できる ref を固定してください。
+
+最後に、サービスのルートから `Metadata().Name` が返す値を参照し、個別のプラグインルートをキャッチオールのハンドラーより前に配置します。インストールから呼び出しまでの完全な例については、[外部プラグインのレシピ](/recipes/external-plugin)に従ってください。
+
+## リリースチェックリスト [#release-checklist]
+
+- マニフェストのモジュールが `go.mod` と完全に一致している。
+- マニフェストと `Metadata()` が、同じ一意のプラグイン名とバージョンを使用している。
+- `min-core-version` が、テストした中で最も古いランタイムのリリースを反映している。
+- `init()` が、意図した実装を 1 回だけ登録している。
+- ユニットテストが、本番環境のシークレットを必要とせずに、通常の入力と悪意のある入力をカバーしている。
+- ネットワーク処理が、コンテキストのキャンセル、タイムアウト、サイズに上限のあるレスポンスを守っている。
+- README に、設定、対応プロトコル、データの取り扱い、アンインストール手順が記載されている。
+- 再現可能なインストールのためのバージョンタグが用意されている。
+
+## Beelzebub Runtime のその先へ [#beyond-beelzebub-runtime]
+
+<BeyondRuntime />

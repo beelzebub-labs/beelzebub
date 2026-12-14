@@ -1,0 +1,39 @@
+---
+title: Inicio rápido
+description: Inicia con Docker los servicios de engaño de ejemplo del repositorio en un laboratorio autorizado.
+---
+
+Este recorrido utiliza el instalador del repositorio y el conjunto de ejemplos incluido en él. No requiere Go en el host, pero el conjunto predeterminado incluye listeners en puertos privilegiados y no privilegiados. Ejecútalo únicamente en un host de laboratorio aislado en el que todos los puertos configurados estén autorizados.
+
+## Requisitos previos [#prerequisites]
+
+- Docker Engine con Compose v2.
+- Git y un shell con `curl`, si vas a clonar el repositorio por tu cuenta.
+- Un host o una red de laboratorio donde tengas autorización para ejecutar un señuelo.
+
+## Ejecución [#run-it]
+
+```bash
+git clone https://github.com/beelzebub-labs/beelzebub.git
+cd beelzebub
+./install.sh --docker
+```
+
+El instalador construye la imagen, inicia el servicio de Compose y monta `configurations/` en el contenedor. En Linux puede usar la red del host para que el sensor observe las interfaces del host. En Docker Desktop publica los puertos de Compose e informa de los puertos que ya están en uso.
+
+El conjunto predeterminado del repositorio incluye muchos ejemplos. Para ejecutar un único listener no privilegiado, sustituye el contenido del directorio de servicios, en una copia de trabajo desechable, por el archivo `http-lab.yaml` mantenido que se describe en [tu primer servicio](../first-service) antes de invocar el instalador.
+
+## Verificación e inspección [#verify-and-inspect]
+
+```bash
+curl -i http://localhost:8080/
+docker compose logs -f beelzebub
+```
+
+Prometheus está deshabilitado de forma predeterminada y el archivo de Compose no publica su puerto. Para recopilar métricas, sigue la [configuración de observabilidad](../../operations/observability) y, a continuación, consulta `http://localhost:2112/metrics`.
+
+Detén el laboratorio con `docker compose down`. Elimina el estado generado del contenedor solo después de decidir cómo deben conservarse los eventos y los registros capturados.
+
+<Callout type="warn" title="No uses credenciales reales">
+  Las contraseñas, los cuerpos de las solicitudes, las cabeceras, los valores de entorno y los comandos pueden capturarse como eventos. Usa datos sintéticos y aísla el acceso de red saliente antes de hacer pruebas.
+</Callout>

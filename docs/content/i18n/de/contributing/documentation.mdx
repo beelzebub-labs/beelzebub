@@ -1,0 +1,29 @@
+---
+title: Dokumentationsworkflow
+description: Zuverlässige Fumadocs-Seiten und im Repository verankerte Beispiele schreiben.
+---
+
+Führen Sie das Docs-Projekt mit Node.js 24+ und pnpm 11.15 aus. Die Datei `.node-version` und das Feld `packageManager` pinnen beide Toolchain-Versionen; Corepack kann pnpm lokal aktivieren.
+
+```bash
+cd docs
+corepack enable
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm test
+```
+
+Verwenden Sie Title Case für Seitentitel, geben Sie stets eine aussagekräftige Beschreibung an, bevorzugen Sie kurze, aufgabenorientierte Seiten, verlinken Sie auf die maßgebliche Quelle und kennzeichnen Sie Konfigurations-Snippets, die vom Validator getestet werden sollen. Beschränken Sie Diagramme auf Architektur-, Lebenszyklus- und Datenfluss-Zusammenhänge, die sich visuell klarer darstellen lassen als im Fließtext.
+
+Die Website ist statisch und wird aus `docs/dist/` bereitgestellt. Setzen Sie `SITE_URL`, wenn Sie eine Vorschau oder einen alternativen Origin bauen.
+
+## Übersetzungen [#translations]
+
+Die englischen Seiten in `docs/content/docs/` sind die maßgebliche Quelle. Eine Übersetzung liegt unter demselben relativen Pfad in `docs/content/i18n/<language>/` und wird unter `/<language>/` ausgeliefert. Seiten ohne Übersetzung werden auf Englisch mit einem Hinweis ausgeliefert, sodass sich eine Sprache Seite für Seite übersetzen lässt.
+
+- Schreiben Sie interne Links genau wie auf der englischen Seite, ohne Sprachpräfix. Markdown-Links und `<Card>`-Ziele werden zur Build-Zeit lokalisiert; nur rohe `<a href>`-Elemente benötigen das Präfix `/<language>`.
+- Übersetzen Sie Abschnittstitel in einer `meta.json` neben den Seiten und halten Sie deren `pages`-Array identisch mit der englischen Datei.
+- Oberflächentexte und der im Sprachumschalter angezeigte Sprachname liegen in `docs/src/i18n/ui/<language>.json`.
+- Um eine Sprache hinzuzufügen, tragen Sie ihren Code in `languages` in `docs/src/lib/i18n.ts` ein und ergänzen Sie anschließend die Oberflächentexte und die ersten Seiten.
+
+Wenn Sie eine englische Seite ändern, aktualisieren Sie ihre Übersetzungen im selben Pull Request oder löschen Sie die veralteten, damit Leser auf den aktuellen Inhalt zurückfallen. Übersetzte READMEs liegen in `docs/readme/`.

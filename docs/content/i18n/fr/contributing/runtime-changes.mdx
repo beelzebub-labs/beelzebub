@@ -1,0 +1,8 @@
+---
+title: Checklist des modifications du runtime
+description: Gardez le code, les schémas, les exemples, la validation et la documentation alignés lorsque le runtime évolue.
+---
+
+Pour un nouveau champ : mettez à jour la struct Go, le schéma partagé ou propre au protocole, les tests du parseur, les tests de validation, un exemple représentatif et la référence de configuration. Pour un nouveau validateur : implémentez et enregistrez un `ServiceValidator`, ajoutez des contraintes de schéma lorsqu'elles sont structurelles, et testez les erreurs comme les avertissements. Pour un nouveau protocole ou plugin : mettez à jour la stratégie ou le SDK, l'enregistrement, les exemples, les références de la CLI ou du déploiement, ainsi que le guide concerné.
+
+Les changements de comportement touchant la CLI, le parseur, les protocoles, les plugins intégrés, les schémas, l'installateur, Docker, Compose, Helm ou les fichiers du SDK public ont une incidence sur la documentation. Ajoutez ou mettez à jour la documentation dans la même pull request, ou demandez à un mainteneur d'appliquer le label `nodoc` en le justifiant. Les pull requests limitées aux métadonnées de dépendances Go (`go.mod` et `go.sum`) ne nécessitent pas de mise à jour de la documentation.

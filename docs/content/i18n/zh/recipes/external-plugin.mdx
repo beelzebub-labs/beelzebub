@@ -1,0 +1,14 @@
+---
+title: 外部插件
+description: 安装 hello-demon blueprint，将其接入一条路由，并验证编译后的扩展。
+---
+
+使用本实践示例，借助官方维护的 [Beelzebub Plugin Blueprint](https://github.com/beelzebub-labs/beelzebub-plugin-blueprint) 验证安装流程。如果想先把它改造成你自己的扩展，请参阅[从 Plugin Blueprint 开始](/plugins/blueprint)。
+
+```bash
+beelzebub plugin install https://github.com/beelzebub-labs/beelzebub-plugin-blueprint --no-build
+beelzebub plugin list
+make build
+```
+
+添加一条带有 `plugin: "hello-demon"` 的路由，将其放在兜底路由之前，重启运行时，然后请求该路由。在使用任何第三方扩展之前，请审查插件仓库和 lockfile。

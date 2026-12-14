@@ -1,0 +1,4 @@
+{
+  "title": "核心概念",
+  "pages": ["architecture", "configuration-model", "events-and-observability", "llm-and-mcp"]
+}

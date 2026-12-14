@@ -1,0 +1,17 @@
+---
+title: Seguridad en producción
+description: Una lista de comprobación para despliegues de engaño autorizados, aislados y respetuosos con la privacidad.
+---
+
+Antes de la exposición:
+
+- Obtén una autorización por escrito y define el alcance monitorizado, el periodo de retención y el responsable de incidentes.
+- Aísla el runtime de las credenciales de producción, los servicios de metadatos, los planos de control y las redes internas de confianza.
+- Usa listeners no privilegiados siempre que sea posible; si se requieren puertos privilegiados, aplica el principio de mínimo privilegio y controles en el host.
+- Restringe el tráfico saliente, especialmente hacia los proveedores de LLM, los plugins, las colas y los endpoints de Cloud.
+- Usa identidades y secretos sintéticos. Nunca coloques una clave de OpenAI ni una credencial operativa en el YAML de un servicio.
+- Trata los plugins externos como código arbitrario que se ejecuta dentro del proceso; revísalos, fíjalos, pruébalos y recompílalos de forma deliberada.
+- Configura `trustedProxies` únicamente para los CIDR de proxies conocidos y protege las claves TLS y los registros capturados.
+- Monitoriza las métricas y la entrega de eventos, prueba el apagado y ensaya la eliminación de datos.
+
+El runtime es un componente de investigación y detección, no una frontera de seguridad. Valida cada configuración con `beelzebub validate` y realiza una prueba de humo autenticada y autorizada antes de habilitar el tráfico entrante.

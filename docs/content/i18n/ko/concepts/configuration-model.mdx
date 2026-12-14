@@ -1,0 +1,10 @@
+---
+title: 설정 모델
+description: 코어 설정, 서비스 파일, 우선순위, 매칭, 검증을 이해합니다.
+---
+
+코어 설정은 `configurations/beelzebub.yaml`에 있으며, 각 decoy는 보통 `configurations/services/` 아래의 파일 하나에 정의됩니다. 서비스의 `protocol`은 SSH, HTTP, TCP, TELNET, MCP 중 하나를 선택합니다. `commands`, `fallbackCommand`, `tools`는 프로토콜별로 다릅니다.
+
+환경 변수는 코어 YAML 값을 재정의합니다. `BEELZEBUB_SERVICES_CONFIG`가 설정되면 서비스 디렉터리 대신 해당 JSON 배열이 사용됩니다. 전체 필드와 우선순위 레퍼런스는 [설정](../../reference/configuration)에 있습니다.
+
+검증은 두 계층으로 이루어집니다. 내장된 draft-07 JSON Schema가 구조를 강제하고, Go 검증기가 필드 간 제약, 정규식, 파일, 충돌, 품질 경고를 확인합니다. 오류는 반드시 해결해야 할 차단 요소로 취급하고, 경고는 노출 전에 검토하세요.

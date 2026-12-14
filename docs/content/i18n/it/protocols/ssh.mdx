@@ -1,0 +1,8 @@
+---
+title: Deception SSH
+description: Emula sessioni SSH interattive con comandi statici o risposte LLM con stato.
+---
+
+Imposta `serverVersion`, `serverName` e `passwordRegex` per modellare l'handshake e la superficie di autenticazione. Gli handler di comando ricevono l'input grezzo; le sessioni LLM ricevono anche la cronologia per sessione. Imposta un valore finito per `deadlineTimeoutSeconds` e usa credenziali sintetiche.
+
+La [ricetta SSH con LLM](../../recipes/llm-ssh) mostra la configurazione di OpenAI senza inserire un segreto nello YAML.
