@@ -23,6 +23,31 @@ Beelzebub 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文�
 | `beelzebub-cloud.enabled` | 布尔值 | `false` | 启用 Beelzebub Cloud 上报 |
 | `beelzebub-cloud.uri` | 字符串 | 空 | Cloud 端点 |
 | `beelzebub-cloud.auth-token` | 字符串 | 空 | Cloud 凭据；建议通过环境密钥提供 |
+| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | 两次轮询 Cloud 配置之间的秒数；小于或等于零的值使用默认值 |
+| `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `beelzebub:deploy`；需要 `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `beelzebub:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
+
+### 运行时部署工具 [#runtime-deploy-tool]
+
+`beelzebub:deploy` 可以根据 YAML 配置启动新服务，而无需重启运行时。这是一项面向运维人员的功能：任何能够调用它的人都可以在主机上打开监听器。它默认处于关闭状态，并且从不在随附的诱饵中声明。
+
+要使用它，请设置 `core.mcp-deploy.enabled: true` 和一个足够长的随机 `auth-token`（或 `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`），然后只在绑定到管理地址的 MCP 服务上声明该工具，切勿在面向互联网的诱饵上声明：
+
+```yaml
+protocol: "mcp"
+address: "127.0.0.1:8001"
+description: "Beelzebub management"
+tools:
+  - name: "beelzebub:deploy"
+    description: "Deploy a honeypot service at runtime"
+    params:
+      - name: "config_yaml"
+        description: "Full service configuration in YAML"
+      - name: "auth_token"
+        description: "Deploy token"
+```
+
+不带正确 `auth_token` 的调用会像任何诱饵工具一样获得该工具的 `handler`，并且令牌会在追踪数据中被脱敏。部署的服务必须使用 IP 地址（或空主机）以及 1 到 65535 之间的端口，不能复用已被占用的地址或 Prometheus 端口（`:8080` 这样的通配主机涵盖该端口上的所有接口），也不能设置 `plugin.host`。
 
 ## 服务字段 [#service-fields]
 
@@ -104,7 +129,7 @@ MCP 工具必须有非空的 `name`。它们可以包含 `description`、静态�
 | `llmModel` | 字符串 | 使用 LLM 命令时必须提供非空的模型名称 |
 | `host` | 字符串 | 提供商端点，常用于 Ollama |
 | `prompt` | 字符串 | 生成响应时的系统行为 |
-| `openAISecretKey` | 字符串 | 兼容性字段；请改用 `OPEN_AI_SECRET_KEY` |
+| `openAISecretKey` | 字符串 | 兼容性字段；请改用 `OPEN_AI_SECRET_KEY`。当值恰好为 `${VAR}`，且 `VAR` 为 `OPEN_AI_SECRET_KEY` 或以 `_API_KEY` 结尾时，会从环境变量中读取，并在已设置时优先于 `OPEN_AI_SECRET_KEY`；使用自定义 `host` 时，请使用该提供商的变量，例如 `${OPENROUTER_API_KEY}` |
 | `inputValidationEnabled` / `outputValidationEnabled` | 布尔值 | 启用相应的 LLM 安全检查 |
 | `inputValidationPrompt` / `outputValidationPrompt` | 字符串 | 相应安全检查所使用的提示词 |
 | `rateLimitEnabled` | 布尔值 | 启用按客户端的请求限流 |

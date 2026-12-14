@@ -3,9 +3,33 @@ title: Optionale Integrationen
 description: RabbitMQ, Prometheus, LLM-Provider und Beelzebub Cloud mit expliziter Kontrolle über die Datenflüsse anbinden.
 ---
 
-RabbitMQ wird unter `core.tracings.rabbit-mq` konfiguriert. Beelzebub Cloud verwendet `core.beelzebub-cloud` oder die `BEELZEBUB_CLOUD_*`-Variablen und erfordert sowohl eine URI als auch ein Autorisierungstoken. Der Installer kann den Cloud-Endpunkt überprüfen und schreibt die Zugangsdaten in eine private `.env`-Datei.
+## Beelzebub Cloud [#beelzebub-cloud]
 
-LLM-Provider werden pro Dienst konfiguriert. OpenAI verwendet `OPEN_AI_SECRET_KEY`; Ollama verwendet einen konfigurierten `host`. Beschränken Sie ausgehenden Datenverkehr zu Providern per Allowlist und dokumentieren Sie, welche erfassten Eingaben an welchen Provider gesendet werden.
+Beelzebub Cloud verwendet `core.beelzebub-cloud` oder die `BEELZEBUB_CLOUD_*`-Variablen und erfordert sowohl eine URI als auch ein Autorisierungstoken. Der Installer kann den Cloud-Endpunkt überprüfen und schreibt die Zugangsdaten in eine private `.env`-Datei. Bewahren Sie das Token in der Umgebung oder als Secret des Orchestrators auf, statt es in YAML zu committen.
+
+Wenn Cloud aktiviert ist, lädt die Runtime die Dienstkonfigurationen beim Start und synchronisiert sie regelmäßig. Konfigurieren Sie das Intervall mit `beelzebub-cloud.pollingIntervalSeconds`; der Standardwert beträgt 15 Sekunden, und Werte kleiner oder gleich null verwenden diesen Standardwert.
+
+```yaml
+core:
+  beelzebub-cloud:
+    enabled: true
+    uri: https://cloud.example.invalid
+    pollingIntervalSeconds: 15
+```
+
+Bei einer erkannten Änderung führt Beelzebub einen In-Process-Hot-Reload durch. Unveränderte Dienste bleiben verfügbar, während betroffene Dienste aktualisiert werden:
+
+- unveränderte Dienste laufen weiter, und ihre offenen Sitzungen werden nicht unterbrochen;
+- entfernte Dienste nehmen keine Verbindungen mehr an; bereits offene Sitzungen laufen weiter, bis sie enden oder ihre Deadline erreichen;
+- hinzugefügte oder geänderte Dienste starten sofort mit der neuen Konfiguration, während Sitzungen mit der alten Konfiguration im Hintergrund zu Ende laufen;
+- wenn ein geänderter Dienst nicht starten kann, läuft er mit seiner vorherigen Konfiguration weiter, und eine Warnung wird protokolliert; kann auch die vorherige Konfiguration nicht starten, bleibt der Dienst ausgefallen;
+- ein ausgefallener Dienst wird bei jedem Poll erneut versucht, ohne den Fehler erneut zu protokollieren, und beim Start wird eine `recovered`-Zeile protokolliert.
+
+Jeder Dienst wird einzeln angewendet: Ein Dienst, der nicht starten kann, macht die Änderungen an den anderen nicht rückgängig. Nach dem Start werden Cloud-Polling-Fehler protokolliert, die aktuelle Konfiguration bleibt aktiv, und der nächste Poll versucht die Synchronisierung erneut. Beim Herunterfahren haben offene Sitzungen bis zu 5 Sekunden Zeit, sich zu beenden, bevor sie geschlossen werden. Ein Fehler beim ersten Laden aus Cloud verhindert den Start. Das Stoppen der Runtime beendet auch die Cloud-Polling-Schleife. Validieren Sie Konfigurationen mit `beelzebub validate`, bevor Sie sie in Cloud veröffentlichen. Ungültiges YAML, ungültige reguläre Ausdrücke oder ungültige Trusted Proxies führen zur Ablehnung der gesamten Antwort; andere Validierungsprobleme (zum Beispiel ein nicht unterstütztes Protokoll oder eine leere Command-Regex) werden als Warnungen protokolliert; unbekannte YAML-Schlüssel werden wie bisher ignoriert, und die Konfiguration wird trotzdem geladen, sodass ein einzelner unvollkommener Dienst die anderen nicht blockiert.
+
+RabbitMQ wird unter `core.tracings.rabbit-mq` konfiguriert.
+
+LLM-Provider werden pro Dienst konfiguriert. OpenAI verwendet `OPEN_AI_SECRET_KEY`. Für einen OpenAI-kompatiblen `host` wie OpenRouter referenzieren Sie den Schlüssel dieses Providers als `openAISecretKey: "${OPENROUTER_API_KEY}"` (siehe Konfigurationsreferenz); andernfalls wird `OPEN_AI_SECRET_KEY`, sofern gesetzt, ebenfalls an diesen Host gesendet, was veraltet ist. Ollama verwendet einen konfigurierten `host`. Beschränken Sie ausgehenden Datenverkehr zu Providern per Allowlist und dokumentieren Sie, welche erfassten Eingaben an welchen Provider gesendet werden.
 
 Diese Integrationen sind optional und für eine lokale Bereitstellung mit statischen Handlern nicht erforderlich.
 

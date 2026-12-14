@@ -19,12 +19,13 @@ core:
 
 On a detected change, Beelzebub applies an in-process hot-reload. Unchanged services remain available while affected services are updated:
 
-- unchanged services keep running;
-- added or changed services are started;
-- removed or changed services are stopped;
-- if a changed service cannot start, the runtime attempts to stop the newly started services and restore the previous configuration.
+- unchanged services keep running, and their open sessions are not interrupted;
+- removed services stop accepting connections; sessions already open continue until they end or reach their deadline;
+- added or changed services start on the new configuration immediately, while sessions on the old configuration finish in the background;
+- if a changed service cannot start, it keeps running its previous configuration and a warning is logged; if the previous configuration cannot start either, the service stays down;
+- a service that is down is retried on every poll without logging the error again, and a `recovered` line is logged when it starts.
 
-After startup, Cloud polling or reload errors are logged, the current configuration remains active, and the next poll retries the synchronization. An error during the initial Cloud load prevents startup. Stopping the runtime also stops the Cloud polling loop. Validate configurations before publishing them to Cloud with `beelzebub validate`. Invalid YAML, regular expressions, or trusted proxies reject the whole response; other validation issues (for example an unsupported protocol or an empty command regex) are logged as warnings; unknown YAML keys are ignored, as before, and the configuration is still loaded, so one imperfect service does not block the others.
+Each service is applied on its own: one service that cannot start does not undo the changes to the others. After startup, Cloud polling errors are logged, the current configuration remains active, and the next poll retries the synchronization. On shutdown, open sessions get up to 5 seconds to finish before they are closed. An error during the initial Cloud load prevents startup. Stopping the runtime also stops the Cloud polling loop. Validate configurations before publishing them to Cloud with `beelzebub validate`. Invalid YAML, regular expressions, or trusted proxies reject the whole response; other validation issues (for example an unsupported protocol or an empty command regex) are logged as warnings; unknown YAML keys are ignored, as before, and the configuration is still loaded, so one imperfect service does not block the others.
 
 RabbitMQ is configured under `core.tracings.rabbit-mq`.
 

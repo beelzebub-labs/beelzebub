@@ -23,6 +23,31 @@ Beelzebub は、1 つのコア YAML ファイルと、サービス YAML ファ�
 | `beelzebub-cloud.enabled` | 真偽値 | `false` | Beelzebub Cloud へのレポートを有効にする |
 | `beelzebub-cloud.uri` | 文字列 | 空 | Cloud のエンドポイント |
 | `beelzebub-cloud.auth-token` | 文字列 | 空 | Cloud の認証情報。環境変数によるシークレットを推奨 |
+| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | Cloud の設定をポーリングする間隔 (秒)。0 以下の値はデフォルト値を使用する |
+| `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `beelzebub:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
+| `mcp-deploy.auth-token` | 文字列 | 空 | すべての `beelzebub:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
+
+### ランタイムデプロイツール [#runtime-deploy-tool]
+
+`beelzebub:deploy` は、ランタイムを再起動せずに YAML 設定から新しいサービスを起動します。これはオペレーター向けの機能です。呼び出せる人は誰でもホスト上でリスナーを開くことができます。デフォルトでは無効で、同梱のデコイで宣言されることはありません。
+
+使用するには、`core.mcp-deploy.enabled: true` と長いランダムな `auth-token` (または `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`) を設定し、管理用アドレスにバインドされた MCP サービスでのみツールを宣言してください。インターネットに公開されたデコイでは決して宣言しないでください。
+
+```yaml
+protocol: "mcp"
+address: "127.0.0.1:8001"
+description: "Beelzebub management"
+tools:
+  - name: "beelzebub:deploy"
+    description: "Deploy a honeypot service at runtime"
+    params:
+      - name: "config_yaml"
+        description: "Full service configuration in YAML"
+      - name: "auth_token"
+        description: "Deploy token"
+```
+
+正しい `auth_token` を含まない呼び出しには、他のデコイツールと同様にツールの `handler` が返され、トークンはトレースから秘匿されます。デプロイされるサービスは IP アドレス (または空のホスト) と 1 から 65535 までのポートを使用する必要があり、すでに使用中のアドレスや Prometheus のポートは再利用できません (`:8080` のようなワイルドカードホストは、そのポートのすべてのインターフェースを対象とします)。また、`plugin.host` は設定できません。
 
 ## サービスのフィールド [#service-fields]
 
@@ -104,7 +129,7 @@ MCP ツールには、空でない `name` が必須です。`description`、静�
 | `llmModel` | 文字列 | LLM コマンドを使用する場合に必須の、空でないモデル名 |
 | `host` | 文字列 | プロバイダーのエンドポイント。主に Ollama で使用される |
 | `prompt` | 文字列 | 生成されるレスポンスのシステム上の振る舞い |
-| `openAISecretKey` | 文字列 | 互換性のためのフィールド。代わりに `OPEN_AI_SECRET_KEY` を使用する |
+| `openAISecretKey` | 文字列 | 互換性のためのフィールド。代わりに `OPEN_AI_SECRET_KEY` を使用する。値がちょうど `${VAR}` の場合、`VAR` が `OPEN_AI_SECRET_KEY` であるか `_API_KEY` で終わるときは環境変数から読み取られ、設定されていれば `OPEN_AI_SECRET_KEY` より優先される。カスタムの `host` では、そのプロバイダーの変数を使用する (例: `${OPENROUTER_API_KEY}`) |
 | `inputValidationEnabled` / `outputValidationEnabled` | 真偽値 | 対応する LLM の安全性チェックを有効にする |
 | `inputValidationPrompt` / `outputValidationPrompt` | 文字列 | 対応する安全性チェックで使用されるプロンプト |
 | `rateLimitEnabled` | 真偽値 | クライアントごとのリクエスト制限を有効にする |

@@ -3,9 +3,33 @@ title: Integrazioni opzionali
 description: Collega RabbitMQ, Prometheus, provider LLM e Beelzebub Cloud con controlli espliciti sul flusso dei dati.
 ---
 
-RabbitMQ si configura sotto `core.tracings.rabbit-mq`. Beelzebub Cloud usa `core.beelzebub-cloud` o le variabili `BEELZEBUB_CLOUD_*` e richiede sia un URI sia un token di autorizzazione. L'installer può verificare l'endpoint Cloud e scrive le credenziali in un file `.env` privato.
+## Beelzebub Cloud [#beelzebub-cloud]
 
-I provider LLM si configurano per singolo servizio. OpenAI usa `OPEN_AI_SECRET_KEY`; Ollama usa un `host` configurato. Mantieni il traffico in uscita verso i provider limitato da una allowlist e documenta quali input acquisiti vengono inviati a ciascun provider.
+Beelzebub Cloud usa `core.beelzebub-cloud` o le variabili `BEELZEBUB_CLOUD_*` e richiede sia un URI sia un token di autorizzazione. L'installer può verificare l'endpoint Cloud e scrive le credenziali in un file `.env` privato. Conserva il token nell'ambiente o in un segreto dell'orchestratore invece di salvarlo nello YAML con un commit.
+
+Quando Cloud è abilitato, il runtime carica le configurazioni dei servizi all'avvio e le sincronizza periodicamente. Configura l'intervallo con `beelzebub-cloud.pollingIntervalSeconds`; il valore predefinito è 15 secondi e i valori minori o uguali a zero usano tale valore predefinito.
+
+```yaml
+core:
+  beelzebub-cloud:
+    enabled: true
+    uri: https://cloud.example.invalid
+    pollingIntervalSeconds: 15
+```
+
+Quando rileva una modifica, Beelzebub applica un hot-reload in-process. I servizi invariati restano disponibili mentre vengono aggiornati quelli interessati:
+
+- i servizi invariati continuano a funzionare e le loro sessioni aperte non vengono interrotte;
+- i servizi rimossi smettono di accettare connessioni; le sessioni già aperte proseguono finché non terminano o raggiungono la loro deadline;
+- i servizi aggiunti o modificati si avviano subito con la nuova configurazione, mentre le sessioni sulla configurazione precedente terminano in background;
+- se un servizio modificato non riesce ad avviarsi, continua a eseguire la configurazione precedente e viene registrato un warning; se nemmeno la configurazione precedente riesce ad avviarsi, il servizio resta inattivo;
+- un servizio inattivo viene ritentato a ogni polling senza registrare di nuovo l'errore, e quando si avvia viene registrata una riga `recovered`.
+
+Ogni servizio viene applicato in modo indipendente: un servizio che non riesce ad avviarsi non annulla le modifiche agli altri. Dopo l'avvio, gli errori di polling di Cloud vengono registrati nei log, la configurazione corrente resta attiva e il polling successivo ritenta la sincronizzazione. All'arresto, le sessioni aperte hanno fino a 5 secondi per terminare prima di essere chiuse. Un errore durante il caricamento iniziale da Cloud impedisce l'avvio. L'arresto del runtime interrompe anche il ciclo di polling di Cloud. Valida le configurazioni con `beelzebub validate` prima di pubblicarle su Cloud. YAML, espressioni regolari o trusted proxy non validi causano il rifiuto dell'intera risposta; gli altri problemi di validazione (per esempio un protocollo non supportato o una regex di comando vuota) vengono registrati come warning; le chiavi YAML sconosciute vengono ignorate, come in precedenza, e la configurazione viene comunque caricata, così un singolo servizio imperfetto non blocca gli altri.
+
+RabbitMQ si configura sotto `core.tracings.rabbit-mq`.
+
+I provider LLM si configurano per singolo servizio. OpenAI usa `OPEN_AI_SECRET_KEY`. Per un `host` compatibile con OpenAI come OpenRouter, fai riferimento alla chiave di quel provider con `openAISecretKey: "${OPENROUTER_API_KEY}"` (vedi il riferimento della configurazione); altrimenti `OPEN_AI_SECRET_KEY`, se impostata, viene inviata anche a quell'host, un comportamento deprecato. Ollama usa un `host` configurato. Mantieni il traffico in uscita verso i provider limitato da una allowlist e documenta quali input acquisiti vengono inviati a ciascun provider.
 
 Queste integrazioni sono opzionali e non sono necessarie per un deployment locale con handler statici.
 

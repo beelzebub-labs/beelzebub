@@ -3,9 +3,33 @@ title: Intégrations facultatives
 description: Connectez RabbitMQ, Prometheus, des fournisseurs de LLM et Beelzebub Cloud avec des contrôles explicites sur les flux de données.
 ---
 
-RabbitMQ se configure sous `core.tracings.rabbit-mq`. Beelzebub Cloud utilise `core.beelzebub-cloud` ou les variables `BEELZEBUB_CLOUD_*` et requiert à la fois une URI et un jeton d'autorisation. L'installateur peut vérifier l'endpoint Cloud et écrit les identifiants dans un fichier `.env` privé.
+## Beelzebub Cloud [#beelzebub-cloud]
 
-Les fournisseurs de LLM se configurent par service. OpenAI utilise `OPEN_AI_SECRET_KEY` ; Ollama utilise un `host` configuré. Maintenez le trafic sortant vers les fournisseurs sur liste d'autorisation et documentez quelles entrées capturées sont envoyées à chacun d'eux.
+Beelzebub Cloud utilise `core.beelzebub-cloud` ou les variables `BEELZEBUB_CLOUD_*` et requiert à la fois une URI et un jeton d'autorisation. L'installateur peut vérifier l'endpoint Cloud et écrit les identifiants dans un fichier `.env` privé. Conservez le jeton dans l'environnement ou dans un secret de l'orchestrateur plutôt que de le committer dans le YAML.
+
+Lorsque Cloud est activé, le runtime charge les configurations des services au démarrage et les synchronise périodiquement. Configurez l'intervalle avec `beelzebub-cloud.pollingIntervalSeconds` ; la valeur par défaut est de 15 secondes et les valeurs inférieures ou égales à zéro utilisent cette valeur par défaut.
+
+```yaml
+core:
+  beelzebub-cloud:
+    enabled: true
+    uri: https://cloud.example.invalid
+    pollingIntervalSeconds: 15
+```
+
+Lorsqu'un changement est détecté, Beelzebub applique un hot-reload dans le processus. Les services inchangés restent disponibles pendant la mise à jour des services concernés :
+
+- les services inchangés continuent de fonctionner et leurs sessions ouvertes ne sont pas interrompues ;
+- les services supprimés n'acceptent plus de connexions ; les sessions déjà ouvertes se poursuivent jusqu'à leur fin ou jusqu'à leur échéance ;
+- les services ajoutés ou modifiés démarrent immédiatement avec la nouvelle configuration, tandis que les sessions sur l'ancienne configuration se terminent en arrière-plan ;
+- si un service modifié ne peut pas démarrer, il continue d'exécuter sa configuration précédente et un avertissement est journalisé ; si la configuration précédente ne peut pas démarrer non plus, le service reste arrêté ;
+- un service arrêté est relancé à chaque interrogation sans journaliser de nouveau l'erreur, et une ligne `recovered` est journalisée lorsqu'il démarre.
+
+Chaque service est appliqué séparément : un service qui ne peut pas démarrer n'annule pas les modifications apportées aux autres. Après le démarrage, les erreurs d'interrogation de Cloud sont journalisées, la configuration actuelle reste active et l'interrogation suivante retente la synchronisation. À l'arrêt, les sessions ouvertes disposent de 5 secondes au maximum pour se terminer avant d'être fermées. Une erreur lors du chargement initial depuis Cloud empêche le démarrage. L'arrêt du runtime arrête aussi la boucle d'interrogation de Cloud. Validez les configurations avec `beelzebub validate` avant de les publier sur Cloud. Un YAML, des expressions régulières ou des proxys de confiance invalides entraînent le rejet de toute la réponse ; les autres problèmes de validation (par exemple un protocole non pris en charge ou une regex de commande vide) sont journalisés comme avertissements ; les clés YAML inconnues sont ignorées, comme auparavant, et la configuration est tout de même chargée, de sorte qu'un service imparfait ne bloque pas les autres.
+
+RabbitMQ se configure sous `core.tracings.rabbit-mq`.
+
+Les fournisseurs de LLM se configurent par service. OpenAI utilise `OPEN_AI_SECRET_KEY`. Pour un `host` compatible OpenAI tel qu'OpenRouter, référencez la clé de ce fournisseur avec `openAISecretKey: "${OPENROUTER_API_KEY}"` (voir la référence de configuration) ; sinon, `OPEN_AI_SECRET_KEY`, s'il est défini, est aussi envoyé à cet hôte, ce qui est déprécié. Ollama utilise un `host` configuré. Maintenez le trafic sortant vers les fournisseurs sur liste d'autorisation et documentez quelles entrées capturées sont envoyées à chacun d'eux.
 
 Ces intégrations sont facultatives et ne sont pas nécessaires pour un déploiement local à handlers statiques.
 
