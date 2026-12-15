@@ -8,16 +8,16 @@ import (
 	"net"
 	"net/http"
 	"os"
-
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TELNET"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/HTTP"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/SSH"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/TCP"
+	"github.com/beelzebub-labs/beelzebub/v3/internal/protocols/strategies/MCP"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/beelzebub-labs/beelzebub/v3/pkg/plugin"
 
@@ -28,6 +28,12 @@ import (
 
 const RabbitmqQueueName = "event"
 
+var (
+	amqpDial            = amqp.Dial
+	amqpCloseChannel    = func(ch *amqp.Channel) error { return ch.Close() }
+	amqpCloseConnection = func(conn *amqp.Connection) error { return conn.Close() }
+)
+
 type Builder struct {
 	beelzebubServicesConfiguration []parser.BeelzebubServiceConfiguration
 	beelzebubCoreConfigurations    *parser.BeelzebubCoreConfigurations
@@ -37,7 +43,13 @@ type Builder struct {
 	logsFile                       *os.File
 	startedServices                []plugin.ServicePlugin
 	servicesCancel                 context.CancelFunc
-	prometheusServer               *http.Server
+
+	serviceGroup     *protocols.ServiceGroup
+	prometheusServer *http.Server
+	beelzebubCloud   *plugins.BeelzebubCloud
+
+	reloadMu sync.Mutex
+	closing  atomic.Bool
 }
 
 func (b *Builder) setTraceStrategy(traceStrategy tracer.Strategy) {
@@ -71,18 +83,19 @@ func (b *Builder) buildLogger(configurations parser.Logging) error {
 }
 
 func (b *Builder) buildRabbitMQ(rabbitMQURI string) error {
-	rabbitMQConnection, err := amqp.Dial(rabbitMQURI)
+	rabbitMQConnection, err := amqpDial(rabbitMQURI)
 	if err != nil {
 		return err
 	}
 
 	b.rabbitMQChannel, err = rabbitMQConnection.Channel()
 	if err != nil {
+		rabbitMQConnection.Close()
 		return err
 	}
 
-	//creates a queue if it doesn't already exist, or ensures that an existing queue matches the same parameters.
 	if _, err = b.rabbitMQChannel.QueueDeclare(RabbitmqQueueName, false, false, false, false, nil); err != nil {
+		rabbitMQConnection.Close()
 		return err
 	}
 
@@ -90,11 +103,15 @@ func (b *Builder) buildRabbitMQ(rabbitMQURI string) error {
 	return nil
 }
 
+// shutdownDeadline bounds how long Close waits for protocol servers to drain.
+var shutdownDeadline = 5 * time.Second
+
 func (b *Builder) Close() error {
-	if b.prometheusServer != nil {
-		if err := b.prometheusServer.Close(); err != nil {
-			return err
-		}
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
+
+	if !b.closing.CompareAndSwap(false, true) {
+		return nil
 	}
 
 	// Stop background service plugins first so their goroutines drain before
@@ -105,35 +122,64 @@ func (b *Builder) Close() error {
 	for _, svc := range b.startedServices {
 		svc.Stop()
 	}
+	b.startedServices = nil
+	b.servicesCancel = nil
 
-	// Close log file if it was opened
+	if b.serviceGroup != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), shutdownDeadline)
+		if err := b.serviceGroup.StopAll(ctx); err != nil {
+			log.Errorf("error stopping protocol servers: %s", err.Error())
+		}
+		cancel()
+	}
+
+	if b.beelzebubCloud != nil {
+		b.beelzebubCloud.Stop()
+	}
+
+	if b.prometheusServer != nil {
+		// Close, not Shutdown, as on main: an in-flight /metrics request
+		// must not hold up shutdown past the protocol deadline.
+		if err := b.prometheusServer.Close(); err != nil {
+			log.Errorf("error closing Prometheus server: %s", err.Error())
+		}
+		b.prometheusServer = nil
+	}
+
 	if b.logsFile != nil {
 		if err := b.logsFile.Close(); err != nil {
-			return err
+			log.Errorf("error closing log file: %s", err.Error())
 		}
 	}
 
-	// Close RabbitMQ connections
+	var errs []error
+	if b.rabbitMQChannel != nil {
+		if err := amqpCloseChannel(b.rabbitMQChannel); err != nil {
+			errs = append(errs, fmt.Errorf("error closing RabbitMQ channel: %w", err))
+		} else {
+			b.rabbitMQChannel = nil
+		}
+	}
 	if b.rabbitMQConnection != nil {
-		if err := b.rabbitMQChannel.Close(); err != nil {
-			return err
+		if err := amqpCloseConnection(b.rabbitMQConnection); err != nil {
+			errs = append(errs, fmt.Errorf("error closing RabbitMQ connection: %w", err))
+		} else {
+			b.rabbitMQConnection = nil
 		}
-		if err := b.rabbitMQConnection.Close(); err != nil {
-			return err
-		}
+	}
+	if len(errs) > 0 {
+		b.closing.Store(false)
+		return errors.Join(errs...)
 	}
 	return nil
 }
 
 func (b *Builder) Run() error {
-	fmt.Println(
-		`
-██████  ███████ ███████ ██      ███████ ███████ ██████  ██    ██ ██████  
-██   ██ ██      ██      ██         ███  ██      ██   ██ ██    ██ ██   ██ 
-██████  █████   █████   ██        ███   █████   ██████  ██    ██ ██████  
-██   ██ ██      ██      ██       ███    ██      ██   ██ ██    ██ ██   ██ 
-██████  ███████ ███████ ███████ ███████ ███████ ██████   ██████  ██████  
-Deception runtime framework, happy hacking!`)
+	deployConf := b.beelzebubCoreConfigurations.Core.MCPDeploy
+	if deployConf.Enabled && deployConf.AuthToken == "" {
+		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
+	}
+
 	if err := b.startPrometheus(); err != nil {
 		return err
 	}
@@ -150,58 +196,188 @@ Deception runtime framework, happy hacking!`)
 		b.startedServices = append(b.startedServices, svc)
 	}
 
-	// Init Protocol strategies
-	secureShellStrategy := &SSH.SSHStrategy{}
-	hypertextTransferProtocolStrategy := &HTTP.HTTPStrategy{}
-	transmissionControlProtocolStrategy := &TCP.TCPStrategy{}
-	modelContextProtocolStrategy := &MCP.MCPStrategy{}
-	telnetStrategy := &TELNET.TelnetStrategy{}
+	// Init Protocol strategies via ServiceGroup
+	b.serviceGroup = protocols.NewServiceGroup(b.traceStrategy)
 
-	// Init Tracer strategies, and set the trace strategy default HTTP
-	protocolManager := protocols.InitProtocolManager(b.traceStrategy, hypertextTransferProtocolStrategy)
+	// The beelzebub:deploy MCP tool is an operator feature: wire it only
+	// when explicitly enabled, and always behind the auth token.
+	if deployConf.Enabled {
+		if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
+			mcpStrategy.EnableDeploy(b.DeployService, deployConf.AuthToken)
+		}
+	}
 
+	var cloud *plugins.BeelzebubCloud
+	var cloudHash string
 	if b.beelzebubCoreConfigurations.Core.BeelzebubCloud.Enabled {
 		conf := b.beelzebubCoreConfigurations.Core.BeelzebubCloud
 
-		beelzebubCloud := plugins.InitBeelzebubCloud(conf.URI, conf.AuthToken, true)
+		cloud = plugins.InitBeelzebubCloud(conf.URI, conf.AuthToken, b.handleCloudConfigChange, time.Duration(conf.PollingIntervalSeconds)*time.Second, nil)
 
-		if honeypotsConfiguration, _, err := beelzebubCloud.GetHoneypotsConfigurations(); err != nil {
+		b.beelzebubCloud = cloud
+
+		if honeypotsConfiguration, hash, err := cloud.GetHoneypotsConfigurations(); err != nil {
 			return err
 		} else {
-			if len(honeypotsConfiguration) == 0 {
-				return errors.New("no honeypots configuration found")
-			}
 			b.beelzebubServicesConfiguration = honeypotsConfiguration
+			cloudHash = hash
 		}
 	}
 
-	for _, beelzebubServiceConfiguration := range b.beelzebubServicesConfiguration {
-		switch beelzebubServiceConfiguration.Protocol {
-		case "http":
-			protocolManager.SetProtocolStrategy(hypertextTransferProtocolStrategy)
-		case "ssh":
-			protocolManager.SetProtocolStrategy(secureShellStrategy)
-		case "tcp":
-			protocolManager.SetProtocolStrategy(transmissionControlProtocolStrategy)
-		case "mcp":
-			protocolManager.SetProtocolStrategy(modelContextProtocolStrategy)
-		case "telnet":
-			protocolManager.SetProtocolStrategy(telnetStrategy)
-		default:
-			log.Fatalf("protocol %s not managed", beelzebubServiceConfiguration.Protocol)
-		}
-
-		if err := protocolManager.InitService(beelzebubServiceConfiguration); err != nil {
-			return fmt.Errorf("error during init protocol: %s, %s", beelzebubServiceConfiguration.Protocol, err.Error())
-		}
+	started, err := b.serviceGroup.InitServices(b.beelzebubServicesConfiguration)
+	if err != nil {
+		return err
 	}
 
+	log.Infof("Started %d of %d service(s)", started, len(b.beelzebubServicesConfiguration))
+
+	// Poll only once the services are up, seeded with the hash they started from.
+	if cloud != nil {
+		cloud.StartPolling(cloudHash, b.retryPendingServices)
+	}
 	return nil
+}
+
+// retryPendingServices retries the services that failed to start. It runs on
+// every Cloud poll and does nothing before Run or once Close has started.
+func (b *Builder) retryPendingServices() {
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
+
+	if b.closing.Load() || b.serviceGroup == nil {
+		return
+	}
+	b.serviceGroup.RetryPending()
+}
+
+func (b *Builder) handleCloudConfigChange(newConfigs []parser.BeelzebubServiceConfiguration, _ string) error {
+	return b.Reload(newConfigs)
+}
+
+func (b *Builder) Reload(newConfigs []parser.BeelzebubServiceConfiguration) error {
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
+
+	if b.closing.Load() {
+		log.Warn("reload skipped: builder is closing")
+		return nil
+	}
+
+	if b.serviceGroup == nil {
+		return errors.New("reload called before Run()")
+	}
+
+	// Failures are per service (fallback or pending) and logged by Reload;
+	// newConfigs is always the desired state from now on.
+	b.serviceGroup.Reload(b.beelzebubServicesConfiguration, newConfigs)
+	b.beelzebubServicesConfiguration = newConfigs
+	return nil
+}
+
+func (b *Builder) DeployService(cfg parser.BeelzebubServiceConfiguration) error {
+	b.reloadMu.Lock()
+	defer b.reloadMu.Unlock()
+
+	if b.closing.Load() {
+		return errors.New("builder is closing")
+	}
+
+	cfg.Protocol = strings.ToLower(strings.TrimSpace(cfg.Protocol))
+	cfg.Address = strings.TrimSpace(cfg.Address)
+
+	// Never send operator credentials (e.g. OPEN_AI_SECRET_KEY) to a host
+	// chosen by the deploy caller.
+	if cfg.Plugin.Host != "" {
+		return errors.New("plugin.host cannot be set on deployed services")
+	}
+
+	if err := validateDeployAddress(cfg.Address); err != nil {
+		return err
+	}
+
+	key := cfg.Protocol + ":" + cfg.Address
+	if prom := b.beelzebubCoreConfigurations.Core.Prometheus; prom.Enabled && addressesOverlap(strings.TrimSpace(prom.Port), cfg.Address) {
+		return fmt.Errorf("service %s conflicts with the prometheus listener on %s", key, prom.Port)
+	}
+	for _, existing := range b.beelzebubServicesConfiguration {
+		if addressesOverlap(strings.TrimSpace(existing.Address), cfg.Address) {
+			return fmt.Errorf("service %s already exists (address %s in use by %s)", key, existing.Address, strings.ToLower(existing.Protocol))
+		}
+	}
+
+	strategy := b.serviceGroup.StrategyForProtocol(cfg.Protocol)
+	if strategy == nil {
+		return fmt.Errorf("protocol %q not supported", cfg.Protocol)
+	}
+
+	if err := b.serviceGroup.InitService(cfg, strategy); err != nil {
+		return fmt.Errorf("failed to deploy %s: %w", key, err)
+	}
+
+	b.beelzebubServicesConfiguration = append(b.beelzebubServicesConfiguration, cfg)
+	log.Infof("Deployed %s %s", strings.ToUpper(cfg.Protocol), cfg.Address)
+	return nil
+}
+
+// addressesOverlap reports whether two listen addresses would compete for the
+// same traffic. A wildcard host ("", 0.0.0.0, ::) overlaps every host on the
+// same port: BSD/macOS let a specific-IP bind succeed next to a wildcard one,
+// so relying on the OS to refuse the second bind is not enough.
+// Hostnames (e.g. "localhost") and named ports are treated conservatively:
+// a hostname overlaps any host on the same port.
+func addressesOverlap(a, b string) bool {
+	if a == b {
+		return true
+	}
+	hostA, portA, errA := net.SplitHostPort(a)
+	hostB, portB, errB := net.SplitHostPort(b)
+	if errA != nil || errB != nil {
+		return false
+	}
+	numA, errA := net.LookupPort("tcp", portA)
+	numB, errB := net.LookupPort("tcp", portB)
+	if errA != nil || errB != nil || numA != numB {
+		return false
+	}
+	if isWildcardHost(hostA) || isWildcardHost(hostB) {
+		return true
+	}
+	ipA, ipB := net.ParseIP(hostA), net.ParseIP(hostB)
+	if ipA == nil || ipB == nil {
+		return true
+	}
+	return ipA.Equal(ipB)
+}
+
+// validateDeployAddress requires a deployed address to be an IP literal (or
+// empty host) with a numeric port, so overlap checks are exact.
+func validateDeployAddress(address string) error {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("invalid address %q: %w", address, err)
+	}
+	if host != "" && net.ParseIP(host) == nil {
+		return fmt.Errorf("invalid address %q: host must be an IP address", address)
+	}
+	// Port 0 is rejected: the stored address would not match the port the
+	// OS picks, so later overlap checks could not see it.
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return fmt.Errorf("invalid address %q: port must be a number from 1 to 65535", address)
+	}
+	return nil
+}
+
+func isWildcardHost(host string) bool {
+	if host == "" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsUnspecified()
 }
 
 func (b *Builder) startPrometheus() error {
 	config := b.beelzebubCoreConfigurations.Core.Prometheus
-	if !config.Enabled {
+	if !config.Enabled || b.prometheusServer != nil {
 		return nil
 	}
 
@@ -222,11 +398,15 @@ func (b *Builder) startPrometheus() error {
 	return nil
 }
 
+// build returns a degraded Builder for the initial startup phase.
+// Only the configuration and tracing fields survive; the caller should
+// use the original Builder (not the build copy) for Reload / Close.
 func (b *Builder) build() *Builder {
 	return &Builder{
 		beelzebubServicesConfiguration: b.beelzebubServicesConfiguration,
 		traceStrategy:                  b.traceStrategy,
 		beelzebubCoreConfigurations:    b.beelzebubCoreConfigurations,
+		prometheusServer:               b.prometheusServer,
 	}
 }
 

@@ -67,8 +67,8 @@ func vncStartService(t *testing.T, yamlPath string) (string, *vncTracer) {
 		t.Fatalf("Init: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := s.Shutdown(); err != nil {
-			t.Fatalf("Shutdown: %v", err)
+		if err := s.StopAll(context.Background()); err != nil {
+			t.Fatalf("StopAll: %v", err)
 		}
 	})
 	time.Sleep(30 * time.Millisecond)

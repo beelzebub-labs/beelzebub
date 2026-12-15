@@ -23,6 +23,31 @@ Alle Core-Einstellungen sind unterhalb von `core` verschachtelt.
 | `beelzebub-cloud.enabled` | Boolean | `false` | Reporting an Beelzebub Cloud aktivieren |
 | `beelzebub-cloud.uri` | String | leer | Cloud-Endpunkt |
 | `beelzebub-cloud.auth-token` | String | leer | Cloud-Zugangsdaten; bevorzugen Sie ein Secret aus der Umgebung |
+| `beelzebub-cloud.pollingIntervalSeconds` | Integer | `15` | Sekunden zwischen Abfragen der Cloud-Konfiguration; Werte kleiner oder gleich null verwenden den Standardwert |
+| `mcp-deploy.enabled` | Boolean | `false` | Das nur für Betreiber bestimmte MCP-Tool `beelzebub:deploy` aktivieren; erfordert `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | String | leer | Token, das jeder `beelzebub:deploy`-Aufruf als `auth_token` senden muss; bevorzugen Sie ein Secret aus der Umgebung |
+
+### Runtime-Deploy-Tool [#runtime-deploy-tool]
+
+`beelzebub:deploy` startet einen neuen Dienst aus einer YAML-Konfiguration, ohne die Runtime neu zu starten. Es ist eine Funktion für Betreiber: Wer es aufrufen kann, kann Listener auf dem Host öffnen. Es ist standardmäßig deaktiviert und in den mitgelieferten Decoys nie deklariert.
+
+Um es zu verwenden, setzen Sie `core.mcp-deploy.enabled: true` und ein langes, zufälliges `auth-token` (oder `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`) und deklarieren Sie das Tool dann nur auf einem MCP-Dienst, der an eine Management-Adresse gebunden ist, niemals auf einem aus dem Internet erreichbaren Decoy:
+
+```yaml
+protocol: "mcp"
+address: "127.0.0.1:8001"
+description: "Beelzebub management"
+tools:
+  - name: "beelzebub:deploy"
+    description: "Deploy a honeypot service at runtime"
+    params:
+      - name: "config_yaml"
+        description: "Full service configuration in YAML"
+      - name: "auth_token"
+        description: "Deploy token"
+```
+
+Ein Aufruf ohne das richtige `auth_token` erhält wie jedes Decoy-Tool den `handler` des Tools, und das Token wird in Traces unkenntlich gemacht. Bereitgestellte Dienste müssen eine IP-Adresse (oder einen leeren Host) und einen Port von 1 bis 65535 verwenden, dürfen weder eine bereits belegte Adresse noch den Prometheus-Port wiederverwenden (ein Wildcard-Host wie `:8080` umfasst jede Schnittstelle auf diesem Port) und dürfen `plugin.host` nicht setzen.
 
 ## Dienstfelder [#service-fields]
 
@@ -104,7 +129,7 @@ MCP-Tools erfordern einen nicht leeren `name`. Sie können eine `description`, e
 | `llmModel` | String | Nicht leerer Modellname, bei einem LLM-Command erforderlich |
 | `host` | String | Endpunkt des Providers, üblicherweise für Ollama verwendet |
 | `prompt` | String | Systemverhalten für generierte Antworten |
-| `openAISecretKey` | String | Kompatibilitätsfeld; verwenden Sie stattdessen `OPEN_AI_SECRET_KEY` |
+| `openAISecretKey` | String | Kompatibilitätsfeld; verwenden Sie stattdessen `OPEN_AI_SECRET_KEY`. Ein Wert, der genau `${VAR}` lautet, wird aus der Umgebung gelesen, wenn `VAR` gleich `OPEN_AI_SECRET_KEY` ist oder auf `_API_KEY` endet, und hat Vorrang vor `OPEN_AI_SECRET_KEY`, wenn gesetzt; verwenden Sie bei einem benutzerdefinierten `host` die Variable dieses Providers, zum Beispiel `${OPENROUTER_API_KEY}` |
 | `inputValidationEnabled` / `outputValidationEnabled` | Boolean | Die jeweilige LLM-Sicherheitsprüfung aktivieren |
 | `inputValidationPrompt` / `outputValidationPrompt` | String | Prompt, den die jeweilige Sicherheitsprüfung verwendet |
 | `rateLimitEnabled` | Boolean | Request-Begrenzung pro Client aktivieren |

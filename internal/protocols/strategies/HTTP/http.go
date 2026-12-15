@@ -2,12 +2,15 @@ package HTTP
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
@@ -18,7 +21,16 @@ import (
 	log "github.com/sirupsen/logrus"
 )
 
-type HTTPStrategy struct{}
+// listenTCP is a test seam for injecting listener failures.
+var listenTCP = net.Listen
+
+type HTTPStrategy struct {
+	mu        sync.Mutex
+	servers   map[string]*http.Server
+	listeners map[string]net.Listener
+	// draining holds servers removed by Stop whose requests are still open.
+	draining map[*http.Server]struct{}
+}
 
 type httpResponse struct {
 	StatusCode int
@@ -26,31 +38,156 @@ type httpResponse struct {
 	Body       string
 }
 
-func (httpStrategy HTTPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
+func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
 	serverMux := http.NewServeMux()
 
 	serverMux.HandleFunc("/", newHTTPHandler(servConf, tr))
-	go func() {
-		var err error
-		// Launch a TLS supporting server if we are supplied a TLS Key and Certificate.
-		// If relative paths are supplied, they are relative to the CWD of the binary.
-		// The can be self-signed, only the client will validate this (or not).
-		if servConf.TLSKeyPath != "" && servConf.TLSCertPath != "" {
-			err = http.ListenAndServeTLS(servConf.Address, servConf.TLSCertPath, servConf.TLSKeyPath, serverMux)
-		} else {
-			err = http.ListenAndServe(servConf.Address, serverMux)
-		}
+
+	srv := &http.Server{
+		Addr:    servConf.Address,
+		Handler: serverMux,
+	}
+
+	listener, err := listenTCP("tcp", servConf.Address)
+	if err != nil {
+		return fmt.Errorf("error binding HTTP server on %s: %w", servConf.Address, err)
+	}
+
+	var serve func() error
+	if servConf.TLSKeyPath != "" && servConf.TLSCertPath != "" {
+		certificate, err := tls.LoadX509KeyPair(servConf.TLSCertPath, servConf.TLSKeyPath)
 		if err != nil {
+			listener.Close()
+			return fmt.Errorf("error loading HTTP TLS certificate: %w", err)
+		}
+		srv.TLSConfig = &tls.Config{Certificates: []tls.Certificate{certificate}}
+		serve = func() error { return srv.ServeTLS(listener, "", "") }
+	} else {
+		serve = func() error { return srv.Serve(listener) }
+	}
+
+	httpStrategy.mu.Lock()
+	if httpStrategy.servers == nil {
+		httpStrategy.servers = make(map[string]*http.Server)
+	}
+	if httpStrategy.listeners == nil {
+		httpStrategy.listeners = make(map[string]net.Listener)
+	}
+	httpStrategy.servers[servConf.Address] = srv
+	httpStrategy.listeners[servConf.Address] = listener
+	httpStrategy.mu.Unlock()
+	go func() {
+		err := serve()
+		// Stop closes the listener itself, so a closed listener is a normal
+		// stop too.
+		if err != nil && err != http.ErrServerClosed && !errors.Is(err, net.ErrClosed) {
 			log.Errorf("error during init HTTP Protocol: %v", err)
 			return
 		}
 	}()
 
-	log.WithFields(log.Fields{
-		"port":     servConf.Address,
-		"commands": len(servConf.Commands),
-	}).Infof("Init service: %s", servConf.Description)
 	return nil
+}
+
+// StopAll closes every listener, then shuts down every live and draining
+// server in parallel. Requests may end on their own until ctx is done;
+// servers still busy then are closed. Reaching the deadline is not an error.
+func (httpStrategy *HTTPStrategy) StopAll(ctx context.Context) error {
+	httpStrategy.mu.Lock()
+	servers := make([]*http.Server, 0, len(httpStrategy.servers)+len(httpStrategy.draining))
+	for _, srv := range httpStrategy.servers {
+		servers = append(servers, srv)
+	}
+	for srv := range httpStrategy.draining {
+		servers = append(servers, srv)
+	}
+	listeners := httpStrategy.listeners
+	httpStrategy.servers = nil
+	httpStrategy.listeners = nil
+	httpStrategy.mu.Unlock()
+
+	var (
+		wg   sync.WaitGroup
+		mu   sync.Mutex
+		errs []error
+	)
+	addErr := func(err error) {
+		mu.Lock()
+		errs = append(errs, err)
+		mu.Unlock()
+	}
+	for _, listener := range listeners {
+		if err := listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			addErr(err)
+		}
+	}
+	for _, srv := range servers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := shutdownOrClose(ctx, srv); err != nil {
+				log.Errorf("error shutting down HTTP server: %s", err.Error())
+				addErr(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if len(errs) > 0 {
+		return fmt.Errorf("http stop errors: %w", errors.Join(errs...))
+	}
+	return nil
+}
+
+// shutdownOrClose shuts srv down gracefully until ctx is done, then
+// force-closes the connections left. A listener that is already closed is
+// not an error.
+func shutdownOrClose(ctx context.Context, srv *http.Server) error {
+	err := srv.Shutdown(ctx)
+	if err != nil && errors.Is(err, ctx.Err()) {
+		// Shutdown already closed the listeners, so Close only closes the
+		// remaining connections and cannot fail.
+		srv.Close()
+		return nil
+	}
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
+// Stop closes the service's listener and forgets the server, even when the
+// close fails. Open requests keep running: the server drains in the
+// background until they end, or until StopAll force-closes it.
+func (httpStrategy *HTTPStrategy) Stop(servConf parser.BeelzebubServiceConfiguration) error {
+	httpStrategy.mu.Lock()
+	srv, ok := httpStrategy.servers[servConf.Address]
+	if !ok {
+		httpStrategy.mu.Unlock()
+		return nil
+	}
+	listener := httpStrategy.listeners[servConf.Address]
+	delete(httpStrategy.servers, servConf.Address)
+	delete(httpStrategy.listeners, servConf.Address)
+	if httpStrategy.draining == nil {
+		httpStrategy.draining = make(map[*http.Server]struct{})
+	}
+	httpStrategy.draining[srv] = struct{}{}
+	httpStrategy.mu.Unlock()
+
+	err := listener.Close()
+	go func() {
+		srv.Shutdown(context.Background())
+		httpStrategy.mu.Lock()
+		delete(httpStrategy.draining, srv)
+		httpStrategy.mu.Unlock()
+	}()
+	if errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	if err != nil {
+		log.Errorf("error closing HTTP listener on %s: %s", servConf.Address, err.Error())
+	}
+	return err
 }
 
 func newHTTPHandler(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) http.HandlerFunc {
@@ -114,7 +251,6 @@ func buildHTTPResponse(servConf parser.BeelzebubServiceConfiguration, tr tracer.
 		StatusCode: command.StatusCode,
 	}
 
-	// Limit body read to 1MB to prevent DoS attacks
 	bodyBytes, err := io.ReadAll(io.LimitReader(request.Body, 1024*1024))
 	body := ""
 	if err == nil {
@@ -139,9 +275,6 @@ func buildHTTPResponse(servConf parser.BeelzebubServiceConfiguration, tr tracer.
 			}
 			resp.Body = output
 		} else if hp, ok := plugin.GetHTTP(command.Plugin); ok {
-			// For HTTP-specific plugins (e.g. MazeHoneypot) that need full
-			// request context and return their own status/headers.
-			// ServerVersion and ServerName are injected here from service config.
 			if command.Plugin == plugins.MazePluginName {
 				maze := &plugins.MazeHoneypot{
 					ServerVersion: servConf.ServerVersion,
@@ -197,7 +330,6 @@ func traceRequest(request *http.Request, tr tracer.Tracer, command parser.Comman
 		Description:     HoneypotDescription,
 		Handler:         command.Name,
 	}
-	// Capture the TLS details from the request, if provided.
 	if request.TLS != nil {
 		event.Msg = "HTTPS New Request"
 		event.TLSServerName = request.TLS.ServerName
@@ -304,7 +436,6 @@ func setResponseHeaders(responseWriter http.ResponseWriter, headers []string, st
 			responseWriter.Header().Add(keyValue[0], keyValue[1])
 		}
 	}
-	// http.StatusText(statusCode): empty string if the code is unknown.
 	if len(http.StatusText(statusCode)) > 0 {
 		responseWriter.WriteHeader(statusCode)
 	}

@@ -138,3 +138,48 @@ func TestLLMPluginValidator_FallbackCommand(t *testing.T) {
 	assert.Equal(t, parser.LevelError, issues[1].Level)
 	assert.Contains(t, issues[1].Message, "requires llmModel")
 }
+
+func TestLLMPluginValidator_CustomHostEnvKeyDeprecated(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "test-only-key")
+	config := makeLLMService("openai", "gpt-4o", "")
+	config.Plugin.Host = "https://llm.example.test/v1/chat/completions"
+
+	issues := (&LLMPluginValidator{}).Validate(config)
+	assert.Len(t, issues, 1)
+	assert.Equal(t, parser.LevelWarning, issues[0].Level)
+	assert.Contains(t, issues[0].Message, "deprecated")
+	assert.Contains(t, issues[0].Message, "llm.example.test")
+}
+
+func TestLLMPluginValidator_CustomHostWithEnvRef(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "test-only-key")
+	for _, ref := range []string{openAIKeyEnvRef, "${OPENROUTER_API_KEY}"} {
+		t.Setenv("OPENROUTER_API_KEY", "router-key")
+		config := makeLLMService("openai", "gpt-4o", ref)
+		config.Plugin.Host = "https://llm.example.test/v1/chat/completions"
+		assert.Empty(t, (&LLMPluginValidator{}).Validate(config), ref)
+	}
+}
+
+func TestLLMPluginValidator_EnvRefUnset(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "")
+	t.Setenv("OPENROUTER_API_KEY", "")
+	config := makeLLMService("openai", "gpt-4o", "${OPENROUTER_API_KEY}")
+	config.Plugin.Host = "https://openrouter.ai/api/v1/chat/completions"
+
+	issues := (&LLMPluginValidator{}).Validate(config)
+	assert.Len(t, issues, 1)
+	assert.Equal(t, "openAISecretKey references env var OPENROUTER_API_KEY, which is unset", issues[0].Message)
+}
+
+func TestLLMPluginValidator_EnvRefUnsetFallsBackToOpenAIKey(t *testing.T) {
+	t.Setenv("OPEN_AI_SECRET_KEY", "test-only-key")
+	t.Setenv("OPENROUTER_API_KEY", "")
+	config := makeLLMService("openai", "gpt-4o", "${OPENROUTER_API_KEY}")
+	config.Plugin.Host = "https://openrouter.ai/api/v1/chat/completions"
+
+	issues := (&LLMPluginValidator{}).Validate(config)
+	assert.Len(t, issues, 1)
+	assert.Equal(t, parser.LevelWarning, issues[0].Level)
+	assert.Equal(t, `openAISecretKey references env var OPENROUTER_API_KEY, which is unset, so OPEN_AI_SECRET_KEY is sent to custom host "https://openrouter.ai/api/v1/chat/completions" instead; set OPENROUTER_API_KEY`, issues[0].Message)
+}

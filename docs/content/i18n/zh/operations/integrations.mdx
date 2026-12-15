@@ -3,9 +3,33 @@ title: 可选集成
 description: 在明确的数据流管控下接入 RabbitMQ、Prometheus、LLM 提供商和 Beelzebub Cloud。
 ---
 
-RabbitMQ 在 `core.tracings.rabbit-mq` 下配置。Beelzebub Cloud 使用 `core.beelzebub-cloud` 或 `BEELZEBUB_CLOUD_*` 变量，并且同时需要 URI 和授权令牌。安装脚本可以验证 Cloud 端点，并将凭据写入一个私有的 `.env` 文件。
+## Beelzebub Cloud [#beelzebub-cloud]
 
-LLM 提供商按服务配置。OpenAI 使用 `OPEN_AI_SECRET_KEY`；Ollama 使用已配置的 `host`。请将访问提供商的出站流量限制在白名单内，并记录哪些捕获到的输入会被发送给各个提供商。
+Beelzebub Cloud 使用 `core.beelzebub-cloud` 或 `BEELZEBUB_CLOUD_*` 变量，并且同时需要 URI 和授权令牌。安装脚本可以验证 Cloud 端点，并将凭据写入一个私有的 `.env` 文件。请将令牌保存在环境变量或编排器的密钥中，而不要将其提交到 YAML 中。
+
+启用 Cloud 后，运行时会在启动时加载服务配置，并定期同步这些配置。使用 `beelzebub-cloud.pollingIntervalSeconds` 配置同步间隔；默认值为 15 秒，小于或等于零的值会使用该默认值。
+
+```yaml
+core:
+  beelzebub-cloud:
+    enabled: true
+    uri: https://cloud.example.invalid
+    pollingIntervalSeconds: 15
+```
+
+检测到变更时，Beelzebub 会在进程内执行热重载。在更新受影响的服务期间，未变更的服务仍然可用：
+
+- 未变更的服务继续运行，其已打开的会话不会被中断；
+- 已移除的服务停止接受连接；已打开的会话会继续，直到结束或达到其截止时间；
+- 新增或已变更的服务会立即以新配置启动，而旧配置上的会话会在后台完成；
+- 如果已变更的服务无法启动，它会继续运行之前的配置并记录一条警告；如果之前的配置也无法启动，该服务将保持停止状态；
+- 处于停止状态的服务会在每次轮询时重试，且不会再次记录错误；服务启动后会记录一行 `recovered`。
+
+每个服务都会单独应用：某个服务无法启动并不会撤销对其他服务的变更。启动之后，Cloud 轮询错误会被记录到日志中，当前配置保持生效，并由下一次轮询重试同步。关闭时，已打开的会话最多有 5 秒的时间完成，之后会被关闭。初始从 Cloud 加载时发生错误会阻止启动。停止运行时也会停止 Cloud 轮询循环。在将配置发布到 Cloud 之前，请使用 `beelzebub validate` 进行验证。无效的 YAML、正则表达式或受信任代理会导致整个响应被拒绝；其他验证问题（例如不受支持的协议或空的命令正则表达式）会作为警告记录；未知的 YAML 键会像以前一样被忽略，配置仍会加载，因此单个不完善的服务不会阻塞其他服务。
+
+RabbitMQ 在 `core.tracings.rabbit-mq` 下配置。
+
+LLM 提供商按服务配置。OpenAI 使用 `OPEN_AI_SECRET_KEY`。对于 OpenRouter 等兼容 OpenAI 的 `host`，请以 `openAISecretKey: "${OPENROUTER_API_KEY}"` 的形式引用该提供商的密钥（参见配置参考）；否则，`OPEN_AI_SECRET_KEY` 在已设置时也会被发送到该主机，这一行为已被弃用。Ollama 使用已配置的 `host`。请将访问提供商的出站流量限制在白名单内，并记录哪些捕获到的输入会被发送给各个提供商。
 
 这些集成都是可选的，对于仅使用静态处理器的本地部署并非必需。
 

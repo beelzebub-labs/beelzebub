@@ -23,6 +23,31 @@ Beelzebub은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터
 | `beelzebub-cloud.enabled` | boolean | `false` | Beelzebub Cloud 리포팅을 활성화합니다 |
 | `beelzebub-cloud.uri` | string | 비어 있음 | Cloud 엔드포인트 |
 | `beelzebub-cloud.auth-token` | string | 비어 있음 | Cloud 자격 증명. 환경 변수 시크릿 사용을 권장합니다 |
+| `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Cloud 설정 폴링 간격(초). 0 이하의 값은 기본값을 사용합니다 |
+| `mcp-deploy.enabled` | boolean | `false` | 운영자 전용 MCP 도구 `beelzebub:deploy`를 활성화합니다. `mcp-deploy.auth-token`이 필요합니다 |
+| `mcp-deploy.auth-token` | string | 비어 있음 | 모든 `beelzebub:deploy` 호출이 `auth_token`으로 보내야 하는 토큰. 환경 변수 시크릿 사용을 권장합니다 |
+
+### 런타임 배포 도구 [#runtime-deploy-tool]
+
+`beelzebub:deploy`는 runtime을 다시 시작하지 않고 YAML 설정으로 새 서비스를 시작합니다. 이는 운영자용 기능입니다. 이 도구를 호출할 수 있는 사람은 누구나 호스트에서 리스너를 열 수 있습니다. 기본적으로 꺼져 있으며, 기본 제공 decoy에는 절대 선언되지 않습니다.
+
+사용하려면 `core.mcp-deploy.enabled: true`와 길고 무작위적인 `auth-token`(또는 `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`)을 설정한 다음, 관리용 주소에 바인딩된 MCP 서비스에만 도구를 선언하세요. 인터넷에 노출된 decoy에는 절대 선언하지 마세요.
+
+```yaml
+protocol: "mcp"
+address: "127.0.0.1:8001"
+description: "Beelzebub management"
+tools:
+  - name: "beelzebub:deploy"
+    description: "Deploy a honeypot service at runtime"
+    params:
+      - name: "config_yaml"
+        description: "Full service configuration in YAML"
+      - name: "auth_token"
+        description: "Deploy token"
+```
+
+올바른 `auth_token` 없이 호출하면 다른 decoy 도구와 마찬가지로 도구의 `handler`를 받으며, 토큰은 트레이스에서 가려집니다. 배포된 서비스는 IP 주소(또는 빈 호스트)와 1부터 65535 사이의 포트를 사용해야 하며, 이미 사용 중인 주소나 Prometheus 포트를 재사용할 수 없고(`:8080` 같은 와일드카드 호스트는 해당 포트의 모든 인터페이스를 포함합니다), `plugin.host`를 설정할 수 없습니다.
 
 ## 서비스 필드 [#service-fields]
 
@@ -104,7 +129,7 @@ MCP 도구에는 비어 있지 않은 `name`이 필요합니다. `description`, 
 | `llmModel` | string | 비어 있지 않은 모델 이름. LLM 명령과 함께 사용할 때 필수입니다 |
 | `host` | string | 프로바이더 엔드포인트. 주로 Ollama에 사용됩니다 |
 | `prompt` | string | 생성되는 응답의 시스템 동작 |
-| `openAISecretKey` | string | 호환성 필드. 대신 `OPEN_AI_SECRET_KEY`를 사용하세요 |
+| `openAISecretKey` | string | 호환성 필드. 대신 `OPEN_AI_SECRET_KEY`를 사용하세요. 값이 정확히 `${VAR}`이고 `VAR`가 `OPEN_AI_SECRET_KEY`이거나 `_API_KEY`로 끝나면 환경 변수에서 읽으며, 설정되어 있으면 `OPEN_AI_SECRET_KEY`보다 우선합니다. 사용자 지정 `host`에서는 해당 프로바이더의 변수를 사용하세요(예: `${OPENROUTER_API_KEY}`) |
 | `inputValidationEnabled` / `outputValidationEnabled` | boolean | 해당하는 LLM 안전 검사를 활성화합니다 |
 | `inputValidationPrompt` / `outputValidationPrompt` | string | 해당하는 안전 검사에 사용되는 프롬프트 |
 | `rateLimitEnabled` | boolean | 클라이언트별 요청 제한을 활성화합니다 |

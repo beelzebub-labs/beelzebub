@@ -3,9 +3,33 @@ title: Integraciones opcionales
 description: Conecta RabbitMQ, Prometheus, proveedores de LLM y Beelzebub Cloud con controles explícitos del flujo de datos.
 ---
 
-RabbitMQ se configura en `core.tracings.rabbit-mq`. Beelzebub Cloud usa `core.beelzebub-cloud` o las variables `BEELZEBUB_CLOUD_*` y requiere tanto una URI como un token de autorización. El instalador puede verificar el endpoint de Cloud y escribe las credenciales en un archivo `.env` privado.
+## Beelzebub Cloud [#beelzebub-cloud]
 
-Los proveedores de LLM se configuran por servicio. OpenAI usa `OPEN_AI_SECRET_KEY`; Ollama usa un `host` configurado. Mantén el tráfico saliente hacia los proveedores en una lista de permitidos y documenta qué entrada capturada se envía a cada proveedor.
+Beelzebub Cloud usa `core.beelzebub-cloud` o las variables `BEELZEBUB_CLOUD_*` y requiere tanto una URI como un token de autorización. El instalador puede verificar el endpoint de Cloud y escribe las credenciales en un archivo `.env` privado. Guarda el token en el entorno o en un secreto del orquestador en lugar de confirmarlo en el YAML.
+
+Cuando Cloud está habilitado, el runtime carga las configuraciones de los servicios al arrancar y las sincroniza periódicamente. Configura el intervalo con `beelzebub-cloud.pollingIntervalSeconds`; el valor predeterminado es 15 segundos y los valores menores o iguales a cero usan ese valor predeterminado.
+
+```yaml
+core:
+  beelzebub-cloud:
+    enabled: true
+    uri: https://cloud.example.invalid
+    pollingIntervalSeconds: 15
+```
+
+Al detectar un cambio, Beelzebub aplica una recarga en caliente dentro del proceso. Los servicios sin cambios siguen disponibles mientras se actualizan los servicios afectados:
+
+- los servicios sin cambios siguen en ejecución y sus sesiones abiertas no se interrumpen;
+- los servicios eliminados dejan de aceptar conexiones; las sesiones ya abiertas continúan hasta que terminan o alcanzan su plazo;
+- los servicios añadidos o modificados arrancan de inmediato con la nueva configuración, mientras las sesiones con la configuración anterior terminan en segundo plano;
+- si un servicio modificado no puede arrancar, sigue ejecutando su configuración anterior y se registra una advertencia; si la configuración anterior tampoco puede arrancar, el servicio queda caído;
+- un servicio caído se reintenta en cada sondeo sin volver a registrar el error, y se registra una línea `recovered` cuando arranca.
+
+Cada servicio se aplica por separado: un servicio que no puede arrancar no deshace los cambios en los demás. Tras el arranque, los errores de sondeo de Cloud se registran, la configuración actual permanece activa y el siguiente sondeo reintenta la sincronización. Al apagarse, las sesiones abiertas disponen de hasta 5 segundos para terminar antes de cerrarse. Un error durante la carga inicial desde Cloud impide el arranque. Detener el runtime también detiene el bucle de sondeo de Cloud. Valida las configuraciones con `beelzebub validate` antes de publicarlas en Cloud. Un YAML, expresiones regulares o proxies de confianza no válidos rechazan toda la respuesta; otros problemas de validación (por ejemplo, un protocolo no admitido o una regex de comando vacía) se registran como advertencias; las claves YAML desconocidas se ignoran, como antes, y la configuración se carga igualmente, de modo que un servicio imperfecto no bloquea a los demás.
+
+RabbitMQ se configura en `core.tracings.rabbit-mq`.
+
+Los proveedores de LLM se configuran por servicio. OpenAI usa `OPEN_AI_SECRET_KEY`. Para un `host` compatible con OpenAI como OpenRouter, referencia la clave de ese proveedor como `openAISecretKey: "${OPENROUTER_API_KEY}"` (consulta la referencia de configuración); de lo contrario, `OPEN_AI_SECRET_KEY`, si está definida, también se envía a ese host, algo que está obsoleto. Ollama usa un `host` configurado. Mantén el tráfico saliente hacia los proveedores en una lista de permitidos y documenta qué entrada capturada se envía a cada proveedor.
 
 Estas integraciones son opcionales y no son necesarias para un despliegue local con handlers estáticos.
 

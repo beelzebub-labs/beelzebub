@@ -23,6 +23,31 @@ Beelzebub читает один YAML-файл ядра и либо катало�
 | `beelzebub-cloud.enabled` | логический | `false` | Включить отправку отчётов в Beelzebub Cloud |
 | `beelzebub-cloud.uri` | строка | пусто | Endpoint Cloud |
 | `beelzebub-cloud.auth-token` | строка | пусто | Учётные данные Cloud; предпочтительно использовать секрет из окружения |
+| `beelzebub-cloud.pollingIntervalSeconds` | целое число | `15` | Интервал в секундах между опросами конфигурации Cloud; значения меньше или равные нулю заменяются значением по умолчанию |
+| `mcp-deploy.enabled` | логический | `false` | Включить MCP-инструмент `beelzebub:deploy`, доступный только операторам; требует `mcp-deploy.auth-token` |
+| `mcp-deploy.auth-token` | строка | пусто | Токен, который каждый вызов `beelzebub:deploy` должен передавать как `auth_token`; предпочтительно использовать секрет из окружения |
+
+### Инструмент развёртывания во время работы [#runtime-deploy-tool]
+
+`beelzebub:deploy` запускает новый сервис из YAML-конфигурации без перезапуска runtime. Это функция для операторов: любой, кто может его вызвать, может открывать listeners на хосте. По умолчанию он выключен и никогда не объявляется в поставляемых ловушках.
+
+Чтобы использовать его, задайте `core.mcp-deploy.enabled: true` и длинный случайный `auth-token` (или `BEELZEBUB_MCP_DEPLOY_ENABLED` / `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN`), а затем объявляйте инструмент только в MCP-сервисе, привязанном к адресу управления, и никогда — в ловушке, доступной из интернета:
+
+```yaml
+protocol: "mcp"
+address: "127.0.0.1:8001"
+description: "Beelzebub management"
+tools:
+  - name: "beelzebub:deploy"
+    description: "Deploy a honeypot service at runtime"
+    params:
+      - name: "config_yaml"
+        description: "Full service configuration in YAML"
+      - name: "auth_token"
+        description: "Deploy token"
+```
+
+Вызов без правильного `auth_token` получает `handler` инструмента, как любой инструмент-ловушка, а токен скрывается в трассах. Развёрнутые сервисы должны использовать IP-адрес (или пустой хост) и порт от 1 до 65535, не могут повторно использовать уже занятый адрес или порт Prometheus (wildcard-хост вроде `:8080` охватывает все интерфейсы на этом порту) и не могут задавать `plugin.host`.
 
 ## Поля сервиса [#service-fields]
 
@@ -104,7 +129,7 @@ Beelzebub читает один YAML-файл ядра и либо катало�
 | `llmModel` | строка | Непустое имя модели, обязательное при использовании LLM-команды |
 | `host` | строка | Endpoint провайдера, обычно используется для Ollama |
 | `prompt` | строка | Системное поведение для генерируемых ответов |
-| `openAISecretKey` | строка | Поле для совместимости; используйте вместо него `OPEN_AI_SECRET_KEY` |
+| `openAISecretKey` | строка | Поле для совместимости; используйте вместо него `OPEN_AI_SECRET_KEY`. Значение, равное ровно `${VAR}`, читается из окружения, если `VAR` — это `OPEN_AI_SECRET_KEY` или оканчивается на `_API_KEY`, и, если переменная задана, имеет приоритет над `OPEN_AI_SECRET_KEY`; с пользовательским `host` используйте переменную этого провайдера, например `${OPENROUTER_API_KEY}` |
 | `inputValidationEnabled` / `outputValidationEnabled` | логический | Включить соответствующую проверку безопасности LLM |
 | `inputValidationPrompt` / `outputValidationPrompt` | строка | Промпт, используемый соответствующей проверкой безопасности |
 | `rateLimitEnabled` | логический | Включить ограничение запросов для каждого клиента |

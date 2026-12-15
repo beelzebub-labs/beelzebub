@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
@@ -15,6 +15,8 @@ import (
 	log "github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
+
+type OnConfigChanged func(newConfigs []parser.BeelzebubServiceConfiguration, hash string) error
 
 type EventDTO struct {
 	DateTime        string
@@ -45,13 +47,19 @@ type EventDTO struct {
 	Metadata        map[string]string `json:",omitempty"`
 }
 
-type beelzebubCloud struct {
+type BeelzebubCloud struct {
 	URI             string
 	AuthToken       string
 	client          *resty.Client
 	PollingInterval time.Duration
 	ctx             context.Context
 	cancel          context.CancelFunc
+	onChange        OnConfigChanged
+
+	// warnedMu guards warned, the configs whose validation issues were
+	// already logged, so each poll does not repeat the same warning.
+	warnedMu sync.Mutex
+	warned   map[string]struct{}
 }
 
 type HoneypotConfigResponseDTO struct {
@@ -61,27 +69,43 @@ type HoneypotConfigResponseDTO struct {
 	LastUpdatedOn string `json:"lastUpdatedOn"`
 }
 
-func InitBeelzebubCloud(uri, authToken string, enableVerifyConfigurationsChanged bool) *beelzebubCloud {
+func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, pollingInterval time.Duration, client *resty.Client) *BeelzebubCloud {
 	ctx, cancel := context.WithCancel(context.Background())
-	beelzebubCloud := &beelzebubCloud{
+	if pollingInterval <= 0 {
+		pollingInterval = 15 * time.Second
+	}
+	if client == nil {
+		client = resty.New()
+	}
+	beelzebubCloud := &BeelzebubCloud{
 		URI:             uri,
 		AuthToken:       authToken,
-		client:          resty.New(),
-		PollingInterval: 15 * time.Second,
+		client:          client,
+		PollingInterval: pollingInterval,
 		ctx:             ctx,
 		cancel:          cancel,
-	}
-	if enableVerifyConfigurationsChanged {
-		go func() {
-			if err := beelzebubCloud.verifyConfigurationsChanged(); err != nil {
-				log.Fatalf("Error verify configurations changed: %s", err.Error())
-			}
-		}()
+		onChange:        onChange,
 	}
 	return beelzebubCloud
 }
 
-func (beelzebubCloud *beelzebubCloud) SendEvent(event tracer.Event) (bool, error) {
+// StartPolling starts the change-detection loop seeded with baselineHash, the
+// hash of the configuration the services were started with, so a change made
+// while they were starting is detected on the first poll. onPoll (optional)
+// runs after every successful fetch, after onChange when there was a change.
+// It does nothing when there is no onChange callback.
+func (beelzebubCloud *BeelzebubCloud) StartPolling(baselineHash string, onPoll func()) {
+	if beelzebubCloud.onChange == nil {
+		return
+	}
+	go func() {
+		if err := beelzebubCloud.verifyConfigurationsChanged(baselineHash, onPoll); err != nil {
+			log.Errorf("Error verify configurations changed: %s", err.Error())
+		}
+	}()
+}
+
+func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error) {
 	eventDTO, err := beelzebubCloud.mapToEventDTO(event)
 	if err != nil {
 		return false, err
@@ -112,7 +136,7 @@ func (beelzebubCloud *beelzebubCloud) SendEvent(event tracer.Event) (bool, error
 	return response.StatusCode() == 200, nil
 }
 
-func (beelzebubCloud *beelzebubCloud) GetHoneypotsConfigurations() ([]parser.BeelzebubServiceConfiguration, string, error) {
+func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.BeelzebubServiceConfiguration, string, error) {
 	if beelzebubCloud.AuthToken == "" {
 		return nil, "", errors.New("authToken is empty")
 	}
@@ -139,6 +163,7 @@ func (beelzebubCloud *beelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 
 	var servicesConfiguration = make([]parser.BeelzebubServiceConfiguration, 0)
 	var localHashBuilder strings.Builder
+	warnedNow := make(map[string]struct{})
 
 	for _, honeypotConfig := range honeypotsConfig {
 		var honeypotsConfig parser.BeelzebubServiceConfiguration
@@ -152,6 +177,25 @@ func (beelzebubCloud *beelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 		if err := honeypotsConfig.CompileTrustedProxies(); err != nil {
 			return nil, "", fmt.Errorf("unable to load service config from cloud: TrustedProxies %v", err)
 		}
+		// Validation findings are reported but do not block loading: Cloud
+		// configs were never validated before, and rejecting one would drop
+		// the whole set (startup failure or no further reloads).
+		if validation := parser.Validate([]parser.BeelzebubServiceConfiguration{honeypotsConfig}, nil); validation.TotalErrors > 0 {
+			var messages []string
+			for _, result := range validation.Results {
+				for _, issue := range result.Issues {
+					if issue.Level == parser.LevelError {
+						messages = append(messages, issue.Message)
+					}
+				}
+			}
+			key := honeypotConfig.ID + "\x00" + honeypotConfig.Config
+			warnedNow[key] = struct{}{}
+			if !beelzebubCloud.alreadyWarned(key) {
+				log.Warnf("cloud service config %s %s (id %s) has validation issues, loading it anyway: %s",
+					honeypotsConfig.Protocol, honeypotsConfig.Address, honeypotConfig.ID, strings.Join(messages, "; "))
+			}
+		}
 		servicesConfiguration = append(servicesConfiguration, honeypotsConfig)
 
 		if hashCode, err := honeypotsConfig.HashCode(); err != nil {
@@ -162,25 +206,38 @@ func (beelzebubCloud *beelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 
 	}
 
+	beelzebubCloud.warnedMu.Lock()
+	beelzebubCloud.warned = warnedNow
+	beelzebubCloud.warnedMu.Unlock()
+
 	return servicesConfiguration, localHashBuilder.String(), nil
 }
 
-var exitFunction func(code int) = os.Exit
+// alreadyWarned reports whether the last successful fetch already logged the
+// validation issues of the config identified by key.
+func (beelzebubCloud *BeelzebubCloud) alreadyWarned(key string) bool {
+	beelzebubCloud.warnedMu.Lock()
+	defer beelzebubCloud.warnedMu.Unlock()
+	_, ok := beelzebubCloud.warned[key]
+	return ok
+}
 
-func (beelzebubCloud *beelzebubCloud) Stop() {
+func (beelzebubCloud *BeelzebubCloud) Stop() {
 	beelzebubCloud.cancel()
 }
 
-func (beelzebubCloud *beelzebubCloud) checkConfigurationsChanged(lastHash string) (newHash string, changed bool, err error) {
-	_, configurationsHash, err := beelzebubCloud.GetHoneypotsConfigurations()
+// checkConfigurationsChanged fetches the configurations and reports whether
+// their hash differs from lastHash. An empty lastHash never counts as a change.
+func (beelzebubCloud *BeelzebubCloud) checkConfigurationsChanged(lastHash string) (configs []parser.BeelzebubServiceConfiguration, newHash string, changed bool, err error) {
+	configs, configurationsHash, err := beelzebubCloud.GetHoneypotsConfigurations()
 	if err != nil {
-		return "", false, err
+		return nil, "", false, err
 	}
-	return configurationsHash, lastHash != "" && lastHash != configurationsHash, nil
+	return configs, configurationsHash, lastHash != "" && lastHash != configurationsHash, nil
 }
 
-func (beelzebubCloud *beelzebubCloud) verifyConfigurationsChanged() error {
-	var lastHash = ""
+func (beelzebubCloud *BeelzebubCloud) verifyConfigurationsChanged(baselineHash string, onPoll func()) error {
+	lastHash := baselineHash
 	for {
 		select {
 		case <-beelzebubCloud.ctx.Done():
@@ -188,24 +245,52 @@ func (beelzebubCloud *beelzebubCloud) verifyConfigurationsChanged() error {
 		default:
 		}
 
-		newHash, changed, err := beelzebubCloud.checkConfigurationsChanged(lastHash)
+		// The poller is seeded with the startup hash, so any difference,
+		// even from an empty baseline, is a change.
+		configs, newHash, err := beelzebubCloud.GetHoneypotsConfigurations()
+		changed := err == nil && lastHash != newHash
 		if err != nil {
-			return err
+			log.Errorf("Error verifying configurations changed: %s", err.Error())
+			if !beelzebubCloud.waitForPollingInterval() {
+				return nil
+			}
+			continue
 		}
 		if changed {
 			log.Debug("Configurations changed.")
-			exitFunction(0)
+			if beelzebubCloud.onChange != nil {
+				if err := beelzebubCloud.onChange(configs, newHash); err != nil {
+					log.Errorf("Error applying cloud configuration: %s", err.Error())
+					if !beelzebubCloud.waitForPollingInterval() {
+						return nil
+					}
+					continue
+				}
+			}
 		}
 		lastHash = newHash
-		select {
-		case <-time.After(beelzebubCloud.PollingInterval):
-		case <-beelzebubCloud.ctx.Done():
+		if onPoll != nil {
+			onPoll()
+		}
+		if !beelzebubCloud.waitForPollingInterval() {
 			return nil
 		}
 	}
 }
 
-func (beelzebubCloud *beelzebubCloud) mapToEventDTO(event tracer.Event) (EventDTO, error) {
+func (beelzebubCloud *BeelzebubCloud) waitForPollingInterval() bool {
+	timer := time.NewTimer(beelzebubCloud.PollingInterval)
+	defer timer.Stop()
+
+	select {
+	case <-timer.C:
+		return true
+	case <-beelzebubCloud.ctx.Done():
+		return false
+	}
+}
+
+func (beelzebubCloud *BeelzebubCloud) mapToEventDTO(event tracer.Event) (EventDTO, error) {
 	eventDTO := EventDTO{
 		DateTime:        event.DateTime,
 		RemoteAddr:      event.RemoteAddr,
