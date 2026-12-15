@@ -5,4 +5,6 @@ description: Emula sesiones SSH interactivas con comandos estáticos o respuesta
 
 Define `serverVersion`, `serverName` y `passwordRegex` para dar forma al handshake y a la superficie de autenticación. Los handlers de comandos reciben la entrada sin procesar; las sesiones con LLM reciben además el historial por sesión. Define un `deadlineTimeoutSeconds` finito y usa credenciales sintéticas.
 
+Beelzebub genera una nueva clave de host RSA-2048 cada vez que se inicia un servicio SSH, incluso cuando una recarga en caliente lo reinicia tras un cambio de configuración, por lo que los clientes que guardaron la clave anterior verán un cambio de clave de host.
+
 La [receta de SSH con LLM](../../recipes/llm-ssh) muestra la configuración de OpenAI sin colocar un secreto en el YAML.

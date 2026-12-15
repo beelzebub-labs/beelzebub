@@ -127,8 +127,8 @@ func TestSSH_StopAll_returnsEarlyWhenSessionEnds(t *testing.T) {
 func TestSSH_StopAll_noSessionsImmediate(t *testing.T) {
 	s := &SSHStrategy{}
 	require.NoError(t, s.Init(stopTestConfig("127.0.0.1:0", "test"), &mockTracer{}))
-	// Serve starts in a goroutine; wait until it reaches Accept so the timing
-	// below measures StopAll only.
+	// Host-key generation happens before the first Accept; wait for it so the
+	// timing below measures StopAll only.
 	s.serversMu.RLock()
 	ready := s.serverReady["127.0.0.1:0"]
 	s.serversMu.RUnlock()

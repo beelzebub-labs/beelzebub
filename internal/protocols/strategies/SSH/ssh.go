@@ -2,8 +2,6 @@ package SSH
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
 	"errors"
 	"fmt"
 	"net"
@@ -21,7 +19,6 @@ import (
 	"github.com/gliderlabs/ssh"
 	"github.com/google/uuid"
 	log "github.com/sirupsen/logrus"
-	gossh "golang.org/x/crypto/ssh"
 	"golang.org/x/term"
 )
 
@@ -50,21 +47,6 @@ func (l *readyListener) Accept() (net.Conn, error) {
 // serveSSH is a test seam for injecting Serve failures.
 var serveSSH = (*ssh.Server).Serve
 
-// generateHostKey is a test seam for injecting key generation failures.
-var generateHostKey = newRSAHostKey
-
-// newRSAHostKey makes the same key type gliderlabs/ssh would generate in
-// Serve. Doing it in Init instead keeps a slow key generation from delaying
-// the banner of the first connection after the service reports ready.
-func newRSAHostKey() (ssh.Signer, error) {
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		return nil, err
-	}
-
-	return gossh.NewSignerFromKey(key)
-}
-
 func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
 	if sshStrategy.Sessions == nil {
 		sshStrategy.Sessions = historystore.NewHistoryStore()
@@ -85,12 +67,6 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 			return handlePassword(ctx, password, servConf, tr)
 		},
 	}
-
-	hostKey, err := generateHostKey()
-	if err != nil {
-		return fmt.Errorf("generating SSH host key: %w", err)
-	}
-	server.AddHostKey(hostKey)
 
 	ln, err := net.Listen("tcp", servConf.Address)
 	if err != nil {
