@@ -182,3 +182,34 @@ func TestListPlugins_Empty(t *testing.T) {
 	listPlugins(cmd, nil)
 	require.Empty(t, plugin.List())
 }
+
+func TestRunAndValidateRejectNegativeSpoolLimits(t *testing.T) {
+	for _, setting := range []string{"event-spool-max-bytes", "event-spool-max-records"} {
+		t.Run(setting, func(t *testing.T) {
+			tmpDir, servicesDir := t.TempDir(), t.TempDir()
+			corePath := filepath.Join(tmpDir, "core.yaml")
+			core := "core:\n  beelzebub-cloud:\n    enabled: true\n    uri: http://127.0.0.1:1\n" +
+				"    auth-token: synthetic-token\n    event-spool-dir: " + filepath.Join(tmpDir, "events") +
+				"\n    " + setting + ": -1\n"
+			if err := os.WriteFile(corePath, []byte(core), 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			want := "beelzebub-cloud " + setting + " must not be negative, got -1"
+			var validateErr error
+			output := captureOutput(t, func() { validateErr = runValidate(corePath, servicesDir) })
+			if validateErr == nil || !strings.Contains(output, want) {
+				t.Fatalf("validate: expected %q, got error %v and output:\n%s", want, validateErr, output)
+			}
+
+			oldCore, oldServices, oldMemLimit := rootConfCore, rootConfServices, runMemLimitMiB
+			t.Cleanup(func() { rootConfCore, rootConfServices, runMemLimitMiB = oldCore, oldServices, oldMemLimit })
+			rootConfCore = corePath
+			rootConfServices = servicesDir
+			runMemLimitMiB = -1
+			if err := runBeelzebub(runCmd, nil); err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("run: expected %q, got %v", want, err)
+			}
+		})
+	}
+}

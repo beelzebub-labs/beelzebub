@@ -385,6 +385,22 @@ func ValidateCore(config *BeelzebubCoreConfigurations, filename string) Validate
 				Filename: filename,
 			})
 		}
+		// Zero selects the default.
+		for _, limit := range []struct {
+			name  string
+			value int64
+		}{
+			{"event-spool-max-bytes", config.Core.BeelzebubCloud.EventSpoolMaxBytes},
+			{"event-spool-max-records", config.Core.BeelzebubCloud.EventSpoolMaxRecords},
+		} {
+			if limit.value < 0 {
+				issues = append(issues, ValidationIssue{
+					Level:    LevelError,
+					Message:  fmt.Sprintf("beelzebub-cloud %s must not be negative, got %d", limit.name, limit.value),
+					Filename: filename,
+				})
+			}
+		}
 	}
 
 	if config.Core.MCPDeploy.Enabled && config.Core.MCPDeploy.AuthToken == "" {
