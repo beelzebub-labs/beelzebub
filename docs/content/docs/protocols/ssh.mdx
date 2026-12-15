@@ -5,4 +5,6 @@ description: Emulate interactive SSH sessions with static commands or stateful L
 
 Set `serverVersion`, `serverName`, and `passwordRegex` to shape the handshake and authentication surface. Command handlers receive the raw input; LLM sessions also receive per-session history. Set a finite `deadlineTimeoutSeconds` and use synthetic credentials.
 
+Beelzebub generates a new RSA-2048 host key each time an SSH service starts, including when a hot reload restarts it after a configuration change, so clients that saved the previous key will see a host key change.
+
 The [LLM SSH recipe](../../recipes/llm-ssh) demonstrates OpenAI configuration without putting a secret in YAML.

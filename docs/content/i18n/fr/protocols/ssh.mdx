@@ -5,4 +5,6 @@ description: Émulez des sessions SSH interactives avec des commandes statiques 
 
 Définissez `serverVersion`, `serverName` et `passwordRegex` pour façonner le handshake et la surface d'authentification. Les handlers de commande reçoivent l'entrée brute ; les sessions LLM reçoivent en outre l'historique de la session. Définissez un `deadlineTimeoutSeconds` fini et utilisez des identifiants synthétiques.
 
+Beelzebub génère une nouvelle clé d'hôte RSA-2048 à chaque démarrage d'un service SSH, y compris lorsqu'un hot-reload le redémarre après une modification de la configuration ; les clients qui ont enregistré la clé précédente verront donc un changement de clé d'hôte.
+
 La [recette SSH avec LLM](../../recipes/llm-ssh) illustre la configuration d'OpenAI sans placer de secret dans le YAML.
