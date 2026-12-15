@@ -161,6 +161,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 					Command:       sess.RawCommand(),
 					CommandOutput: commandOutput,
 					Handler:       command.Name,
+					Severity:      command.Severity,
 				})
 				return
 			}
@@ -236,6 +237,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 					Protocol:      tracer.SSH.String(),
 					Description:   servConf.Description,
 					Handler:       command.Name,
+					Severity:      command.Severity,
 				})
 				break
 			}

@@ -329,6 +329,7 @@ func traceRequest(request *http.Request, tr tracer.Tracer, command parser.Comman
 		ID:              uuid.New().String(),
 		Description:     HoneypotDescription,
 		Handler:         command.Name,
+		Severity:        command.Severity,
 	}
 	if request.TLS != nil {
 		event.Msg = "HTTPS New Request"

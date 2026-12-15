@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -650,6 +651,7 @@ func TestMapToEventDTO(t *testing.T) {
 		SourceIp:        "1.1.1.1",
 		SourcePort:      "12345",
 		TLSServerName:   "beelzebub-honeypot.com",
+		Severity:        "high",
 		Metadata:        map[string]string{"credential": "captured"},
 	}
 	beelzebubCloud := InitBeelzebubCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
@@ -680,8 +682,25 @@ func TestMapToEventDTO(t *testing.T) {
 		SourceIp:        "1.1.1.1",
 		SourcePort:      "12345",
 		TLSServerName:   "beelzebub-honeypot.com",
+		Severity:        "high",
 		Metadata:        map[string]string{"credential": "captured"},
 	}, eventDTO)
+}
+
+func TestEventDTOSeverityJSON(t *testing.T) {
+	beelzebubCloud := InitBeelzebubCloud("localhost:8081", "sdjdnklfjndslkjanfk", nil, 0, nil)
+
+	unclassified, err := beelzebubCloud.mapToEventDTO(tracer.Event{Protocol: "HTTP"})
+	require.NoError(t, err)
+	body, err := json.Marshal(unclassified)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), `"Severity"`, "events without severity keep their previous shape")
+
+	classified, err := beelzebubCloud.mapToEventDTO(tracer.Event{Protocol: "HTTP", Severity: parser.SeverityHigh})
+	require.NoError(t, err)
+	body, err = json.Marshal(classified)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"Severity":"high"`)
 }
 
 func TestInitBeelzebubCloud_WithCustomClientAndInterval(t *testing.T) {

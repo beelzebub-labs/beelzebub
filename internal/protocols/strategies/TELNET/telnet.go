@@ -383,6 +383,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.BeelzebubServiceConfi
 					User:          username,
 					Description:   servConf.Description,
 					Handler:       handlerName,
+					Severity:      command.Severity,
 				})
 
 				break
