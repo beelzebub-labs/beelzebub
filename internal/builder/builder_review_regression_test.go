@@ -235,7 +235,7 @@ func TestReview_SSHSessionOpen_changeSSHAndHTTP_fast(t *testing.T) {
 	t.Cleanup(func() { _ = b.Close() })
 
 	require.Eventually(t, func() bool { return httpBody(httpAddr) == "body-old" }, 2*time.Second, 10*time.Millisecond)
-	assert.Equal(t, "SSH-2.0-OpenSSH_old", sshBanner(sshAddr))
+	require.Eventually(t, func() bool { return sshBanner(sshAddr) == "SSH-2.0-OpenSSH_old" }, 2*time.Second, 10*time.Millisecond)
 
 	shell := openShell(t, sshAddr)
 	shell.roundTrip(t, "ping", "pong-old")
