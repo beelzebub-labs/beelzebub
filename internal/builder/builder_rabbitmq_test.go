@@ -91,7 +91,7 @@ func TestBuildRabbitMQ_SuccessWithQueueDeclare(t *testing.T) {
 	err := b.buildRabbitMQ(uri)
 	require.NoError(t, err)
 
-	q, err := b.rabbitMQChannel.QueueInspect(RabbitmqQueueName)
+	q, err := b.rabbitMQChannel.(*amqp091.Channel).QueueInspect(RabbitmqQueueName)
 	require.NoError(t, err)
 	assert.Equal(t, RabbitmqQueueName, q.Name)
 
@@ -170,7 +170,7 @@ func TestBuilderClose_ChannelCloseError(t *testing.T) {
 	origCloseCh := amqpCloseChannel
 	defer func() { amqpCloseChannel = origCloseCh }()
 
-	amqpCloseChannel = func(ch *amqp091.Channel) error {
+	amqpCloseChannel = func(ch eventChannel) error {
 		return errors.New("channel close simulated error")
 	}
 

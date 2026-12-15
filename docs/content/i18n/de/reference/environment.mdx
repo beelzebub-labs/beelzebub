@@ -19,6 +19,9 @@ Nicht leere Umgebungswerte der Runtime überschreiben das Core-YAML. Boolesche W
 | `BEELZEBUB_CLOUD_ENABLED` | Boolean | Optionales Cloud-Reporting aktivieren |
 | `BEELZEBUB_CLOUD_URI` | String | Cloud-Endpunkt |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | Secret-String | Cloud-Zugangsdaten |
+| `BEELZEBUB_EVENT_SPOOL_DIR` | String | Optionales Verzeichnis für den persistenten Spool der Cloud-Events; leer deaktiviert die dauerhafte Zustellung |
+| `BEELZEBUB_EVENT_SPOOL_MAX_BYTES` | positive Ganzzahl | Speicherbudget des Spools; Standard `1073741824` Bytes, einschließlich Quarantäne |
+| `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` | positive Ganzzahl | Datensatzbudget des Spools; Standard `100000`, einschließlich Quarantäne |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON-Array | Das Laden aus dem Dienstverzeichnis durch Inline-Dienstobjekte ersetzen |
 | `OPEN_AI_SECRET_KEY` | Secret-String | OpenAI-Zugangsdaten, die die LLM-Integration verwendet |
 | `BEELZEBUB_GITHUB_TOKEN` | Secret-String | Zugangsdaten für private GitHub-Repositorys, verwendet von den Plugin-Befehlen und dem Installer |

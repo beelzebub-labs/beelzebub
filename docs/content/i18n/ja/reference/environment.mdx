@@ -19,6 +19,9 @@ description: YAML を編集せずに、コア設定を上書きし、デプロ�
 | `BEELZEBUB_CLOUD_ENABLED` | 真偽値 | オプションの Cloud レポートを有効にする |
 | `BEELZEBUB_CLOUD_URI` | 文字列 | Cloud のエンドポイント |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | シークレット文字列 | Cloud の認証情報 |
+| `BEELZEBUB_EVENT_SPOOL_DIR` | 文字列 | オプトインする、Cloud イベント用の永続スプールのディレクトリ。空にすると永続的な配信を無効にする |
+| `BEELZEBUB_EVENT_SPOOL_MAX_BYTES` | 正の整数 | スプールの容量予算。デフォルトは隔離分を含めて `1073741824` バイト |
+| `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` | 正の整数 | スプールのレコード数予算。デフォルトは隔離分を含めて `100000` |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON 配列 | サービスディレクトリからの読み込みを、インラインのサービスオブジェクトで置き換える |
 | `OPEN_AI_SECRET_KEY` | シークレット文字列 | LLM 連携で使用される OpenAI の認証情報 |
 | `BEELZEBUB_GITHUB_TOKEN` | シークレット文字列 | プラグインコマンドとインストーラーで使用する、プライベートな GitHub リポジトリの認証情報 |

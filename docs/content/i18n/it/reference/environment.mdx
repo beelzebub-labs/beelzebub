@@ -19,6 +19,9 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 | `BEELZEBUB_CLOUD_ENABLED` | booleano | Abilita il reporting Cloud opzionale |
 | `BEELZEBUB_CLOUD_URI` | stringa | Endpoint Cloud |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | stringa segreta | Credenziale Cloud |
+| `BEELZEBUB_EVENT_SPOOL_DIR` | stringa | Directory opzionale dello spool persistente degli eventi Cloud; vuota disattiva la consegna durevole |
+| `BEELZEBUB_EVENT_SPOOL_MAX_BYTES` | intero positivo | Budget di spazio dello spool; default `1073741824` byte, quarantena inclusa |
+| `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` | intero positivo | Budget di record dello spool; default `100000`, quarantena inclusa |
 | `BEELZEBUB_SERVICES_CONFIG` | array JSON | Sostituisce il caricamento dalla directory dei servizi con oggetti di servizio inline |
 | `OPEN_AI_SECRET_KEY` | stringa segreta | Credenziale OpenAI usata dall'integrazione LLM |
 | `BEELZEBUB_GITHUB_TOKEN` | stringa segreta | Credenziale per repository GitHub privati, usata dai comandi dei plugin e dall'installer |

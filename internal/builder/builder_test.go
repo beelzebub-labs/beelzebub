@@ -101,7 +101,7 @@ func TestBuilderClose_RabbitMQCleanupCanRetry(t *testing.T) {
 
 	channelCalls := 0
 	connectionCalls := 0
-	amqpCloseChannel = func(*amqp.Channel) error {
+	amqpCloseChannel = func(eventChannel) error {
 		channelCalls++
 		if channelCalls == 1 {
 			return fmt.Errorf("channel cleanup failure")
@@ -127,7 +127,7 @@ func TestBuilderClose_RabbitMQCleanupCanRetry(t *testing.T) {
 	assert.NotNil(t, b.rabbitMQChannel)
 	assert.NotNil(t, b.rabbitMQConnection)
 
-	amqpCloseChannel = func(*amqp.Channel) error {
+	amqpCloseChannel = func(eventChannel) error {
 		channelCalls++
 		return nil
 	}
@@ -249,6 +249,7 @@ func TestBuilderRun_PrometheusEnabled(t *testing.T) {
 	body, err := io.ReadAll(response.Body)
 	require.NoError(t, err)
 	assert.Contains(t, string(body), "go_goroutines")
+	assert.Contains(t, string(body), "beelzebub_capture_failures_total")
 
 	require.NoError(t, b.Close())
 	require.Nil(t, b.prometheusServer)

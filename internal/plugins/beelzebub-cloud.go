@@ -19,6 +19,7 @@ import (
 type OnConfigChanged func(newConfigs []parser.BeelzebubServiceConfiguration, hash string) error
 
 type EventDTO struct {
+	EventKey        string `json:",omitempty"`
 	DateTime        string
 	RemoteAddr      string
 	Protocol        string
@@ -52,6 +53,8 @@ type BeelzebubCloud struct {
 	AuthToken       string
 	client          *resty.Client
 	PollingInterval time.Duration
+	eventTimeout    time.Duration
+	configTimeout   time.Duration
 	ctx             context.Context
 	cancel          context.CancelFunc
 	onChange        OnConfigChanged
@@ -69,6 +72,11 @@ type HoneypotConfigResponseDTO struct {
 	LastUpdatedOn string `json:"lastUpdatedOn"`
 }
 
+const (
+	eventRequestTimeout  = 10 * time.Second
+	configRequestTimeout = 30 * time.Second
+)
+
 func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, pollingInterval time.Duration, client *resty.Client) *BeelzebubCloud {
 	ctx, cancel := context.WithCancel(context.Background())
 	if pollingInterval <= 0 {
@@ -82,6 +90,8 @@ func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, polling
 		AuthToken:       authToken,
 		client:          client,
 		PollingInterval: pollingInterval,
+		eventTimeout:    eventRequestTimeout,
+		configTimeout:   configRequestTimeout,
 		ctx:             ctx,
 		cancel:          cancel,
 		onChange:        onChange,
@@ -120,14 +130,16 @@ func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error
 		return false, errors.New("authToken is empty")
 	}
 
+	ctx, cancel := context.WithTimeout(beelzebubCloud.ctx, beelzebubCloud.eventTimeout)
+	defer cancel()
+
 	response, err := beelzebubCloud.client.R().
+		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
 		SetBody(requestJson).
 		SetHeader("Authorization", beelzebubCloud.AuthToken).
 		SetResult(&tracer.Event{}).
 		Post(fmt.Sprintf("%s/events", beelzebubCloud.URI))
-
-	log.Debug(response)
 
 	if err != nil {
 		return false, err
@@ -141,7 +153,11 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 		return nil, "", errors.New("authToken is empty")
 	}
 
+	ctx, cancel := context.WithTimeout(beelzebubCloud.ctx, beelzebubCloud.configTimeout)
+	defer cancel()
+
 	response, err := beelzebubCloud.client.R().
+		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Authorization", beelzebubCloud.AuthToken).
 		SetResult([]HoneypotConfigResponseDTO{}).
@@ -224,6 +240,7 @@ func (beelzebubCloud *BeelzebubCloud) alreadyWarned(key string) bool {
 
 func (beelzebubCloud *BeelzebubCloud) Stop() {
 	beelzebubCloud.cancel()
+	beelzebubCloud.client.GetClient().CloseIdleConnections()
 }
 
 // checkConfigurationsChanged fetches the configurations and reports whether
@@ -292,6 +309,7 @@ func (beelzebubCloud *BeelzebubCloud) waitForPollingInterval() bool {
 
 func (beelzebubCloud *BeelzebubCloud) mapToEventDTO(event tracer.Event) (EventDTO, error) {
 	eventDTO := EventDTO{
+		EventKey:        event.EventKey,
 		DateTime:        event.DateTime,
 		RemoteAddr:      event.RemoteAddr,
 		Protocol:        event.Protocol,

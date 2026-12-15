@@ -13,3 +13,19 @@ docker compose down
 ```
 
 访问私有插件时，请使用构建参数或环境变量。投入生产之前，请检查端口发布、重启策略、卷和主机网络配置。容器的入口点是 `main run`。
+
+## 持久化的 Cloud 事件 [#durable-cloud-events]
+
+Cloud 上报可以选择将待发送的事件保留在磁盘上。基础的 Compose 部署保持原有默认值。要启用该功能，请创建外部卷，并在之后的每次 Compose 操作中加入事件的 override 文件：
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+该 override 会设置 `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events`，并挂载外部卷 `beelzebub-event-spool`。如果使用其他卷名，请一致地设置 `BEELZEBUB_EVENT_SPOOL_VOLUME`，并先创建该卷。现有的 Cloud URI、令牌和启用设置仍然是必需的。只应在支持持久化事件的镜像上启用此选项。
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES` 和 `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` 的默认值为 1 GiB 和 100000 条记录。spool 包含待发送、临时和已隔离的记录，请为文件系统预留额外空间。如果覆盖了容器用户，请在开始捕获前确保该用户拥有该卷或可以写入该卷。
+
+外部卷在替换容器和 Compose 拆除（包括 `down --volumes`）之后仍会保留。替换传感器时请保留它，并且不要对仍有待发送事件的 spool 使用 `docker volume rm`。重新创建时，请复用此 override 以及相同的卷、端点和令牌。请按照你的保留策略备份敏感记录。关于接收、重试、背压和重复投递的限制，请参阅[持久化事件投递](/operations/event-delivery)。

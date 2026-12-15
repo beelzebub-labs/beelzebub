@@ -39,6 +39,11 @@ func (pm *ProtocolManager) SetProtocolStrategy(strategy ServiceStrategy) {
 	pm.strategies = append(pm.strategies, strategy)
 }
 
+// SetTracer selects a capture boundary before any services are initialized.
+func (pm *ProtocolManager) SetTracer(capture tracer.Tracer) {
+	pm.tracer = capture
+}
+
 func (pm *ProtocolManager) InitService(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, strategy ServiceStrategy) error {
 	return strategy.Init(beelzebubServiceConfiguration, pm.tracer)
 }

@@ -13,3 +13,19 @@ docker compose down
 ```
 
 Verwenden Sie Build-Argumente oder die Umgebung für den Zugriff auf private Plugins. Prüfen Sie Port-Veröffentlichung, Restart-Policy, Volumes und Host-Networking vor dem Produktiveinsatz. Der Entrypoint des Containers ist `main run`.
+
+## Dauerhafte Cloud-Events [#durable-cloud-events]
+
+Das Cloud-Reporting kann ausstehende Events optional auf der Festplatte aufbewahren. Die Basis-Compose-Bereitstellung behält ihre bisherigen Standardwerte. Zum Aktivieren legen Sie das externe Volume an und geben Sie bei allen folgenden Compose-Befehlen das Event-Override mit an:
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+Das Override setzt `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events` und bindet das externe Volume `beelzebub-event-spool` ein. Wenn Sie einen anderen Volume-Namen verwenden, setzen Sie `BEELZEBUB_EVENT_SPOOL_VOLUME` überall gleich und legen Sie dieses Volume zuerst an. Die bestehenden Cloud-Einstellungen für URI, Token und Aktivierung sind weiterhin erforderlich. Aktivieren Sie diese Option nur mit einem Image, das dauerhafte Events unterstützt.
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES` und `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` stehen standardmäßig auf 1 GiB und 100000 Datensätze. Der Spool umfasst ausstehende, temporäre und in Quarantäne verschobene Datensätze; sehen Sie zusätzlichen Platz im Dateisystem vor. Wenn Sie den Container-Benutzer überschreiben, stellen Sie sicher, dass dieser Benutzer das Volume besitzt oder beschreiben kann, bevor die Erfassung beginnt.
+
+Das externe Volume übersteht das Ersetzen des Containers und das Abbauen mit Compose, auch `down --volumes`. Behalten Sie es beim Ersetzen des Sensors und verwenden Sie `docker volume rm` nie auf einem Spool mit ausstehenden Events. Verwenden Sie beim Neuerstellen dieses Override sowie dasselbe Volume, denselben Endpunkt und dasselbe Token. Sichern Sie sensible Datensätze gemäß Ihrer Aufbewahrungsrichtlinie. Unter [dauerhafte Event-Zustellung](/operations/event-delivery) finden Sie Annahme, Wiederholungen, Backpressure und die Grenzen bei doppelter Zustellung.

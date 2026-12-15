@@ -30,23 +30,38 @@ const RabbitmqQueueName = "event"
 
 var (
 	amqpDial            = amqp.Dial
-	amqpCloseChannel    = func(ch *amqp.Channel) error { return ch.Close() }
+	amqpCloseChannel    = func(ch eventChannel) error { return ch.Close() }
 	amqpCloseConnection = func(conn *amqp.Connection) error { return conn.Close() }
 )
+
+// eventChannel is the AMQP surface used for delivery; the real channel and
+// test publishers share the same routing and resource-lifetime contract.
+type eventChannel interface {
+	QueueDeclare(string, bool, bool, bool, bool, amqp.Table) (amqp.Queue, error)
+	PublishWithContext(context.Context, string, string, bool, bool, amqp.Publishing) error
+	Close() error
+}
+
+type cloudEventSender interface {
+	SendEvent(tracer.Event) (bool, error)
+	Stop()
+}
 
 type Builder struct {
 	beelzebubServicesConfiguration []parser.BeelzebubServiceConfiguration
 	beelzebubCoreConfigurations    *parser.BeelzebubCoreConfigurations
 	traceStrategy                  tracer.Strategy
-	rabbitMQChannel                *amqp.Channel
+	rabbitMQChannel                eventChannel
 	rabbitMQConnection             *amqp.Connection
 	logsFile                       *os.File
 	startedServices                []plugin.ServicePlugin
 	servicesCancel                 context.CancelFunc
+	durableEvents                  *plugins.DurableEvents
 
 	serviceGroup     *protocols.ServiceGroup
 	prometheusServer *http.Server
 	beelzebubCloud   *plugins.BeelzebubCloud
+	cloudSender      cloudEventSender
 
 	reloadMu sync.Mutex
 	closing  atomic.Bool
@@ -133,6 +148,15 @@ func (b *Builder) Close() error {
 		cancel()
 	}
 
+	// Close the spool once the protocol servers have drained, so events
+	// from their last sessions are still captured.
+	if b.durableEvents != nil {
+		b.durableEvents.Close()
+	}
+	if b.cloudSender != nil {
+		b.cloudSender.Stop()
+	}
+
 	if b.beelzebubCloud != nil {
 		b.beelzebubCloud.Stop()
 	}
@@ -174,11 +198,27 @@ func (b *Builder) Close() error {
 	return nil
 }
 
-func (b *Builder) Run() error {
+func (b *Builder) Run() (runErr error) {
 	deployConf := b.beelzebubCoreConfigurations.Core.MCPDeploy
 	if deployConf.Enabled && deployConf.AuthToken == "" {
 		return errors.New("core.mcp-deploy.enabled requires a non-empty core.mcp-deploy.auth-token")
 	}
+
+	if err := b.startDurableEvents(); err != nil {
+		return err
+	}
+
+	defer func() {
+		if runErr != nil && b.durableEvents != nil {
+			b.durableEvents.Close()
+		}
+		if runErr != nil && b.beelzebubCloud != nil {
+			b.beelzebubCloud.Stop()
+		}
+		if runErr != nil && b.prometheusServer != nil {
+			_ = b.prometheusServer.Close()
+		}
+	}()
 
 	if err := b.startPrometheus(); err != nil {
 		return err
@@ -205,6 +245,10 @@ func (b *Builder) Run() error {
 		if mcpStrategy, ok := b.serviceGroup.StrategyForProtocol("mcp").(*MCP.MCPStrategy); ok {
 			mcpStrategy.EnableDeploy(b.DeployService, deployConf.AuthToken)
 		}
+	}
+
+	if b.durableEvents != nil {
+		b.serviceGroup.SetTracer(tracer.NewDurableTracer(b.enqueueEvent))
 	}
 
 	var cloud *plugins.BeelzebubCloud
@@ -398,6 +442,36 @@ func (b *Builder) startPrometheus() error {
 	return nil
 }
 
+// enqueueEvent spools the event and logs it locally once accepted.
+func (b *Builder) enqueueEvent(ctx context.Context, event tracer.Event) error {
+	if err := b.durableEvents.Enqueue(ctx, event); err != nil {
+		return err
+	}
+
+	log.WithFields(log.Fields{
+		"status": event.Status,
+		"event":  event,
+	}).Info("New Event")
+	return nil
+}
+
+func (b *Builder) startDurableEvents() error {
+	conf := b.beelzebubCoreConfigurations.Core.BeelzebubCloud
+	if !conf.Enabled || conf.EventSpoolDir == "" {
+		return nil
+	}
+
+	delivery, err := plugins.NewDurableEvents(conf.URI, conf.AuthToken, conf.EventSpoolDir, conf.EventSpoolMaxBytes, conf.EventSpoolMaxRecords)
+
+	if err != nil {
+		return fmt.Errorf("opening durable event spool: %w", err)
+	}
+
+	b.durableEvents = delivery
+	delivery.Start()
+	return nil
+}
+
 // build returns a degraded Builder for the initial startup phase.
 // Only the configuration and tracing fields survive; the caller should
 // use the original Builder (not the build copy) for Reload / Close.
@@ -407,6 +481,7 @@ func (b *Builder) build() *Builder {
 		traceStrategy:                  b.traceStrategy,
 		beelzebubCoreConfigurations:    b.beelzebubCoreConfigurations,
 		prometheusServer:               b.prometheusServer,
+		cloudSender:                    b.cloudSender,
 	}
 }
 

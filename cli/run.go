@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"strings"
 	"syscall"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/builder"
@@ -96,5 +97,19 @@ func validateRuntimeConfiguration(core *parser.BeelzebubCoreConfigurations, serv
 	if serviceResult.TotalErrors == 0 && coreResult.TotalErrors == 0 {
 		return nil
 	}
-	return fmt.Errorf("runtime configuration validation failed: %d service error(s), %d core error(s)", serviceResult.TotalErrors, coreResult.TotalErrors)
+	message := fmt.Sprintf("runtime configuration validation failed: %d service error(s), %d core error(s)", serviceResult.TotalErrors, coreResult.TotalErrors)
+	var coreErrors []string
+	for _, result := range coreResult.Results {
+		for _, issue := range result.Issues {
+			if issue.Level == parser.LevelError {
+				coreErrors = append(coreErrors, issue.Message)
+			}
+		}
+	}
+
+	if len(coreErrors) > 0 {
+		message += ": " + strings.Join(coreErrors, "; ")
+	}
+
+	return errors.New(message)
 }

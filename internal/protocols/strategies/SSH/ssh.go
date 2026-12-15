@@ -48,25 +48,7 @@ func (l *readyListener) Accept() (net.Conn, error) {
 var serveSSH = (*ssh.Server).Serve
 
 func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
-	if sshStrategy.Sessions == nil {
-		sshStrategy.Sessions = historystore.NewHistoryStore()
-	}
-	sshStrategy.cleanerOnce.Do(func() {
-		go sshStrategy.Sessions.HistoryCleaner()
-	})
-
-	server := &ssh.Server{
-		Addr:        servConf.Address,
-		MaxTimeout:  time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
-		IdleTimeout: time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
-		Version:     servConf.ServerVersion,
-		Handler: func(sess ssh.Session) {
-			handleSession(sess, servConf, tr, sshStrategy.Sessions)
-		},
-		PasswordHandler: func(ctx ssh.Context, password string) bool {
-			return handlePassword(ctx, password, servConf, tr)
-		},
-	}
+	server := sshStrategy.newServer(servConf, tr)
 
 	ln, err := net.Listen("tcp", servConf.Address)
 	if err != nil {
@@ -108,6 +90,7 @@ func (sshStrategy *SSHStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 }
 
 func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer, sessions *historystore.HistoryStore) {
+	tr = tracer.WithContext(sess.Context(), tr)
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
@@ -242,7 +225,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 		}
 	}
 
-	tr.TraceEvent(tracer.Event{
+	tracer.TraceFinalEvent(sess.Context(), tr, tracer.Event{
 		Msg:      "End SSH Session",
 		Status:   tracer.End.String(),
 		ID:       uuidSession.String(),
@@ -250,7 +233,40 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 	})
 }
 
+// newServer builds the service's SSH server with its handlers, without a
+// listener.
+func (sshStrategy *SSHStrategy) newServer(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) *ssh.Server {
+	if sshStrategy.Sessions == nil {
+		sshStrategy.Sessions = historystore.NewHistoryStore()
+	}
+	sshStrategy.cleanerOnce.Do(func() {
+		go sshStrategy.Sessions.HistoryCleaner()
+	})
+
+	return &ssh.Server{
+		Addr:        servConf.Address,
+		MaxTimeout:  time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
+		IdleTimeout: time.Duration(servConf.DeadlineTimeoutSeconds) * time.Second,
+		Version:     servConf.ServerVersion,
+		Handler: func(sess ssh.Session) {
+			handleSession(sess, servConf, tr, sshStrategy.Sessions)
+		},
+		PasswordHandler: func(ctx ssh.Context, password string) bool {
+			return handlePassword(ctx, password, servConf, tr)
+		},
+	}
+}
+
 func handlePassword(ctx ssh.Context, password string, servConf parser.BeelzebubServiceConfiguration, tr tracer.Tracer) bool {
+	// The SSH library enforces socket deadlines, but its authentication
+	// context has no deadline while this callback is blocked in capture.
+	captureCtx := context.Context(ctx)
+	if servConf.DeadlineTimeoutSeconds > 0 {
+		var cancel context.CancelFunc
+		captureCtx, cancel = context.WithTimeout(ctx, time.Duration(servConf.DeadlineTimeoutSeconds)*time.Second)
+		defer cancel()
+	}
+	tr = tracer.WithContext(captureCtx, tr)
 	host, port, _ := net.SplitHostPort(ctx.RemoteAddr().String())
 
 	tr.TraceEvent(tracer.Event{

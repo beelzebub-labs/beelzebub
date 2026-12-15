@@ -13,3 +13,19 @@ docker compose down
 ```
 
 Use build arguments ou o ambiente para o acesso a plugins privados. Revise a publicação de portas, a política de restart, os volumes e o host networking antes do uso em produção. O entrypoint do container é `main run`.
+
+## Eventos duráveis do Cloud [#durable-cloud-events]
+
+O envio de relatórios ao Cloud pode, opcionalmente, manter em disco os eventos pendentes. A implantação base do Compose mantém os padrões existentes. Para ativar, crie o volume externo e inclua o override de eventos nas operações seguintes do Compose:
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+O override define `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events` e monta o volume externo `beelzebub-event-spool`. Se usar outro nome de volume, defina `BEELZEBUB_EVENT_SPOOL_VOLUME` de forma consistente e crie esse volume antes. As configurações existentes de URI, token e ativação do Cloud continuam necessárias. Ative esta opção somente com uma imagem que suporte eventos duráveis.
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES` e `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` têm como padrão 1 GiB e 100000 registros. O spool inclui registros pendentes, temporários e em quarentena; reserve espaço adicional no sistema de arquivos. Se substituir o usuário do contêiner, garanta que esse usuário seja dono do volume ou possa gravar nele antes de iniciar a captura.
+
+O volume externo sobrevive à substituição do contêiner e à desmontagem do Compose, incluindo `down --volumes`. Mantenha-o ao substituir o sensor e nunca use `docker volume rm` em um spool com eventos pendentes. Ao recriar, reutilize este override e o mesmo volume, endpoint e token. Faça backup dos registros sensíveis de acordo com sua política de retenção. Veja [entrega durável de eventos](/operations/event-delivery) para aceitação, novas tentativas, backpressure e os limites da entrega duplicada.

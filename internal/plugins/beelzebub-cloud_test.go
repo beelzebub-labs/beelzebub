@@ -1,10 +1,13 @@
 package plugins
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -703,4 +706,112 @@ func TestInitBeelzebubCloud_NilOnChange(t *testing.T) {
 	assert.NotNil(t, bc.client)
 	assert.Equal(t, "http://localhost:9999", bc.URI)
 	assert.Equal(t, "test-token", bc.AuthToken)
+}
+
+func TestCloudStopCancelsActiveEventRequest(t *testing.T) {
+	entered, canceled := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.Copy(io.Discard, r.Body)
+		close(entered)
+		<-r.Context().Done()
+		close(canceled)
+	}))
+
+	defer server.Close()
+	cloud := InitBeelzebubCloud(server.URL, "synthetic-token", nil, 0, nil)
+	defer cloud.Stop()
+	done := make(chan error, 1)
+	go func() { _, err := cloud.SendEvent(tracer.Event{Protocol: "HTTP"}); done <- err }()
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("event request did not start")
+	}
+
+	cloud.Stop()
+	select {
+	case err := <-done:
+		require.Error(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("shutdown did not cancel event HTTP request")
+	}
+
+	select {
+	case <-canceled:
+	case <-time.After(time.Second):
+		t.Fatal("server did not observe request cancellation")
+	}
+}
+
+func TestCloudRequestDeadlines(t *testing.T) {
+	fetchConfig := func(c *BeelzebubCloud) error {
+		_, _, err := c.GetHoneypotsConfigurations()
+		return err
+	}
+	postEvent := func(c *BeelzebubCloud) error {
+		_, err := c.SendEvent(tracer.Event{Protocol: "HTTP"})
+		return err
+	}
+
+	for _, tc := range []struct {
+		name          string
+		answerAfter   time.Duration // 0: the stub never answers
+		configTimeout time.Duration
+		request       func(*BeelzebubCloud) error
+		wantErr       bool
+	}{
+		{
+			name:          "config answered after the event deadline starts the sensor",
+			answerAfter:   100 * time.Millisecond,
+			configTimeout: time.Second,
+			request:       fetchConfig,
+		},
+		{
+			name:          "config not answered fails at the config deadline",
+			configTimeout: 200 * time.Millisecond,
+			request:       fetchConfig,
+			wantErr:       true,
+		},
+		{
+			name:          "event post not answered fails at the event deadline",
+			configTimeout: time.Second,
+			request:       postEvent,
+			wantErr:       true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				// Read the body so the server notices the client leaving.
+				_, _ = io.Copy(io.Discard, r.Body)
+				var answer <-chan time.Time
+				if tc.answerAfter > 0 {
+					answer = time.After(tc.answerAfter)
+				}
+
+				select {
+				case <-answer:
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, "[]")
+				case <-r.Context().Done():
+				}
+			}))
+			t.Cleanup(server.Close)
+
+			cloud := InitBeelzebubCloud(server.URL, "synthetic-token", nil, 0, nil)
+			t.Cleanup(cloud.Stop)
+			cloud.eventTimeout = 50 * time.Millisecond
+			cloud.configTimeout = tc.configTimeout
+
+			start := time.Now()
+			err := tc.request(cloud)
+			if !tc.wantErr {
+				require.NoError(t, err)
+				return
+			}
+
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+			// Well before the 10 s and 30 s defaults.
+			require.Less(t, time.Since(start), 5*time.Second, "the request ignored its deadline field")
+		})
+	}
 }

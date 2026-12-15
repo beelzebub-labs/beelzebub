@@ -15,7 +15,6 @@ LDFLAGS    := -X github.com/beelzebub-labs/beelzebub/v3/cli.Version=$(VERSION) \
 build:
 	go build -ldflags "$(LDFLAGS)" -o beelzebub .
 
-
 .PHONY: start
 start:
 	@command -v go  >/dev/null 2>&1 || { echo "Error: Go is not installed — get it from https://go.dev/dl, then re-run 'make start'."; exit 1; }

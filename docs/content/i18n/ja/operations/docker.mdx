@@ -13,3 +13,19 @@ docker compose down
 ```
 
 プライベートなプラグインへのアクセスには、ビルド引数または環境変数を使用します。本番環境で使用する前に、ポートの公開、再起動ポリシー、ボリューム、ホストネットワークを確認してください。コンテナのエントリーポイントは `main run` です。
+
+## 永続的な Cloud イベント [#durable-cloud-events]
+
+Cloud レポートでは、送信待ちのイベントをオプションでディスクに保持できます。基本の Compose デプロイは既存のデフォルトのままです。有効にするには、外部ボリュームを作成し、以降の Compose 操作にイベント用のオーバーライドを含めます。
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+このオーバーライドは `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events` を設定し、外部ボリューム `beelzebub-event-spool` をマウントします。別のボリューム名を使う場合は `BEELZEBUB_EVENT_SPOOL_VOLUME` を一貫して設定し、そのボリュームを先に作成してください。既存の Cloud の URI、トークン、有効化の設定は引き続き必要です。このオプションは、永続的なイベントに対応したイメージでのみ有効にしてください。
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES` と `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` のデフォルトは 1 GiB と 100000 レコードです。スプールには送信待ち、一時、隔離済みのレコードが含まれるため、ファイルシステムに余裕を持たせてください。コンテナのユーザーを上書きする場合は、キャプチャを開始する前に、そのユーザーがボリュームを所有しているか書き込めることを確認してください。
+
+外部ボリュームは、コンテナの置き換えや `down --volumes` を含む Compose の停止後も残ります。センサーを置き換えるときは保持し、送信待ちのイベントがあるスプールに `docker volume rm` を使わないでください。再作成するときは、このオーバーライドと同じボリューム、エンドポイント、トークンを再利用します。機密性の高いレコードは保持ポリシーに従ってバックアップしてください。受け付け、再試行、バックプレッシャー、重複配信の制約については[永続的なイベント配信](/operations/event-delivery)を参照してください。

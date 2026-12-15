@@ -19,6 +19,9 @@ description: 无需编辑 YAML 即可覆盖核心设置并提供部署密钥。
 | `BEELZEBUB_CLOUD_ENABLED` | 布尔值 | 启用可选的 Cloud 上报 |
 | `BEELZEBUB_CLOUD_URI` | 字符串 | Cloud 端点 |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | 密钥字符串 | Cloud 凭据 |
+| `BEELZEBUB_EVENT_SPOOL_DIR` | 字符串 | 可选启用的 Cloud 事件持久化 spool 目录；为空时关闭持久化投递 |
+| `BEELZEBUB_EVENT_SPOOL_MAX_BYTES` | 正整数 | spool 存储预算；默认 `1073741824` 字节，包含隔离区 |
+| `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` | 正整数 | spool 记录数预算；默认 `100000`，包含隔离区 |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON 数组 | 用内联的服务对象取代从服务目录加载 |
 | `OPEN_AI_SECRET_KEY` | 密钥字符串 | LLM 集成使用的 OpenAI 凭据 |
 | `BEELZEBUB_GITHUB_TOKEN` | 密钥字符串 | 供插件命令和安装脚本使用的 GitHub 私有仓库凭据 |

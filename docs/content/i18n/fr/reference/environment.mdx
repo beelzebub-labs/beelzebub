@@ -19,6 +19,9 @@ Les valeurs d'environnement non vides du runtime remplacent le YAML core. Les va
 | `BEELZEBUB_CLOUD_ENABLED` | booléen | Active la remontée Cloud facultative |
 | `BEELZEBUB_CLOUD_URI` | chaîne | Endpoint Cloud |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | chaîne secrète | Identifiant Cloud |
+| `BEELZEBUB_EVENT_SPOOL_DIR` | chaîne | Répertoire facultatif du spool persistant des événements Cloud ; vide désactive la livraison durable |
+| `BEELZEBUB_EVENT_SPOOL_MAX_BYTES` | entier positif | Budget de stockage du spool ; `1073741824` octets par défaut, quarantaine comprise |
+| `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` | entier positif | Budget d'enregistrements du spool ; `100000` par défaut, quarantaine comprise |
 | `BEELZEBUB_SERVICES_CONFIG` | tableau JSON | Remplace le chargement du répertoire des services par des objets de service en ligne |
 | `OPEN_AI_SECRET_KEY` | chaîne secrète | Identifiant OpenAI utilisé par l'intégration LLM |
 | `BEELZEBUB_GITHUB_TOKEN` | chaîne secrète | Identifiant d'accès aux dépôts GitHub privés pour les commandes de plugin et l'installateur |

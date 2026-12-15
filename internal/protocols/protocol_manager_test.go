@@ -3,14 +3,49 @@ package protocols
 import (
 	"context"
 	"errors"
+	"sync/atomic"
+	"testing"
+	"time"
+
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/stretchr/testify/assert"
-	"testing"
-	"time"
+	"github.com/stretchr/testify/require"
 )
 
 type mockServiceStrategyValid struct {
+}
+
+type capturingService struct{ event tracer.Event }
+
+func (s capturingService) Init(_ parser.BeelzebubServiceConfiguration, capture tracer.Tracer) error {
+	capture.TraceEvent(s.event)
+	return nil
+}
+
+func (capturingService) Stop(parser.BeelzebubServiceConfiguration) error { return nil }
+
+func (capturingService) StopAll(context.Context) error { return nil }
+
+func TestProtocolManagerUsesSelectedDurableCapture(t *testing.T) {
+	want := tracer.Event{ID: "synthetic-session", Protocol: "HTTP"}
+	var got tracer.Event
+	service := capturingService{event: want}
+	// The legacy strategy may become the process-wide tracer's strategy and
+	// outlive this test, so it records instead of failing the test.
+	var legacy atomic.Bool
+	manager := InitProtocolManager(func(tracer.Event) { legacy.Store(true) }, service)
+	manager.SetTracer(tracer.NewDurableTracer(func(ctx context.Context, event tracer.Event) error {
+		require.NoError(t, ctx.Err())
+		got = event
+		return nil
+	}))
+
+	require.NoError(t, manager.InitService(parser.BeelzebubServiceConfiguration{}, service))
+	require.False(t, legacy.Load(), "selected capture entered legacy strategy")
+	require.Equal(t, want.ID, got.ID)
+	require.Equal(t, want.Protocol, got.Protocol)
+	require.NotEmpty(t, got.EventKey)
 }
 
 func (mockServiceStrategy mockServiceStrategyValid) Init(beelzebubServiceConfiguration parser.BeelzebubServiceConfiguration, tr tracer.Tracer) error {
