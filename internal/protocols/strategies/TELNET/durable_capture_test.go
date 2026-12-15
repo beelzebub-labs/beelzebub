@@ -153,9 +153,7 @@ func TestTelnetCaptureReplayWithAndWithoutSpool(t *testing.T) {
 
 func TestTelnetFullSpoolCaptureHonorsConnectionTimeout(t *testing.T) {
 	directory := t.TempDir()
-	spool, err := plugins.NewDurableEvents("http://synthetic.invalid", "synthetic-token", directory, 0, 1)
-	require.NoError(t, err)
-	t.Cleanup(spool.Close)
+	spool := durabletest.Open(t, "http://synthetic.invalid", directory, 1)
 	require.NoError(t, spool.Enqueue(context.Background(), tracer.Event{ID: "retained-synthetic"}))
 	released := make(chan error, 1)
 	capture := tracer.NewDurableTracer(func(ctx context.Context, event tracer.Event) error {
@@ -167,7 +165,7 @@ func TestTelnetFullSpoolCaptureHonorsConnectionTimeout(t *testing.T) {
 	conf := captureTelnetConfig()
 	conf.DeadlineTimeoutSeconds = 1
 	peer, _, reader, done := startTelnetCapture(t, conf, capture)
-	_, err = io.WriteString(peer, "synthetic-invalid\n")
+	_, err := io.WriteString(peer, "synthetic-invalid\n")
 	require.NoError(t, err)
 
 	// The expired connection closes rather than sending another login response.

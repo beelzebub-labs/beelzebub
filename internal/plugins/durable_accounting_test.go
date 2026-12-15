@@ -1,3 +1,5 @@
+//go:build linux || darwin || freebsd
+
 package plugins
 
 import (

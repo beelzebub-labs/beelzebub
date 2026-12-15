@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,6 +94,10 @@ func NewDurableEvents(uri, token, directory string, maxBytes, maxRecords int64) 
 }
 
 func newDurableEvents(uri, token, directory string, maxBytes, maxRecords int64, syncDir func(string) error) (*DurableEvents, error) {
+	if !eventSpoolSupported {
+		return nil, fmt.Errorf("event spool is not supported on %s: %w", runtime.GOOS, errors.ErrUnsupported)
+	}
+
 	if maxBytes < 0 || maxRecords < 0 {
 		return nil, errors.New("event spool limits must be positive")
 	}
@@ -129,7 +134,7 @@ func newDurableEvents(uri, token, directory string, maxBytes, maxRecords int64, 
 		return nil, err
 	}
 
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = lockEventSpool(lock); err != nil {
 		lock.Close()
 		return nil, errors.New("event spool is already owned by another process")
 	}
@@ -365,7 +370,7 @@ func (d *DurableEvents) Close() {
 		// Serialize with a write already in progress before releasing ownership.
 		d.mu.Lock()
 		defer d.mu.Unlock()
-		syscall.Flock(int(d.lock.Fd()), syscall.LOCK_UN)
+		unlockEventSpool(d.lock)
 		d.lock.Close()
 	})
 }

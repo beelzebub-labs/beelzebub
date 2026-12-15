@@ -2,6 +2,7 @@ package builder
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,7 +13,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// requireEventSpool skips t where the platform has no event spool.
+func requireEventSpool(t *testing.T) {
+	t.Helper()
+	d, err := plugins.NewDurableEvents("http://synthetic.invalid", "synthetic-token", t.TempDir(), 0, 0)
+	if errors.Is(err, errors.ErrUnsupported) {
+		t.Skip(err)
+	}
+	require.NoError(t, err)
+	d.Close()
+}
+
 func TestDurableEventsOptInAndOwnership(t *testing.T) {
+	requireEventSpool(t)
 	b := NewBuilder()
 	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
 	conf := &b.beelzebubCoreConfigurations.Core.BeelzebubCloud
@@ -33,6 +46,7 @@ func TestDurableEventsOptInAndOwnership(t *testing.T) {
 }
 
 func TestDurableStartupFailureDoesNotStartServices(t *testing.T) {
+	requireEventSpool(t)
 	b := NewBuilder()
 	b.beelzebubCoreConfigurations = &parser.BeelzebubCoreConfigurations{}
 	conf := &b.beelzebubCoreConfigurations.Core.BeelzebubCloud
