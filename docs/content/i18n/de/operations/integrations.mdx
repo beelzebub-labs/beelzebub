@@ -29,6 +29,8 @@ Jeder Dienst wird einzeln angewendet: Ein Dienst, der nicht starten kann, macht 
 
 RabbitMQ wird unter `core.tracings.rabbit-mq` konfiguriert.
 
+Für die optionale, festplattengestützte Zustellung von Cloud-Events setzen Sie `BEELZEBUB_EVENT_SPOOL_DIR` auf einen dauerhaft aufbewahrten Speicher. Unter [dauerhafte Event-Zustellung](/operations/event-delivery) finden Sie Konfiguration, Verhalten bei Fehlern und Wiederherstellung. Diese Option ändert weder das Abrufen der Cloud-Konfiguration noch das Polling.
+
 LLM-Provider werden pro Dienst konfiguriert. OpenAI verwendet `OPEN_AI_SECRET_KEY`. Für einen OpenAI-kompatiblen `host` wie OpenRouter referenzieren Sie den Schlüssel dieses Providers als `openAISecretKey: "${OPENROUTER_API_KEY}"` (siehe Konfigurationsreferenz); andernfalls wird `OPEN_AI_SECRET_KEY`, sofern gesetzt, ebenfalls an diesen Host gesendet, was veraltet ist. Ollama verwendet einen konfigurierten `host`. Beschränken Sie ausgehenden Datenverkehr zu Providern per Allowlist und dokumentieren Sie, welche erfassten Eingaben an welchen Provider gesendet werden.
 
 Diese Integrationen sind optional und für eine lokale Bereitstellung mit statischen Handlern nicht erforderlich.

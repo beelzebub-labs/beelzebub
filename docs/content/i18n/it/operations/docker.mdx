@@ -13,3 +13,19 @@ docker compose down
 ```
 
 Usa i build argument o l'ambiente per l'accesso ai plugin privati. Esamina la pubblicazione delle porte, la policy di riavvio, i volumi e l'host networking prima dell'uso in produzione. L'entrypoint del container è `main run`.
+
+## Eventi Cloud durevoli [#durable-cloud-events]
+
+Il reporting Cloud può, in modo opzionale, conservare su disco gli eventi in attesa. Il deployment Compose di base mantiene i suoi valori predefiniti. Per attivarlo, crea il volume esterno e includi l'override degli eventi nelle operazioni Compose successive:
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+L'override imposta `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events` e monta il volume esterno `beelzebub-event-spool`. Se usi un altro nome di volume, imposta `BEELZEBUB_EVENT_SPOOL_VOLUME` in modo coerente e crea prima quel volume. Le impostazioni Cloud esistenti per URI, token e abilitazione restano necessarie. Attiva questa opzione solo con un'immagine che supporta gli eventi durevoli.
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES` e `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` valgono per default 1 GiB e 100000 record. Lo spool comprende record in attesa, temporanei e in quarantena; prevedi spazio aggiuntivo nel filesystem. Se cambi l'utente del container, assicurati che quell'utente sia proprietario del volume o possa scriverci prima di avviare la cattura.
+
+Il volume esterno sopravvive alla sostituzione del container e allo smontaggio con Compose, incluso `down --volumes`. Conservalo quando sostituisci il sensore e non usare mai `docker volume rm` su uno spool con eventi in attesa. Quando lo ricrei, riusa questo override e lo stesso volume, endpoint e token. Esegui il backup dei record sensibili secondo la tua policy di conservazione. Vedi [consegna durevole degli eventi](/operations/event-delivery) per accettazione, nuovi tentativi, backpressure e limiti delle consegne duplicate.

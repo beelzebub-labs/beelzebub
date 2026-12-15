@@ -13,3 +13,19 @@ docker compose down
 ```
 
 비공개 plugin에 접근하려면 빌드 인수 또는 환경 변수를 사용하세요. 프로덕션에서 사용하기 전에 포트 게시, 재시작 정책, 볼륨, 호스트 네트워킹을 검토하세요. 컨테이너 엔트리포인트는 `main run`입니다.
+
+## 영속적인 Cloud 이벤트 [#durable-cloud-events]
+
+Cloud 리포팅은 전송 대기 중인 이벤트를 선택적으로 디스크에 보관할 수 있습니다. 기본 Compose 배포는 기존 기본값을 그대로 유지합니다. 사용하려면 외부 볼륨을 만들고 이후의 Compose 작업에 이벤트 override를 포함하세요.
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+이 override는 `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events`를 설정하고 외부 볼륨 `beelzebub-event-spool`을 마운트합니다. 다른 볼륨 이름을 사용한다면 `BEELZEBUB_EVENT_SPOOL_VOLUME`을 일관되게 설정하고 그 볼륨을 먼저 만드세요. 기존 Cloud URI, 토큰, 활성화 설정은 여전히 필요합니다. 이 옵션은 영속적인 이벤트를 지원하는 이미지에서만 활성화하세요.
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES`와 `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS`의 기본값은 1 GiB와 100000개 레코드입니다. 스풀에는 대기 중, 임시, 격리된 레코드가 포함되므로 파일 시스템에 여유 공간을 추가로 확보하세요. 컨테이너 사용자를 바꾸는 경우, 캡처를 시작하기 전에 그 사용자가 볼륨을 소유하거나 쓸 수 있는지 확인하세요.
+
+외부 볼륨은 컨테이너 교체와 `down --volumes`를 포함한 Compose 종료 후에도 남습니다. 센서를 교체할 때 볼륨을 유지하고, 대기 중인 이벤트가 있는 스풀에는 절대 `docker volume rm`을 사용하지 마세요. 다시 만들 때는 이 override와 같은 볼륨, 엔드포인트, 토큰을 재사용하세요. 민감한 레코드는 보존 정책에 따라 백업하세요. 수락, 재시도, 백프레셔, 중복 전달의 한계는 [영속적인 이벤트 전달](/operations/event-delivery)을 참고하세요.

@@ -10,3 +10,27 @@ helm uninstall beelzebub --namespace deception
 ```
 
 安装之前，请覆盖镜像标签、服务端口、核心 YAML、服务 YAML、资源、安全上下文和 ingress 的 values。该 chart 会将一个核心 ConfigMap 和一个服务 ConfigMap 挂载到 pod 中。请按照你所在集群的规范，添加探针、网络策略、密钥引用以及持久化的事件目的地。
+
+## 持久化的 Cloud 事件 [#durable-cloud-events]
+
+持久化默认处于关闭状态。只有在传感器镜像支持持久化事件且已启用 Cloud 集成时才应启用它。请通过现有的配置和密钥下发流程提供 Cloud 配置；spool 设置本身不会启用 Cloud 上报。
+
+```yaml
+eventSpool:
+  enabled: true
+  mountPath: /var/lib/beelzebub/events
+  maxBytes: "1073741824"
+  maxRecords: "100000"
+  persistence:
+    size: 2Gi
+    # existingClaim: sensor-events
+    # storageClassName: durable-storage
+```
+
+chart 会挂载一个 PVC，并设置三个 `BEELZEBUB_EVENT_SPOOL_*` 变量。未设置 `existingClaim` 时，它会创建名为 `<chart-fullname>-events` 的 claim，并添加 `helm.sh/resource-policy: keep` 注解，使卸载时保留该 claim。省略存储类时使用集群默认值；空字符串表示不请求存储类。使用 `existingClaim` 时，chart 只引用该 claim，不会创建或拥有新的 claim。请确保其生命周期以及底层 PV 的回收策略会保留存储。
+
+启用 spool 时，请使用 `replicaCount: 1` 并关闭自动扩缩；chart 渲染会拒绝在多个副本或自动扩缩下共享 spool。Deployment 使用 `Recreate`，防止滚动更新同时打开同一个 spool。部署多个传感器时，请使用各自独立的 release 和 claim。
+
+请按镜像运行时的 UID/GID 准备卷的所有权，存储驱动支持时可使用 `podSecurityContext.fsGroup`。在队列预算之外为开销预留足够的文件系统空间，并使用 stdout 日志或单独的可写日志目的地。现有镜像标签不变；请明确选择你重新构建的 release。
+
+卸载或替换 release 之前，请记录 PVC 名称并保留其数据。要在另一次安装中复用保留的 claim，请将 `eventSpool.persistence.existingClaim` 设置为该名称。请使用原来的端点和传感器令牌重新挂载同一个 claim。不要删除仍含有待发送事件的 claim。关于恢复和投递限制，请参阅[持久化事件投递](/operations/event-delivery)。

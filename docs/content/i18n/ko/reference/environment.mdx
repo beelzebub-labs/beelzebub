@@ -19,6 +19,9 @@ description: YAML을 편집하지 않고 코어 설정을 재정의하고 배포
 | `BEELZEBUB_CLOUD_ENABLED` | boolean | 선택적 Cloud 리포팅을 활성화합니다 |
 | `BEELZEBUB_CLOUD_URI` | string | Cloud 엔드포인트 |
 | `BEELZEBUB_CLOUD_AUTH_TOKEN` | secret string | Cloud 자격 증명 |
+| `BEELZEBUB_EVENT_SPOOL_DIR` | string | 선택적으로 사용하는 Cloud 이벤트 영속 스풀 디렉터리; 비워 두면 영속적인 전달을 비활성화합니다 |
+| `BEELZEBUB_EVENT_SPOOL_MAX_BYTES` | 양의 정수 | 스풀 저장 공간 예산; 기본값은 격리분을 포함해 `1073741824`바이트 |
+| `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` | 양의 정수 | 스풀 레코드 예산; 기본값은 격리분을 포함해 `100000` |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON 배열 | 서비스 디렉터리 로딩을 인라인 서비스 객체로 대체합니다 |
 | `OPEN_AI_SECRET_KEY` | secret string | LLM 통합에서 사용하는 OpenAI 자격 증명 |
 | `BEELZEBUB_GITHUB_TOKEN` | secret string | plugin 명령과 설치 프로그램을 위한 비공개 GitHub 저장소 자격 증명 |

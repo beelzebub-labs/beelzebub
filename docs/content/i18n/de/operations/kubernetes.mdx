@@ -10,3 +10,27 @@ helm uninstall beelzebub --namespace deception
 ```
 
 Überschreiben Sie vor der Installation Image-Tag, Service-Port, Core-YAML, Dienst-YAML, Ressourcen, Security Context und Ingress-Values. Das Chart bindet eine Core-ConfigMap und eine Dienst-ConfigMap in den Pod ein. Ergänzen Sie Probes, Network Policies, Secret-Referenzen und dauerhafte Event-Ziele gemäß den Standards Ihres Clusters.
+
+## Dauerhafte Cloud-Events [#durable-cloud-events]
+
+Die Persistenz ist standardmäßig deaktiviert. Aktivieren Sie sie nur mit einem Image des Sensors, das dauerhafte Events unterstützt, und einer aktivierten Cloud-Integration. Liefern Sie die Cloud-Konfiguration über Ihren bestehenden Prozess für Konfiguration und Secrets; die Spool-Einstellungen aktivieren das Cloud-Reporting nicht selbst.
+
+```yaml
+eventSpool:
+  enabled: true
+  mountPath: /var/lib/beelzebub/events
+  maxBytes: "1073741824"
+  maxRecords: "100000"
+  persistence:
+    size: 2Gi
+    # existingClaim: sensor-events
+    # storageClassName: durable-storage
+```
+
+Das Chart bindet einen PVC ein und setzt die drei Variablen `BEELZEBUB_EVENT_SPOOL_*`. Ohne `existingClaim` legt es einen Claim namens `<chart-fullname>-events` an, annotiert mit `helm.sh/resource-policy: keep`, damit er eine Deinstallation übersteht. Ohne Angabe einer Storage Class gilt der Standard des Clusters; ein leerer String fordert keine Storage Class an. Mit `existingClaim` referenziert das Chart diesen Claim, ohne einen eigenen anzulegen oder zu besitzen. Stellen Sie sicher, dass sein Lebenszyklus und die Reclaim-Policy des zugrunde liegenden PV den Speicher behalten.
+
+Verwenden Sie `replicaCount: 1` und deaktivieren Sie Autoscaling, wenn ein Spool aktiviert ist; das Rendern des Charts lehnt einen gemeinsam genutzten Spool mit mehreren Replicas oder Autoscaling ab. Das Deployment verwendet `Recreate`, damit Rolling Updates denselben Spool nicht gleichzeitig öffnen. Stellen Sie für mehrere Sensoren unabhängige Releases mit getrennten Claims bereit.
+
+Richten Sie die Eigentümerschaft des Volumes für die Laufzeit-UID/GID des Images ein, mit `podSecurityContext.fsGroup`, sofern der Storage-Treiber es unterstützt. Halten Sie über das Budget der Warteschlange hinaus genug Platz im Dateisystem frei und verwenden Sie Logging auf stdout oder ein separates beschreibbares Log-Ziel. Der bestehende Image-Tag bleibt unverändert; wählen Sie Ihr neu gebautes Release ausdrücklich aus.
+
+Notieren Sie vor dem Deinstallieren oder Ersetzen eines Releases den Namen des PVC und bewahren Sie seine Daten. Um einen behaltenen Claim mit einer anderen Installation wiederzuverwenden, setzen Sie `eventSpool.persistence.existingClaim` auf diesen Namen. Binden Sie denselben Claim mit dem ursprünglichen Endpunkt und dem Token des Sensors wieder ein. Löschen Sie keinen Claim, der ausstehende Events enthält. Unter [dauerhafte Event-Zustellung](/operations/event-delivery) finden Sie Wiederherstellung und die Grenzen der Zustellung.
