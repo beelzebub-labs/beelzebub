@@ -85,6 +85,7 @@ type DurableEvents struct {
 	retryBase              time.Duration
 	retryCap               time.Duration
 	slowRetry              time.Duration
+	postTimeout            time.Duration
 }
 
 func NewDurableEvents(uri, token, directory string, maxBytes, maxRecords int64) (*DurableEvents, error) {
@@ -138,13 +139,16 @@ func newDurableEvents(uri, token, directory string, maxBytes, maxRecords int64, 
 	d := &DurableEvents{directory: directory, destination: hex.EncodeToString(fingerprint[:]), maxBytes: maxBytes, maxRecords: maxRecords, lock: lock, ctx: ctx, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1), syncDir: syncDir, rename: os.Rename, remove: os.Remove, writeFile: writeEventFile, retryBase: time.Second, retryCap: 30 * time.Second, slowRetry: time.Minute}
 	d.filesystemRoom = func(growth int64) error { return resourceguard.FilesystemHasRoom(directory, growth) }
 	d.memoryCheck = resourceguard.NewMemoryCheck()
+	d.postTimeout = eventRequestTimeout
 
 	d.reconcileDone = make(chan struct{})
 	d.reconcileWake = make(chan struct{}, 1)
 	d.scanUsage = d.diskUsage
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 	d.post = func(ctx context.Context, payload []byte) (eventPostResult, error) {
+		ctx, cancel := context.WithTimeout(ctx, d.postTimeout)
+		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(uri, "/")+"/events", bytes.NewReader(payload))
 		if err != nil {
 			return eventPostResult{}, errors.New("invalid event endpoint")
