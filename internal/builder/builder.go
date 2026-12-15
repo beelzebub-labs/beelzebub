@@ -248,7 +248,7 @@ func (b *Builder) Run() (runErr error) {
 	}
 
 	if b.durableEvents != nil {
-		b.serviceGroup.SetTracer(tracer.NewDurableTracer(b.durableEvents.Enqueue))
+		b.serviceGroup.SetTracer(tracer.NewDurableTracer(b.enqueueEvent))
 	}
 
 	var cloud *plugins.BeelzebubCloud
@@ -439,6 +439,19 @@ func (b *Builder) startPrometheus() error {
 			log.Errorf("Error serving Prometheus: %s", err.Error())
 		}
 	}()
+	return nil
+}
+
+// enqueueEvent spools the event and logs it locally once accepted.
+func (b *Builder) enqueueEvent(ctx context.Context, event tracer.Event) error {
+	if err := b.durableEvents.Enqueue(ctx, event); err != nil {
+		return err
+	}
+
+	log.WithFields(log.Fields{
+		"status": event.Status,
+		"event":  event,
+	}).Info("New Event")
 	return nil
 }
 
