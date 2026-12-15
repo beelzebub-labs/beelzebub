@@ -187,6 +187,13 @@ func validateCommands(svc BeelzebubServiceConfiguration) []ValidationIssue {
 			})
 		}
 
+		if !IsValidSeverity(cmd.Severity) {
+			issues = append(issues, ValidationIssue{
+				Level:   LevelError,
+				Message: fmt.Sprintf("command[%d] has invalid severity %q, must be one of: %s", j, cmd.Severity, strings.Join(Severities, ", ")),
+			})
+		}
+
 		if cmd.Handler == "" && cmd.Plugin == "" && !isIntentionalHTTPEmptyResponse(svc, cmd) {
 			issues = append(issues, ValidationIssue{
 				Level:   LevelWarning,
@@ -220,6 +227,13 @@ func validateFallbackCommand(svc BeelzebubServiceConfiguration) []ValidationIssu
 				Message: fmt.Sprintf("fallbackCommand has invalid regex: %v", err),
 			})
 		}
+	}
+
+	if !IsValidSeverity(fb.Severity) {
+		issues = append(issues, ValidationIssue{
+			Level:   LevelError,
+			Message: fmt.Sprintf("fallbackCommand has invalid severity %q, must be one of: %s", fb.Severity, strings.Join(Severities, ", ")),
+		})
 	}
 	return issues
 }

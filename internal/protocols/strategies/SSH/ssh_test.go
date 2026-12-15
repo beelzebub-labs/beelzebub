@@ -301,7 +301,7 @@ func TestHandleSession_RawCommand(t *testing.T) {
 	servConf := parser.BeelzebubServiceConfiguration{
 		Description: "test",
 		Commands: []parser.Command{
-			{Regex: rex, Handler: "bin  boot  dev", Name: "ls-cmd"},
+			{Regex: rex, Handler: "bin  boot  dev", Name: "ls-cmd", Severity: parser.SeverityHigh},
 		},
 	}
 	sess := &mockSession{rawCmd: "ls", user: "root"}
@@ -311,6 +311,8 @@ func TestHandleSession_RawCommand(t *testing.T) {
 	assert.Contains(t, string(sess.writeBuf), "bin")
 	assert.GreaterOrEqual(t, len(mt.events), 1)
 	assert.Equal(t, "SSH Raw Command", mt.events[0].Msg)
+	assert.Equal(t, "ls-cmd", mt.events[0].Handler)
+	assert.Equal(t, parser.SeverityHigh, mt.events[0].Severity)
 }
 
 func TestHandleSession_RawCommand_NotFound(t *testing.T) {
@@ -569,7 +571,7 @@ func TestHandleSession_TerminalWithPlugin(t *testing.T) {
 		Description: "test",
 		ServerName:  "test-server",
 		Commands: []parser.Command{
-			{Regex: rex, Plugin: "ssh-test-term", Name: "ping-cmd"},
+			{Regex: rex, Plugin: "ssh-test-term", Name: "ping-cmd", Severity: parser.SeverityMedium},
 		},
 	}
 	sess := &mockSession{
@@ -583,11 +585,15 @@ func TestHandleSession_TerminalWithPlugin(t *testing.T) {
 	assert.Contains(t, string(sess.writeBuf), "terminal-plugin-output")
 	foundInteraction := false
 	for _, e := range mt.events {
+		if e.Msg == "New SSH Terminal Session" || e.Msg == "End SSH Session" {
+			assert.Empty(t, e.Severity, "session lifecycle events are not classified")
+		}
 		if e.Msg == "SSH Terminal Session Interaction" {
 			foundInteraction = true
 			assert.Equal(t, "ping", e.Command)
 			assert.Equal(t, "terminal-plugin-output", e.CommandOutput)
 			assert.Equal(t, "ping-cmd", e.Handler)
+			assert.Equal(t, parser.SeverityMedium, e.Severity)
 			break
 		}
 	}
