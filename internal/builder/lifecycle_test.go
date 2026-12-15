@@ -140,6 +140,7 @@ func TestBuilderFailedStartupClosesPollingAndSpool(t *testing.T) {
 
 	t.Cleanup(server.Close)
 	core := &parser.BeelzebubCoreConfigurations{}
+	core.Core.Prometheus = parser.Prometheus{Enabled: true, Path: "/metrics", Port: "127.0.0.1:0"}
 	core.Core.BeelzebubCloud.Enabled = true
 	core.Core.BeelzebubCloud.URI = server.URL
 	core.Core.BeelzebubCloud.AuthToken = "synthetic-token"
@@ -150,6 +151,10 @@ func TestBuilderFailedStartupClosesPollingAndSpool(t *testing.T) {
 	t.Cleanup(func() { _ = b.Close() })
 	err = b.Run()
 	require.ErrorContains(t, err, "error during init tcp")
+	require.NotNil(t, b.prometheusServer)
+	metricsListener, err := net.Listen("tcp", b.prometheusServer.Addr)
+	require.NoError(t, err, "failed startup must release the metrics listener as well as the spool")
+	require.NoError(t, metricsListener.Close())
 
 	reopened, err := plugins.NewDurableEvents(server.URL, "synthetic-token", core.Core.BeelzebubCloud.EventSpoolDir, 0, 0)
 	require.NoError(t, err)

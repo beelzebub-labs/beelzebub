@@ -215,6 +215,9 @@ func (b *Builder) Run() (runErr error) {
 		if runErr != nil && b.beelzebubCloud != nil {
 			b.beelzebubCloud.Stop()
 		}
+		if runErr != nil && b.prometheusServer != nil {
+			_ = b.prometheusServer.Close()
+		}
 	}()
 
 	if err := b.startPrometheus(); err != nil {

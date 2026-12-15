@@ -76,7 +76,7 @@ func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, polling
 		pollingInterval = 15 * time.Second
 	}
 	if client == nil {
-		client = resty.New()
+		client = resty.New().SetTimeout(10 * time.Second)
 	}
 	beelzebubCloud := &BeelzebubCloud{
 		URI:             uri,

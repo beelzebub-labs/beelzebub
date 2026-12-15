@@ -719,6 +719,7 @@ func TestCloudStopCancelsActiveEventRequest(t *testing.T) {
 	defer server.Close()
 	cloud := InitBeelzebubCloud(server.URL, "synthetic-token", nil, 0, nil)
 	defer cloud.Stop()
+	require.Equal(t, 10*time.Second, cloud.client.GetClient().Timeout)
 	done := make(chan error, 1)
 	go func() { _, err := cloud.SendEvent(tracer.Event{Protocol: "HTTP"}); done <- err }()
 	select {
