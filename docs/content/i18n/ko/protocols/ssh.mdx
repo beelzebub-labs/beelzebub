@@ -5,4 +5,6 @@ description: 정적 명령 또는 상태를 유지하는 LLM 응답으로 대화
 
 `serverVersion`, `serverName`, `passwordRegex`를 설정해 핸드셰이크와 인증 표면의 모습을 결정하세요. 명령 핸들러는 원시 입력을 전달받으며, LLM 세션은 세션별 히스토리도 함께 전달받습니다. 유한한 `deadlineTimeoutSeconds`를 설정하고 가상의 자격 증명을 사용하세요.
 
+Beelzebub는 SSH 서비스가 시작될 때마다 새 RSA-2048 호스트 키를 생성하며, 설정 변경 후 핫 리로드로 서비스가 다시 시작될 때도 마찬가지이므로, 이전 키를 저장한 클라이언트에는 호스트 키 변경이 표시됩니다.
+
 [LLM SSH 레시피](../../recipes/llm-ssh)는 YAML에 시크릿을 넣지 않고 OpenAI를 설정하는 방법을 보여 줍니다.
