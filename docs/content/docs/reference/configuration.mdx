@@ -84,7 +84,6 @@ Commands use `regex` to match input and may return a static `handler` or invoke 
 | `handler` | string | Static response body |
 | `plugin` | string | Built-in or compiled plugin name |
 | `name` | string | Optional display name |
-| `severity` | string | Optional: `low`, `medium`, or `high`, lowercase; recorded on each event the command matches |
 | `methods` | string array | HTTP methods; duplicates and empty values are rejected |
 | `headers` | string array | HTTP `Name: value` response headers |
 | `statusCode` | integer | HTTP status from 100 through 599 |
@@ -96,25 +95,6 @@ Commands use `regex` to match input and may return a static `handler` or invoke 
 | `patches` | patch array | TCP response transformations applied before wire plugins |
 
 `fallbackCommand` has the same shape, but its regex is optional because it is selected when no earlier command matches. A command with neither a handler nor a plugin is accepted with a quality warning.
-
-`severity` classifies the interactions a rule catches, so that events can be sorted and filtered downstream. The value is copied to the event's `Severity` field for HTTP, SSH, Telnet, and TCP commands, and for the HTTP `fallbackCommand`. Events from input that matched no command, from HTTP requests rejected with `405 Method Not Allowed`, and from session start and end carry no severity. Omit the field to leave a rule's events unclassified; any value other than `low`, `medium`, or `high` fails validation.
-
-```yaml
-commands:
-  - regex: "^/wp-admin(/.*)?$"
-    handler: "Forbidden"
-    statusCode: 403
-    name: "wordpress-admin"
-    severity: "medium"
-  - regex: "^/\\.env$"
-    handler: "APP_KEY=base64:..."
-    name: "env-file"
-    severity: "high"
-fallbackCommand:
-  handler: "Not Found"
-  statusCode: 404
-  severity: "low"
-```
 
 ## Binary TCP Fields
 

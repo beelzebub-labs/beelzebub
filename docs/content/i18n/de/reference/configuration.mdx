@@ -84,7 +84,6 @@ Commands verwenden `regex`, um Eingaben zu matchen, und können einen statischen
 | `handler` | String | Statischer Antwort-Body |
 | `plugin` | String | Name eines integrierten oder einkompilierten Plugins |
 | `name` | String | Optionaler Anzeigename |
-| `severity` | String | Optional: `low`, `medium` oder `high`, kleingeschrieben; wird in jedes Event übernommen, das dieses Command erkennt |
 | `methods` | String-Array | HTTP-Methoden; Duplikate und leere Werte werden abgelehnt |
 | `headers` | String-Array | HTTP-Antwort-Header im Format `Name: value` |
 | `statusCode` | Integer | HTTP-Status von 100 bis 599 |
@@ -96,25 +95,6 @@ Commands verwenden `regex`, um Eingaben zu matchen, und können einen statischen
 | `patches` | Patch-Array | Transformationen der TCP-Antwort, die vor den Wire-Plugins angewendet werden |
 
 `fallbackCommand` hat dieselbe Struktur, seine Regex ist jedoch optional, da es gewählt wird, wenn kein früheres Command passt. Ein Command ohne Handler und ohne Plugin wird mit einer Qualitätswarnung akzeptiert.
-
-`severity` klassifiziert die Interaktionen, die eine Regel erfasst, damit Events nachgelagert sortiert und gefiltert werden können. Der Wert wird bei HTTP-, SSH-, Telnet- und TCP-Commands sowie beim HTTP-`fallbackCommand` in das Feld `Severity` des Events übernommen. Events aus Eingaben, auf die kein Command passt, aus HTTP-Requests, die mit `405 Method Not Allowed` abgelehnt werden, sowie aus Sitzungsbeginn und -ende tragen keine Severity. Ohne das Feld bleiben die Events einer Regel unklassifiziert; jeder andere Wert als `low`, `medium` oder `high` lässt die Validierung fehlschlagen.
-
-```yaml
-commands:
-  - regex: "^/wp-admin(/.*)?$"
-    handler: "Forbidden"
-    statusCode: 403
-    name: "wordpress-admin"
-    severity: "medium"
-  - regex: "^/\\.env$"
-    handler: "APP_KEY=base64:..."
-    name: "env-file"
-    severity: "high"
-fallbackCommand:
-  handler: "Not Found"
-  statusCode: 404
-  severity: "low"
-```
 
 ## Binary-TCP-Felder [#binary-tcp-fields]
 

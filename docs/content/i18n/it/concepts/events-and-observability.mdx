@@ -5,8 +5,6 @@ description: Raccogli le evidenze delle interazioni tramite log, Prometheus, Rab
 
 Ogni interazione diventa un evento tracer con protocollo, indirizzo sorgente, dati del comando o della richiesta, risposta, stato, campi di identità e metadati specifici del protocollo. L'input TCP binario che non è UTF-8 valido viene preservato in `CommandRaw` come sequenze di escape `\xNN` reversibili. Un wire plugin può arricchire la mappa `Metadata` dell'evento; il plugin VNC integrato la usa per una rappresentazione correlata di challenge, risposta e analisi autorizzata.
 
-Quando il comando che trova corrispondenza imposta una [`severity`](../../reference/configuration#commands-and-fallbacks), l'evento la riporta nel campo `Severity` (`low`, `medium` o `high`). Se il comando non la imposta o nessun comando trova corrispondenza, il campo viene omesso dal JSON di log, RabbitMQ e Cloud, così i consumer esistenti ricevono eventi invariati.
-
 Prometheus è disabilitato per impostazione predefinita e non apre alcuna porta per le metriche, a meno che `core.prometheus.enabled` non sia `true` (oppure `BEELZEBUB_PROMETHEUS_ENABLED=true`). Quando è abilitato, espone `beelzebub_events_total` oltre ai contatori per protocollo, come `beelzebub_ssh_events_total`, `beelzebub_http_events_total`, `beelzebub_tcp_events_total`, `beelzebub_telnet_events_total` e `beelzebub_mcp_events_total`, sull'endpoint configurato (`:2112/metrics` nella configurazione del repository).
 
 Quando è abilitato, RabbitMQ pubblica JSON strutturato sulla coda `event`. Il reporting Cloud è opzionale; leggi [integrazione Cloud](../../operations/integrations) prima di inviare i dati acquisiti all'esterno dell'host.

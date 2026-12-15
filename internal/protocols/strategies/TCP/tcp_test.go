@@ -507,7 +507,7 @@ func TestHandleTCPConnection_UnmatchedCommand(t *testing.T) {
 		Description:            "test",
 		DeadlineTimeoutSeconds: 5,
 		Commands: []parser.Command{
-			{Regex: rex, Handler: "pong", Name: "ping-command", Severity: parser.SeverityHigh},
+			{Regex: rex, Handler: "pong", Name: "ping-command"},
 		},
 	}
 	strategy := newStrategyWithSessions()
@@ -531,7 +531,6 @@ func TestHandleTCPConnection_UnmatchedCommand(t *testing.T) {
 	for _, e := range mt.snapshot() {
 		if e.Handler == "not_found" {
 			foundNotFound = true
-			assert.Empty(t, e.Severity, "unmatched input must not inherit a command's severity")
 			break
 		}
 	}

@@ -65,28 +65,6 @@ func TestValidateConfigSchema_Valid(t *testing.T) {
 			},
 		},
 		{
-			name: "valid HTTP with severities",
-			config: BeelzebubServiceConfiguration{
-				ApiVersion: "v1",
-				Protocol:   "http", Address: ":8080",
-				Commands: []Command{
-					{RegexStr: "^/admin$", Handler: "admin", Severity: SeverityHigh},
-					{RegexStr: "^/login$", Handler: "login", Severity: SeverityMedium},
-					{RegexStr: "^/$", Handler: "home"},
-				},
-				FallbackCommand: Command{Handler: "not found", Severity: SeverityLow},
-			},
-		},
-		{
-			name: "valid SSH with severity",
-			config: BeelzebubServiceConfiguration{
-				ApiVersion: "v1",
-				Protocol:   "ssh", Address: ":22",
-				ServerVersion: "OpenSSH", PasswordRegex: "^(.+)$",
-				Commands: []Command{{RegexStr: "^wget .*$", Handler: "Saving to: index.html", Severity: SeverityHigh}},
-			},
-		},
-		{
 			name: "valid TCP no commands",
 			config: BeelzebubServiceConfiguration{
 				ApiVersion: "v1",
@@ -394,31 +372,6 @@ func TestValidateConfigSchema_Invalid(t *testing.T) {
 				Commands: []Command{{RegexStr: ".*", Methods: []string{"GET/POST"}, Handler: "ok"}},
 			},
 			msg: "pattern",
-		},
-		{
-			name: "command severity outside the enum",
-			config: BeelzebubServiceConfiguration{
-				ApiVersion: "v1", Protocol: "http", Address: ":8080",
-				Commands: []Command{{RegexStr: ".*", Handler: "ok", Severity: "critical"}},
-			},
-			msg: "/commands/0/severity value must be one of 'low', 'medium', 'high'",
-		},
-		{
-			name: "command severity is case-sensitive",
-			config: BeelzebubServiceConfiguration{
-				ApiVersion: "v1", Protocol: "tcp", Address: ":3306",
-				Commands: []Command{{RegexStr: ".*", Handler: "ok", Severity: "High"}},
-			},
-			msg: "/commands/0/severity value must be one of 'low', 'medium', 'high'",
-		},
-		{
-			name: "fallbackCommand severity outside the enum",
-			config: BeelzebubServiceConfiguration{
-				ApiVersion: "v1", Protocol: "http", Address: ":8080",
-				Commands:        []Command{{RegexStr: ".*", Handler: "ok"}},
-				FallbackCommand: Command{Handler: "not found", Severity: "urgent"},
-			},
-			msg: "/fallbackCommand/severity value must be one of 'low', 'medium', 'high'",
 		},
 	}
 

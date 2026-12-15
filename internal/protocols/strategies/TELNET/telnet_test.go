@@ -602,55 +602,6 @@ func TestHandleTelnetConnection_UnmatchedCommand(t *testing.T) {
 	assert.True(t, foundEnd, "should have end session trace event")
 }
 
-func TestHandleTelnetConnection_Severity(t *testing.T) {
-	client, server := net.Pipe()
-	mt := &mockTracer{}
-	servConf := parser.BeelzebubServiceConfiguration{
-		Description:            "test",
-		DeadlineTimeoutSeconds: 5,
-		PasswordRegex:          ".*",
-		ServerName:             "test",
-		Commands: []parser.Command{
-			{Regex: regexp.MustCompile("^wget .*$"), Handler: "ok", Name: "download", Severity: parser.SeverityHigh},
-		},
-	}
-	strategy := newTelnetStrategy()
-
-	done := make(chan struct{})
-	go func() {
-		handleTelnetConnection(server, servConf, mt, strategy)
-		close(done)
-	}()
-
-	drain(client, 500*time.Millisecond)
-	client.Write([]byte("admin\n"))
-	drain(client, 100*time.Millisecond)
-	client.Write([]byte("pass\n"))
-	drain(client, 100*time.Millisecond)
-	client.Write([]byte("wget http://example.invalid/x\n"))
-	drain(client, 100*time.Millisecond)
-	client.Write([]byte("unknown\n"))
-	drain(client, 100*time.Millisecond)
-	client.Close()
-
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Fatal("timeout waiting for handler")
-	}
-
-	severities := map[string]string{}
-	for _, e := range mt.events {
-		if e.Msg == "TELNET Terminal Session Interaction" {
-			severities[e.Handler] = e.Severity
-		}
-	}
-	require.Contains(t, severities, "download")
-	require.Contains(t, severities, "not_found")
-	assert.Equal(t, parser.SeverityHigh, severities["download"])
-	assert.Empty(t, severities["not_found"])
-}
-
 func TestHandleTelnetConnection_PromptWriteFailure(t *testing.T) {
 	client, server := net.Pipe()
 	mt := &mockTracer{}

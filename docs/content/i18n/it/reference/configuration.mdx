@@ -84,7 +84,6 @@ I comandi usano `regex` per il matching dell'input e possono restituire un `hand
 | `handler` | stringa | Corpo della risposta statica |
 | `plugin` | stringa | Nome di un plugin integrato o compilato |
 | `name` | stringa | Nome visualizzato opzionale |
-| `severity` | stringa | Opzionale: `low`, `medium` o `high`, in minuscolo; viene registrata su ogni evento generato dal comando |
 | `methods` | array di stringhe | Metodi HTTP; duplicati e valori vuoti vengono rifiutati |
 | `headers` | array di stringhe | Header di risposta HTTP nel formato `Name: value` |
 | `statusCode` | intero | Stato HTTP da 100 a 599 |
@@ -96,25 +95,6 @@ I comandi usano `regex` per il matching dell'input e possono restituire un `hand
 | `patches` | array di patch | Trasformazioni della risposta TCP applicate prima dei wire plugin |
 
 `fallbackCommand` ha la stessa struttura, ma la sua regex è opzionale perché viene selezionato quando nessun comando precedente trova corrispondenza. Un comando privo sia di handler sia di plugin viene accettato con un avviso di qualità.
-
-`severity` classifica le interazioni intercettate da una regola, così che gli eventi possano essere ordinati e filtrati a valle. Il valore viene copiato nel campo `Severity` dell'evento per i comandi HTTP, SSH, Telnet e TCP e per il `fallbackCommand` HTTP. Gli eventi generati da input che non corrisponde a nessun comando, dalle richieste HTTP rifiutate con `405 Method Not Allowed` e dall'apertura e chiusura della sessione non hanno severity. Se il campo viene omesso, gli eventi della regola restano non classificati; qualsiasi valore diverso da `low`, `medium` o `high` non supera la validazione.
-
-```yaml
-commands:
-  - regex: "^/wp-admin(/.*)?$"
-    handler: "Forbidden"
-    statusCode: 403
-    name: "wordpress-admin"
-    severity: "medium"
-  - regex: "^/\\.env$"
-    handler: "APP_KEY=base64:..."
-    name: "env-file"
-    severity: "high"
-fallbackCommand:
-  handler: "Not Found"
-  statusCode: 404
-  severity: "low"
-```
 
 ## Campi TCP binari [#binary-tcp-fields]
 

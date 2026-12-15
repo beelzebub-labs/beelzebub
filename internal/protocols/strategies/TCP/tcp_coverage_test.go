@@ -464,17 +464,6 @@ func TestTCPSession_HandleMatchWithoutContext(t *testing.T) {
 	assert.Equal(t, "fallback", ev.CommandOutput)
 }
 
-func TestTCPSession_HandleMatchSeverity(t *testing.T) {
-	s := &tcpSession{strategy: newStrategyWithSessions(), sessionKey: "key"}
-
-	ev, _, _ := s.handleMatch(parser.Command{Handler: "pong", Name: "ping", Severity: parser.SeverityMedium}, []byte("ping"), "ping", "", nil)
-	assert.Equal(t, "ping", ev.Handler)
-	assert.Equal(t, parser.SeverityMedium, ev.Severity)
-
-	ev, _, _ = s.handleMatch(parser.Command{Handler: "pong", Name: "ping"}, []byte("ping"), "ping", "", nil)
-	assert.Empty(t, ev.Severity)
-}
-
 // --- framing -------------------------------------------------------------------
 
 func TestValidFraming_NilAndUnknownMode(t *testing.T) {

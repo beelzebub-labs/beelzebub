@@ -84,7 +84,6 @@ Os comandos usam `regex` para fazer a correspondência com a entrada e podem ret
 | `handler` | string | Corpo da resposta estática |
 | `plugin` | string | Nome de um plugin embutido ou compilado |
 | `name` | string | Nome de exibição opcional |
-| `severity` | string | Opcional: `low`, `medium` ou `high`, em minúsculas; registrada em cada evento que corresponde ao comando |
 | `methods` | array de strings | Métodos HTTP; valores duplicados e vazios são rejeitados |
 | `headers` | array de strings | Cabeçalhos de resposta HTTP no formato `Name: value` |
 | `statusCode` | integer | Status HTTP de 100 a 599 |
@@ -96,25 +95,6 @@ Os comandos usam `regex` para fazer a correspondência com a entrada e podem ret
 | `patches` | array de patches | TCP: transformações da resposta aplicadas antes dos wire plugins |
 
 `fallbackCommand` tem o mesmo formato, mas a regex dele é opcional, porque ele é selecionado quando nenhum comando anterior corresponde. Um comando sem handler e sem plugin é aceito com um aviso de qualidade.
-
-`severity` classifica as interações capturadas por uma regra, para que os eventos possam ser ordenados e filtrados nos sistemas seguintes. O valor é copiado para o campo `Severity` do evento nos comandos HTTP, SSH, Telnet e TCP e no `fallbackCommand` do HTTP. Eventos de entradas que não correspondem a nenhum comando, de requisições HTTP rejeitadas com `405 Method Not Allowed` e do início e do fim da sessão não têm severity. Omita o campo para deixar os eventos de uma regra sem classificação; qualquer valor diferente de `low`, `medium` ou `high` falha na validação.
-
-```yaml
-commands:
-  - regex: "^/wp-admin(/.*)?$"
-    handler: "Forbidden"
-    statusCode: 403
-    name: "wordpress-admin"
-    severity: "medium"
-  - regex: "^/\\.env$"
-    handler: "APP_KEY=base64:..."
-    name: "env-file"
-    severity: "high"
-fallbackCommand:
-  handler: "Not Found"
-  statusCode: 404
-  severity: "low"
-```
 
 ## Campos de TCP binário [#binary-tcp-fields]
 

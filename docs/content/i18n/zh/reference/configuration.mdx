@@ -84,7 +84,6 @@ tools:
 | `handler` | 字符串 | 静态响应体 |
 | `plugin` | 字符串 | 内置插件或已编译插件的名称 |
 | `name` | 字符串 | 可选的显示名称 |
-| `severity` | 字符串 | 可选：`low`、`medium` 或 `high`，须为小写；会记录在该命令匹配的每个事件上 |
 | `methods` | 字符串数组 | HTTP 方法；重复值和空值会被拒绝 |
 | `headers` | 字符串数组 | `Name: value` 形式的 HTTP 响应头 |
 | `statusCode` | 整数 | 100 到 599 之间的 HTTP 状态码 |
@@ -96,25 +95,6 @@ tools:
 | `patches` | 补丁数组 | 在 wire 插件之前应用的 TCP 响应变换 |
 
 `fallbackCommand` 的结构相同，但其 regex 是可选的，因为它是在此前没有任何命令匹配时才被选中。既没有处理器也没有插件的命令会被接受，但会产生一条质量警告。
-
-`severity` 用于对规则捕获的交互进行分级，便于下游对事件进行排序和过滤。对于 HTTP、SSH、Telnet 和 TCP 的命令以及 HTTP 的 `fallbackCommand`，该值会被复制到事件的 `Severity` 字段。来自未匹配任何命令的输入、被 `405 Method Not Allowed` 拒绝的 HTTP 请求以及会话开始和结束的事件都不带 severity。省略该字段时，该规则的事件保持未分级；`low`、`medium`、`high` 以外的任何值都会导致校验失败。
-
-```yaml
-commands:
-  - regex: "^/wp-admin(/.*)?$"
-    handler: "Forbidden"
-    statusCode: 403
-    name: "wordpress-admin"
-    severity: "medium"
-  - regex: "^/\\.env$"
-    handler: "APP_KEY=base64:..."
-    name: "env-file"
-    severity: "high"
-fallbackCommand:
-  handler: "Not Found"
-  statusCode: 404
-  severity: "low"
-```
 
 ## 二进制 TCP 字段 [#binary-tcp-fields]
 

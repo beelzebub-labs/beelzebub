@@ -84,7 +84,6 @@ tools:
 | `handler` | 文字列 | 静的なレスポンスボディ |
 | `plugin` | 文字列 | 組み込みまたはコンパイル済みのプラグイン名 |
 | `name` | 文字列 | オプションの表示名 |
-| `severity` | 文字列 | オプション。`low`、`medium`、`high` のいずれかを小文字で指定する。コマンドがマッチした各イベントに記録される |
 | `methods` | 文字列の配列 | HTTP メソッド。重複や空の値は拒否される |
 | `headers` | 文字列の配列 | HTTP の `Name: value` 形式のレスポンスヘッダー |
 | `statusCode` | 整数 | 100 から 599 までの HTTP ステータス |
@@ -96,25 +95,6 @@ tools:
 | `patches` | パッチの配列 | ワイヤープラグインの前に適用される、TCP レスポンスの変換 |
 
 `fallbackCommand` も同じ構成ですが、それより前のコマンドがどれもマッチしなかった場合に選択されるため、正規表現はオプションです。ハンドラーもプラグインも持たないコマンドは、品質に関する警告付きで受け入れられます。
-
-`severity` は、ルールが捕捉したインタラクションを分類し、後段でイベントを並べ替えたりフィルタリングしたりできるようにします。この値は、HTTP、SSH、Telnet、TCP のコマンドと HTTP の `fallbackCommand` で、イベントの `Severity` フィールドにコピーされます。どのコマンドにもマッチしなかった入力、`405 Method Not Allowed` で拒否された HTTP リクエスト、セッションの開始と終了から生じるイベントには severity は付きません。フィールドを省略すると、そのルールのイベントは未分類のままになります。`low`、`medium`、`high` 以外の値は検証に失敗します。
-
-```yaml
-commands:
-  - regex: "^/wp-admin(/.*)?$"
-    handler: "Forbidden"
-    statusCode: 403
-    name: "wordpress-admin"
-    severity: "medium"
-  - regex: "^/\\.env$"
-    handler: "APP_KEY=base64:..."
-    name: "env-file"
-    severity: "high"
-fallbackCommand:
-  handler: "Not Found"
-  statusCode: 404
-  severity: "low"
-```
 
 ## バイナリ TCP のフィールド [#binary-tcp-fields]
 

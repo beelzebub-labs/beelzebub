@@ -866,7 +866,6 @@ func (s *tcpSession) handleMatch(command parser.Command, rawBuffer []byte, comma
 		Protocol:      tracer.TCP.String(),
 		Description:   s.servConf.Description,
 		Handler:       handlerName,
-		Severity:      command.Severity,
 	}
 
 	// Wire-plugin dispatch: protocol-specific post-processing runs here through

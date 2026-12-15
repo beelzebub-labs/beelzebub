@@ -44,7 +44,6 @@ type EventDTO struct {
 	SourceIp        string
 	SourcePort      string
 	TLSServerName   string
-	Severity        string            `json:",omitempty"`
 	Metadata        map[string]string `json:",omitempty"`
 }
 
@@ -316,7 +315,6 @@ func (beelzebubCloud *BeelzebubCloud) mapToEventDTO(event tracer.Event) (EventDT
 		SourceIp:        event.SourceIp,
 		SourcePort:      event.SourcePort,
 		TLSServerName:   event.TLSServerName,
-		Severity:        event.Severity,
 		Metadata:        event.Metadata,
 	}
 

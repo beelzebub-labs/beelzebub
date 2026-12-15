@@ -45,10 +45,6 @@ type Event struct {
 	SourcePort      string
 	TLSServerName   string
 	Handler         string
-	// Severity is the severity of the command that matched the interaction
-	// (low, medium or high). Empty, and omitted from JSON, when nothing matched
-	// or the matching command has none, leaving existing events unchanged.
-	Severity string `json:",omitempty"`
 	// Metadata carries protocol-specific values contributed by plugins without
 	// coupling the tracer to any wire protocol implementation.
 	Metadata map[string]string `json:",omitempty"`
