@@ -13,3 +13,19 @@ docker compose down
 ```
 
 Usa los argumentos de compilación o el entorno para el acceso a plugins privados. Revisa la publicación de puertos, la política de reinicio, los volúmenes y la red del host antes de usarlo en producción. El punto de entrada del contenedor es `main run`.
+
+## Eventos de Cloud duraderos [#durable-cloud-events]
+
+El envío de informes a Cloud puede conservar opcionalmente en disco los eventos pendientes. El despliegue base de Compose mantiene sus valores predeterminados. Para activarlo, crea el volumen externo e incluye el override de eventos en las operaciones de Compose posteriores:
+
+```bash
+docker volume create beelzebub-event-spool
+docker compose -f docker-compose.yml -f docker-compose.events.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.events.yml up -d --build
+```
+
+El override establece `BEELZEBUB_EVENT_SPOOL_DIR=/var/lib/beelzebub/events` y monta el volumen externo `beelzebub-event-spool`. Si usas otro nombre de volumen, define `BEELZEBUB_EVENT_SPOOL_VOLUME` de forma coherente y crea antes ese volumen. Los ajustes existentes de URI, token y activación de Cloud siguen siendo necesarios. Activa esta opción solo con una imagen que admita eventos duraderos.
+
+`BEELZEBUB_EVENT_SPOOL_MAX_BYTES` y `BEELZEBUB_EVENT_SPOOL_MAX_RECORDS` valen por defecto 1 GiB y 100000 registros. El spool incluye registros pendientes, temporales y en cuarentena; reserva espacio adicional en el sistema de archivos. Si cambias el usuario del contenedor, asegúrate de que ese usuario sea propietario del volumen o pueda escribir en él antes de iniciar la captura.
+
+El volumen externo sobrevive al reemplazo del contenedor y al desmontaje con Compose, incluido `down --volumes`. Consérvalo al reemplazar el sensor y no uses nunca `docker volume rm` sobre un spool con eventos pendientes. Al recrearlo, reutiliza este override y el mismo volumen, endpoint y token. Haz copia de seguridad de los registros sensibles según tu política de retención. Consulta [entrega duradera de eventos](/operations/event-delivery) para la aceptación, los reintentos, la contrapresión y los límites de la entrega duplicada.

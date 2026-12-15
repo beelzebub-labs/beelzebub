@@ -70,9 +70,7 @@ func TestTCPCommandAndBinaryCaptureReplay(t *testing.T) {
 }
 
 func TestTCPBlockedCaptureCancellationAndShutdown(t *testing.T) {
-	spool, err := plugins.NewDurableEvents("http://synthetic.invalid", "synthetic-token", t.TempDir(), 0, 1)
-	require.NoError(t, err)
-	t.Cleanup(spool.Close)
+	spool := durabletest.Open(t, "http://synthetic.invalid", t.TempDir(), 1)
 	require.NoError(t, spool.Enqueue(context.Background(), tracer.Event{ID: "retained-synthetic"}))
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -10,3 +10,27 @@ helm uninstall beelzebub --namespace deception
 ```
 
 설치 전에 이미지 태그, 서비스 포트, 코어 YAML, 서비스 YAML, 리소스, 보안 컨텍스트, 인그레스 값을 재정의하세요. 차트는 코어 ConfigMap과 서비스 ConfigMap을 파드에 마운트합니다. 클러스터 표준에 따라 프로브, 네트워크 정책, 시크릿 참조, 영속적인 이벤트 저장 대상을 추가하세요.
+
+## 영속적인 Cloud 이벤트 [#durable-cloud-events]
+
+영속화는 기본적으로 비활성화되어 있습니다. 영속적인 이벤트를 지원하는 센서 이미지와 활성화된 Cloud 통합이 있을 때만 활성화하세요. Cloud 설정은 기존의 설정 및 시크릿 배포 절차로 제공하세요. 스풀 설정만으로는 Cloud 리포팅이 활성화되지 않습니다.
+
+```yaml
+eventSpool:
+  enabled: true
+  mountPath: /var/lib/beelzebub/events
+  maxBytes: "1073741824"
+  maxRecords: "100000"
+  persistence:
+    size: 2Gi
+    # existingClaim: sensor-events
+    # storageClassName: durable-storage
+```
+
+차트는 PVC를 마운트하고 세 개의 `BEELZEBUB_EVENT_SPOOL_*` 변수를 설정합니다. `existingClaim`이 없으면 `<chart-fullname>-events`라는 이름의 클레임을 만들고, 제거 후에도 남도록 `helm.sh/resource-policy: keep` 주석을 붙입니다. 스토리지 클래스를 생략하면 클러스터 기본값을 사용하고, 빈 문자열은 스토리지 클래스를 요청하지 않습니다. `existingClaim`을 사용하면 차트는 그 클레임을 참조만 하고 새로 만들거나 소유하지 않습니다. 그 수명 주기와 기반 PV의 reclaim 정책이 스토리지를 유지하는지 확인하세요.
+
+스풀을 활성화할 때는 `replicaCount: 1`을 사용하고 오토스케일링을 비활성화하세요. 여러 레플리카나 오토스케일링으로 스풀을 공유하는 구성은 차트 렌더링에서 거부됩니다. Deployment는 롤링 업데이트가 같은 스풀을 동시에 여는 것을 막기 위해 `Recreate`를 사용합니다. 여러 센서에는 클레임을 분리한 독립 릴리스를 배포하세요.
+
+이미지의 런타임 UID/GID에 맞게 볼륨 소유권을 준비하고, 스토리지 드라이버가 지원하면 `podSecurityContext.fsGroup`을 사용하세요. 큐 예산 외에 오버헤드를 위한 파일 시스템 공간을 충분히 남기고, 로그는 stdout이나 쓰기 가능한 별도 위치로 보내세요. 기존 이미지 태그는 바뀌지 않으므로 다시 빌드한 릴리스를 명시적으로 선택하세요.
+
+릴리스를 제거하거나 교체하기 전에 PVC 이름을 기록하고 데이터를 보존하세요. 보존된 클레임을 다른 설치에서 재사용하려면 `eventSpool.persistence.existingClaim`을 그 이름으로 설정하세요. 같은 클레임을 원래 엔드포인트와 센서 토큰으로 다시 연결하세요. 대기 중인 이벤트가 있는 클레임은 삭제하지 마세요. 복구와 전달의 한계는 [영속적인 이벤트 전달](/operations/event-delivery)을 참고하세요.

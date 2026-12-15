@@ -53,6 +53,8 @@ type BeelzebubCloud struct {
 	AuthToken       string
 	client          *resty.Client
 	PollingInterval time.Duration
+	eventTimeout    time.Duration
+	configTimeout   time.Duration
 	ctx             context.Context
 	cancel          context.CancelFunc
 	onChange        OnConfigChanged
@@ -70,19 +72,26 @@ type HoneypotConfigResponseDTO struct {
 	LastUpdatedOn string `json:"lastUpdatedOn"`
 }
 
+const (
+	eventRequestTimeout  = 10 * time.Second
+	configRequestTimeout = 30 * time.Second
+)
+
 func InitBeelzebubCloud(uri, authToken string, onChange OnConfigChanged, pollingInterval time.Duration, client *resty.Client) *BeelzebubCloud {
 	ctx, cancel := context.WithCancel(context.Background())
 	if pollingInterval <= 0 {
 		pollingInterval = 15 * time.Second
 	}
 	if client == nil {
-		client = resty.New().SetTimeout(10 * time.Second)
+		client = resty.New()
 	}
 	beelzebubCloud := &BeelzebubCloud{
 		URI:             uri,
 		AuthToken:       authToken,
 		client:          client,
 		PollingInterval: pollingInterval,
+		eventTimeout:    eventRequestTimeout,
+		configTimeout:   configRequestTimeout,
 		ctx:             ctx,
 		cancel:          cancel,
 		onChange:        onChange,
@@ -121,8 +130,11 @@ func (beelzebubCloud *BeelzebubCloud) SendEvent(event tracer.Event) (bool, error
 		return false, errors.New("authToken is empty")
 	}
 
+	ctx, cancel := context.WithTimeout(beelzebubCloud.ctx, beelzebubCloud.eventTimeout)
+	defer cancel()
+
 	response, err := beelzebubCloud.client.R().
-		SetContext(beelzebubCloud.ctx).
+		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
 		SetBody(requestJson).
 		SetHeader("Authorization", beelzebubCloud.AuthToken).
@@ -141,8 +153,11 @@ func (beelzebubCloud *BeelzebubCloud) GetHoneypotsConfigurations() ([]parser.Bee
 		return nil, "", errors.New("authToken is empty")
 	}
 
+	ctx, cancel := context.WithTimeout(beelzebubCloud.ctx, beelzebubCloud.configTimeout)
+	defer cancel()
+
 	response, err := beelzebubCloud.client.R().
-		SetContext(beelzebubCloud.ctx).
+		SetContext(ctx).
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Authorization", beelzebubCloud.AuthToken).
 		SetResult([]HoneypotConfigResponseDTO{}).

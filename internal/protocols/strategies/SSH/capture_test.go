@@ -252,9 +252,7 @@ func TestSSHExpiredProducerContextStillCapturesSessionEnd(t *testing.T) {
 func TestSSHBlockedAuthenticationCaptureHonorsCancellationAndTimeout(t *testing.T) {
 	for _, mode := range []string{"cancel", "timeout", "shutdown"} {
 		t.Run(mode, func(t *testing.T) {
-			spool, err := plugins.NewDurableEvents("http://synthetic.invalid", "synthetic-token", t.TempDir(), 0, 1)
-			require.NoError(t, err)
-			t.Cleanup(spool.Close)
+			spool := durabletest.Open(t, "http://synthetic.invalid", t.TempDir(), 1)
 			require.NoError(t, spool.Enqueue(context.Background(), tracer.Event{ID: "retained-synthetic"}))
 			entered, released := make(chan struct{}), make(chan error, 1)
 			capture := tracer.NewDurableTracer(func(ctx context.Context, event tracer.Event) error {

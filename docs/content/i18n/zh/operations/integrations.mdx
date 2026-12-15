@@ -29,6 +29,8 @@ core:
 
 RabbitMQ 在 `core.tracings.rabbit-mq` 下配置。
 
+如需可选的、基于磁盘的 Cloud 事件投递，请将 `BEELZEBUB_EVENT_SPOOL_DIR` 设置为会被保留的存储。关于配置、故障行为和恢复，请参阅[持久化事件投递](/operations/event-delivery)。此选项不会改变 Cloud 配置的获取或轮询。
+
 LLM 提供商按服务配置。OpenAI 使用 `OPEN_AI_SECRET_KEY`。对于 OpenRouter 等兼容 OpenAI 的 `host`，请以 `openAISecretKey: "${OPENROUTER_API_KEY}"` 的形式引用该提供商的密钥（参见配置参考）；否则，`OPEN_AI_SECRET_KEY` 在已设置时也会被发送到该主机，这一行为已被弃用。Ollama 使用已配置的 `host`。请将访问提供商的出站流量限制在白名单内，并记录哪些捕获到的输入会被发送给各个提供商。
 
 这些集成都是可选的，对于仅使用静态处理器的本地部署并非必需。

@@ -130,6 +130,7 @@ func TestBuilderStartsStopsServicesAndPreservesFailureIsolation(t *testing.T) {
 }
 
 func TestBuilderFailedStartupClosesPollingAndSpool(t *testing.T) {
+	requireEventSpool(t)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = listener.Close() })

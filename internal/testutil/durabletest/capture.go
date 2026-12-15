@@ -4,6 +4,7 @@ package durabletest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -62,12 +63,21 @@ func New(t *testing.T) *Capture {
 	}))
 
 	t.Cleanup(c.endpoint.Close)
-	var err error
-	c.Spool, err = plugins.NewDurableEvents(c.endpoint.URL, "synthetic-token", c.Directory, 0, 0)
-	require.NoError(t, err)
-	t.Cleanup(c.Spool.Close)
+	c.Spool = Open(t, c.endpoint.URL, c.Directory, 0)
 	c.Tracer = tracer.NewDurableTracer(c.Spool.Enqueue)
 	return c
+}
+
+// Open opens a spool for t and skips t where the platform has no event spool.
+func Open(t *testing.T, uri, directory string, maxRecords int64) *plugins.DurableEvents {
+	t.Helper()
+	spool, err := plugins.NewDurableEvents(uri, "synthetic-token", directory, 0, maxRecords)
+	if errors.Is(err, errors.ErrUnsupported) {
+		t.Skip(err)
+	}
+	require.NoError(t, err)
+	t.Cleanup(spool.Close)
+	return spool
 }
 
 func (c *Capture) records() []json.RawMessage {

@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -85,6 +86,7 @@ type DurableEvents struct {
 	retryBase              time.Duration
 	retryCap               time.Duration
 	slowRetry              time.Duration
+	postTimeout            time.Duration
 }
 
 func NewDurableEvents(uri, token, directory string, maxBytes, maxRecords int64) (*DurableEvents, error) {
@@ -92,6 +94,10 @@ func NewDurableEvents(uri, token, directory string, maxBytes, maxRecords int64) 
 }
 
 func newDurableEvents(uri, token, directory string, maxBytes, maxRecords int64, syncDir func(string) error) (*DurableEvents, error) {
+	if !eventSpoolSupported {
+		return nil, fmt.Errorf("event spool is not supported on %s: %w", runtime.GOOS, errors.ErrUnsupported)
+	}
+
 	if maxBytes < 0 || maxRecords < 0 {
 		return nil, errors.New("event spool limits must be positive")
 	}
@@ -128,7 +134,7 @@ func newDurableEvents(uri, token, directory string, maxBytes, maxRecords int64, 
 		return nil, err
 	}
 
-	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = lockEventSpool(lock); err != nil {
 		lock.Close()
 		return nil, errors.New("event spool is already owned by another process")
 	}
@@ -138,13 +144,16 @@ func newDurableEvents(uri, token, directory string, maxBytes, maxRecords int64, 
 	d := &DurableEvents{directory: directory, destination: hex.EncodeToString(fingerprint[:]), maxBytes: maxBytes, maxRecords: maxRecords, lock: lock, ctx: ctx, cancel: cancel, done: make(chan struct{}), wake: make(chan struct{}, 1), syncDir: syncDir, rename: os.Rename, remove: os.Remove, writeFile: writeEventFile, retryBase: time.Second, retryCap: 30 * time.Second, slowRetry: time.Minute}
 	d.filesystemRoom = func(growth int64) error { return resourceguard.FilesystemHasRoom(directory, growth) }
 	d.memoryCheck = resourceguard.NewMemoryCheck()
+	d.postTimeout = eventRequestTimeout
 
 	d.reconcileDone = make(chan struct{})
 	d.reconcileWake = make(chan struct{}, 1)
 	d.scanUsage = d.diskUsage
-	client := &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 	d.post = func(ctx context.Context, payload []byte) (eventPostResult, error) {
+		ctx, cancel := context.WithTimeout(ctx, d.postTimeout)
+		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(uri, "/")+"/events", bytes.NewReader(payload))
 		if err != nil {
 			return eventPostResult{}, errors.New("invalid event endpoint")
@@ -361,7 +370,7 @@ func (d *DurableEvents) Close() {
 		// Serialize with a write already in progress before releasing ownership.
 		d.mu.Lock()
 		defer d.mu.Unlock()
-		syscall.Flock(int(d.lock.Fd()), syscall.LOCK_UN)
+		unlockEventSpool(d.lock)
 		d.lock.Close()
 	})
 }

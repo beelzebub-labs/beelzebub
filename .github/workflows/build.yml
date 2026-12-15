@@ -28,3 +28,6 @@ jobs:
 
       - name: Build Beelzebub
         run: go build -v ./...
+
+      - name: Build Beelzebub For Windows
+        run: GOOS=windows GOARCH=amd64 go build ./...

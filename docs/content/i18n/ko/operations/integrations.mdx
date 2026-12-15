@@ -29,6 +29,8 @@ core:
 
 RabbitMQ는 `core.tracings.rabbit-mq` 아래에서 설정합니다.
 
+디스크 기반의 선택적 Cloud 이벤트 전달을 사용하려면 `BEELZEBUB_EVENT_SPOOL_DIR`을 보존되는 스토리지로 설정하세요. 설정, 장애 시 동작, 복구는 [영속적인 이벤트 전달](/operations/event-delivery)을 참고하세요. 이 옵션은 Cloud 설정 조회나 폴링을 바꾸지 않습니다.
+
 LLM 프로바이더는 서비스별로 설정합니다. OpenAI는 `OPEN_AI_SECRET_KEY`를 사용합니다. OpenRouter 같은 OpenAI 호환 `host`의 경우 해당 프로바이더의 키를 `openAISecretKey: "${OPENROUTER_API_KEY}"`로 참조하세요(설정 레퍼런스 참고). 그렇지 않으면 `OPEN_AI_SECRET_KEY`가 설정된 경우 해당 호스트로도 전송되며, 이 동작은 더 이상 권장되지 않습니다. Ollama는 설정된 `host`를 사용합니다. 프로바이더로 향하는 아웃바운드 트래픽은 허용 목록으로 관리하고, 수집된 입력 중 무엇이 각 프로바이더로 전송되는지 문서화하세요.
 
 이러한 통합은 선택 사항이며, 정적 핸들러만 사용하는 로컬 배포에는 필요하지 않습니다.

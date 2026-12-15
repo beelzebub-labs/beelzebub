@@ -24,9 +24,7 @@ import (
 func fullCaptureSpool(t *testing.T) (*plugins.DurableEvents, string) {
 	t.Helper()
 	directory := filepath.Join(t.TempDir(), "events")
-	spool, err := plugins.NewDurableEvents("http://127.0.0.1:1", "synthetic-token", directory, 0, 1)
-	require.NoError(t, err)
-	t.Cleanup(spool.Close)
+	spool := durabletest.Open(t, "http://127.0.0.1:1", directory, 1)
 	require.NoError(t, spool.Enqueue(context.Background(), tracer.Event{ID: "already-durable"}))
 	return spool, directory
 }

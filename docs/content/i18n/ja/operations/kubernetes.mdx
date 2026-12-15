@@ -10,3 +10,27 @@ helm uninstall beelzebub --namespace deception
 ```
 
 インストールの前に、イメージタグ、サービスポート、コア YAML、サービス YAML、リソース、セキュリティコンテキスト、Ingress の値を上書きしてください。チャートはコア用の ConfigMap とサービス用の ConfigMap を Pod にマウントします。プローブ、ネットワークポリシー、シークレットの参照、永続的なイベント送信先は、クラスターの標準に従って追加してください。
+
+## 永続的な Cloud イベント [#durable-cloud-events]
+
+永続化はデフォルトで無効です。永続的なイベントに対応したセンサーイメージと、有効な Cloud 連携がある場合にのみ有効にしてください。Cloud の設定は、既存の設定およびシークレットの配布手順で渡します。スプールの設定だけでは Cloud レポートは有効になりません。
+
+```yaml
+eventSpool:
+  enabled: true
+  mountPath: /var/lib/beelzebub/events
+  maxBytes: "1073741824"
+  maxRecords: "100000"
+  persistence:
+    size: 2Gi
+    # existingClaim: sensor-events
+    # storageClassName: durable-storage
+```
+
+チャートは PVC をマウントし、3 つの `BEELZEBUB_EVENT_SPOOL_*` 変数を設定します。`existingClaim` がない場合は `<chart-fullname>-events` という名前のクレームを作成し、アンインストール後も残るよう `helm.sh/resource-policy: keep` を付与します。ストレージクラスを省略するとクラスターのデフォルトを使い、空文字列を指定するとストレージクラスを要求しません。`existingClaim` を使う場合、チャートはそのクレームを参照するだけで、作成も所有もしません。そのライフサイクルと、背後にある PV の reclaim ポリシーがストレージを保持することを確認してください。
+
+スプールを有効にする場合は `replicaCount: 1` を使い、オートスケーリングを無効にしてください。複数のレプリカやオートスケーリングでスプールを共有する構成は、チャートのレンダリング時に拒否されます。Deployment は `Recreate` を使い、ローリングアップデートで同じスプールが同時に開かれるのを防ぎます。複数のセンサーには、別々のクレームを持つ独立したリリースをデプロイしてください。
+
+イメージの実行時 UID/GID に合わせてボリュームの所有権を用意し、ストレージドライバーが対応していれば `podSecurityContext.fsGroup` を使ってください。キューの予算を超えるオーバーヘッド分のファイルシステム容量を確保し、ログは stdout か、書き込み可能な別の出力先に出してください。既存のイメージタグは変わらないため、再ビルドしたリリースを明示的に選択してください。
+
+リリースをアンインストールまたは置き換える前に、PVC の名前を記録し、そのデータを保全してください。保持したクレームを別のインストールで再利用するには、`eventSpool.persistence.existingClaim` にその名前を設定します。同じクレームを、元のエンドポイントとセンサートークンで再接続してください。送信待ちのイベントを含むクレームは削除しないでください。復旧と配信の制約については[永続的なイベント配信](/operations/event-delivery)を参照してください。

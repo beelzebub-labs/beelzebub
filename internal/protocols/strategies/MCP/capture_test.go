@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
-	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/testutil/durabletest"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
 	"github.com/mark3labs/mcp-go/mcp"
@@ -191,9 +190,7 @@ func TestMCPDisconnectCancelsBlockedDurableCapture(t *testing.T) {
 	for _, version := range []string{mcp.LATEST_LEGACY_PROTOCOL_VERSION, mcp.LATEST_PROTOCOL_VERSION} {
 		t.Run(version, func(t *testing.T) {
 			directory := t.TempDir()
-			spool, err := plugins.NewDurableEvents("http://synthetic.invalid", "synthetic-token", directory, 0, 1)
-			require.NoError(t, err)
-			t.Cleanup(spool.Close)
+			spool := durabletest.Open(t, "http://synthetic.invalid", directory, 1)
 			require.NoError(t, spool.Enqueue(context.Background(), tracer.Event{ID: "synthetic-existing"}))
 			entered, released, finished := make(chan struct{}), make(chan error, 1), make(chan struct{})
 
