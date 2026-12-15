@@ -15,7 +15,7 @@ import (
 	gocrypto_ssh "golang.org/x/crypto/ssh"
 )
 
-// A Serve failure before the first Accept (e.g. host-key generation failing)
+// A Serve failure before the first Accept (e.g. a listener error)
 // must still release Stop, which waits for the server to become ready, and
 // must be logged as an init error.
 func TestSSHStrategy_Init_ServeFailsBeforeAccept(t *testing.T) {
@@ -23,7 +23,7 @@ func TestSSHStrategy_Init_ServeFailsBeforeAccept(t *testing.T) {
 	t.Cleanup(func() { serveSSH = orig })
 	serveSSH = func(_ *ssh.Server, l net.Listener) error {
 		l.Close()
-		return errors.New("host key failure")
+		return errors.New("listener failure")
 	}
 	wait := expectLog(t, "error during init SSH Protocol")
 
