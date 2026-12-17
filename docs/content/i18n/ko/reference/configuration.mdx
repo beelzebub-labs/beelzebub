@@ -84,6 +84,7 @@ tools:
 | `handler` | string | 정적 응답 본문 |
 | `plugin` | string | 내장 또는 컴파일된 plugin 이름 |
 | `name` | string | 선택적 표시 이름 |
+| `severity` | string | 선택 사항. `low`, `medium`, `high` 중 하나를 소문자로 지정합니다. 명령이 매칭한 모든 이벤트에 기록됩니다 |
 | `methods` | string 배열 | HTTP 메서드. 중복 값과 빈 값은 거부됩니다 |
 | `headers` | string 배열 | HTTP `Name: value` 응답 헤더 |
 | `statusCode` | integer | 100부터 599까지의 HTTP 상태 코드 |
@@ -95,6 +96,25 @@ tools:
 | `patches` | patch 배열 | wire plugin 이전에 적용되는 TCP 응답 변환 |
 
 `fallbackCommand`는 같은 구조를 가지지만, 앞선 명령이 하나도 매칭되지 않을 때 선택되므로 regex는 선택 사항입니다. 핸들러도 plugin도 없는 명령은 품질 경고와 함께 수락됩니다.
+
+`severity`는 규칙이 포착한 상호작용을 분류하여 이후 단계에서 이벤트를 정렬하고 필터링할 수 있게 합니다. 이 값은 HTTP, SSH, Telnet, TCP 명령과 HTTP `fallbackCommand`에서 이벤트의 `Severity` 필드로 복사됩니다. 어떤 명령과도 매칭되지 않은 입력, `405 Method Not Allowed`로 거부된 HTTP 요청, 세션 시작과 종료에서 생긴 이벤트에는 severity가 없습니다. 필드를 생략하면 해당 규칙의 이벤트는 분류되지 않은 상태로 남으며, `low`, `medium`, `high` 이외의 값은 검증에 실패합니다.
+
+```yaml
+commands:
+  - regex: "^/wp-admin(/.*)?$"
+    handler: "Forbidden"
+    statusCode: 403
+    name: "wordpress-admin"
+    severity: "medium"
+  - regex: "^/\\.env$"
+    handler: "APP_KEY=base64:..."
+    name: "env-file"
+    severity: "high"
+fallbackCommand:
+  handler: "Not Found"
+  statusCode: 404
+  severity: "low"
+```
 
 ## 바이너리 TCP 필드 [#binary-tcp-fields]
 
