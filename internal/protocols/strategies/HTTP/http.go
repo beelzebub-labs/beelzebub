@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/plugins"
@@ -44,8 +45,12 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 	serverMux.HandleFunc("/", newHTTPHandler(servConf, tr))
 
 	srv := &http.Server{
-		Addr:    servConf.Address,
-		Handler: serverMux,
+		Addr:              servConf.Address,
+		Handler:           serverMux,
+		ReadHeaderTimeout: parser.HTTPReadHeaderTimeout,
+		ReadTimeout:       parser.HTTPReadTimeout,
+		IdleTimeout:       parser.HTTPIdleTimeout,
+		MaxHeaderBytes:    parser.HTTPMaxHeaderBytes,
 	}
 
 	listener, err := listenTCP("tcp", servConf.Address)
@@ -220,6 +225,9 @@ func newHTTPHandler(servConf parser.BeelzebubServiceConfiguration, tr tracer.Tra
 				}
 			}
 		}
+		// Bound the write: a client that never reads would otherwise hold the
+		// connection, its goroutine and the response body forever.
+		_ = http.NewResponseController(responseWriter).SetWriteDeadline(time.Now().Add(parser.HTTPResponseWriteTimeout))
 		setResponseHeaders(responseWriter, resp.Headers, resp.StatusCode)
 		fmt.Fprint(responseWriter, resp.Body)
 	}
@@ -251,11 +259,13 @@ func buildHTTPResponse(servConf parser.BeelzebubServiceConfiguration, tr tracer.
 		StatusCode: command.StatusCode,
 	}
 
+	// On a read error (ReadTimeout on a trickled body, client gone) keep the
+	// bytes that did arrive: they are still attacker input worth logging.
 	bodyBytes, err := io.ReadAll(io.LimitReader(request.Body, 1024*1024))
-	body := ""
-	if err == nil {
-		body = string(bodyBytes)
+	if err != nil {
+		log.Debugf("http body read %s: %v (%d bytes kept)", request.RequestURI, err, len(bodyBytes))
 	}
+	body := string(bodyBytes)
 	traceRequest(request, tr, command, servConf.Description, body, servConf.TrustedProxiesNets)
 
 	if command.Plugin != "" {
