@@ -5,4 +5,6 @@ description: Exposez des outils decoy qui révèlent les tentatives de prompt in
 
 Les fichiers de service MCP requièrent `tools` et n'utilisent pas `commands`. Chaque outil possède un nom, une description, des paramètres, des annotations facultatives et un handler JSON. L'endpoint Streamable HTTP est `/mcp` sur l'adresse configurée.
 
+Le listener MCP applique les mêmes délais de connexion et la même limite d'en-têtes que les services HTTP ; les flux d'événements `GET` de longue durée ne sont pas coupés pour autant.
+
 Maintenez l'outil decoy en dehors de tout périmètre d'exécution d'outils réels. Enregistrez les invocations comme des événements de sécurité, alertez en cas d'utilisation inattendue et testez avec un agent isolé. Consultez la [recette du tripwire MCP](../../recipes/mcp-tripwire).

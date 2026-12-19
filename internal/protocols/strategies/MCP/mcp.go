@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
@@ -143,7 +144,13 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 		})
 	}
 
-	httpSrv := &http.Server{Addr: servConf.Address}
+	httpSrv := &http.Server{
+		Addr:              servConf.Address,
+		ReadHeaderTimeout: parser.HTTPReadHeaderTimeout,
+		ReadTimeout:       parser.HTTPReadTimeout,
+		IdleTimeout:       parser.HTTPIdleTimeout,
+		MaxHeaderBytes:    parser.HTTPMaxHeaderBytes,
+	}
 	httpServer := server.NewStreamableHTTPServer(
 		mcpServer,
 		server.WithStreamableHTTPServer(httpSrv),
@@ -152,7 +159,14 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 		}),
 	)
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", httpServer)
+	mux.Handle("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// GET is the long-lived SSE stream and must not get a write deadline;
+		// POST/DELETE answers are short, so bound them against slow readers.
+		if r.Method != http.MethodGet {
+			_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(parser.HTTPResponseWriteTimeout))
+		}
+		httpServer.ServeHTTP(w, r)
+	}))
 	httpSrv.Handler = mux
 
 	listener, err := listenTCP("tcp", servConf.Address)

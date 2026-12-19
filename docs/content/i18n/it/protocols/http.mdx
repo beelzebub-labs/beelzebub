@@ -5,6 +5,8 @@ description: Emula applicazioni web con risposte statiche, TLS, routing sensibil
 
 Le regex dei comandi HTTP vengono confrontate con l'URI della richiesta. `methods` è opzionale; quando è presente, un URI corrispondente senza alcun metodo consentito restituisce `405 Method Not Allowed` e un header `Allow`. `GET` non implica `HEAD`. Per i comandi vale la prima corrispondenza: posiziona quindi le route specifiche prima delle catch-all.
 
+Ogni listener HTTP chiude una connessione i cui header di richiesta impiegano più di 20 secondi ad arrivare, la cui richiesta impiega più di 60 secondi a essere letta o che resta inattiva per 60 secondi, e rifiuta header di richiesta più grandi di 64 KiB. Una risposta deve essere scritta entro 60 secondi; per le risposte dei plugin il tempo parte quando il plugin termina.
+
 Usa `statusCode`, `headers` e `handler` per le risposte statiche. `LLMHoneypot` può essere usato come fallback per le richieste senza corrispondenza, mentre `MazeHoneypot` genera un labirinto di directory in stile Apache che si espande progressivamente. Configura sempre insieme certificato e chiave TLS. Configura `trustedProxies` solo per le reti sotto il tuo controllo.
 
 Prova [il primo servizio](../../getting-started/first-service) e la [ricetta HTTP](../../recipes/http-decoy).

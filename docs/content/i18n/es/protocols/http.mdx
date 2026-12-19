@@ -5,6 +5,8 @@ description: Emula aplicaciones web con respuestas estáticas, TLS, enrutamiento
 
 Las expresiones regulares de los comandos HTTP se comparan con la URI de la solicitud. `methods` es opcional; cuando está presente, una URI coincidente sin ningún método permitido devuelve `405 Method Not Allowed` y una cabecera `Allow`. `GET` no implica `HEAD`. En los comandos prevalece la primera coincidencia, así que coloca las rutas específicas antes de las rutas comodín.
 
+Cada listener HTTP cierra una conexión cuyos encabezados de solicitud tardan más de 20 segundos en llegar, cuya solicitud tarda más de 60 segundos en leerse o que permanece inactiva durante 60 segundos, y rechaza encabezados de solicitud de más de 64 KiB. Una respuesta debe escribirse en 60 segundos; para las respuestas de plugins ese tiempo empieza cuando el plugin termina.
+
 Usa `statusCode`, `headers` y `handler` para las respuestas estáticas. `LLMHoneypot` puede usarse como alternativa para las solicitudes sin coincidencia, mientras que `MazeHoneypot` genera un laberinto de directorios al estilo de Apache que se expande continuamente. Configura conjuntamente el par de certificado y clave TLS. Configura `trustedProxies` únicamente para las redes que controles.
 
 Prueba el [primer servicio](../../getting-started/first-service) y la [receta HTTP](../../recipes/http-decoy).
