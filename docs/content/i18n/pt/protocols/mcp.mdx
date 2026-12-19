@@ -5,4 +5,6 @@ description: Exponha ferramentas decoy que revelam tentativas de prompt injectio
 
 Os arquivos de serviço MCP exigem `tools` e não usam `commands`. Cada ferramenta tem um nome, uma descrição, parâmetros, anotações opcionais e um handler JSON. O endpoint Streamable HTTP é `/mcp` no endereço configurado.
 
+Sessões MCP ociosas são liberadas após 10 minutos, de modo que clientes que nunca enviam `DELETE`, como a maioria dos scanners, não conseguem fazer a memória crescer sem limite.
+
 Mantenha a ferramenta decoy fora de qualquer fronteira de execução de ferramentas reais. Registre as invocações como eventos de segurança, alerte sobre usos inesperados e teste com um agente isolado. Consulte a [receita de tripwire MCP](../../recipes/mcp-tripwire).
