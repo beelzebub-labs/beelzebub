@@ -149,7 +149,6 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 		ReadHeaderTimeout: parser.HTTPReadHeaderTimeout,
 		ReadTimeout:       parser.HTTPReadTimeout,
 		IdleTimeout:       parser.HTTPIdleTimeout,
-		MaxHeaderBytes:    parser.HTTPMaxHeaderBytes,
 	}
 	httpServer := server.NewStreamableHTTPServer(
 		mcpServer,

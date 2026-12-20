@@ -22,7 +22,7 @@ func TestHTTP_Init_setsServerLimits(t *testing.T) {
 	assert.Equal(t, parser.HTTPReadHeaderTimeout, srv.ReadHeaderTimeout)
 	assert.Equal(t, parser.HTTPReadTimeout, srv.ReadTimeout)
 	assert.Equal(t, parser.HTTPIdleTimeout, srv.IdleTimeout)
-	assert.Equal(t, parser.HTTPMaxHeaderBytes, srv.MaxHeaderBytes)
+	assert.Zero(t, srv.MaxHeaderBytes, "keep net/http's 1 MiB default so oversized headers are still logged")
 	assert.Zero(t, srv.WriteTimeout, "a server WriteTimeout would cut slow plugin responses")
 }
 

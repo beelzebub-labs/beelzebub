@@ -50,7 +50,6 @@ func (httpStrategy *HTTPStrategy) Init(servConf parser.BeelzebubServiceConfigura
 		ReadHeaderTimeout: parser.HTTPReadHeaderTimeout,
 		ReadTimeout:       parser.HTTPReadTimeout,
 		IdleTimeout:       parser.HTTPIdleTimeout,
-		MaxHeaderBytes:    parser.HTTPMaxHeaderBytes,
 	}
 
 	listener, err := listenTCP("tcp", servConf.Address)
