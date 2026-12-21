@@ -9,7 +9,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/beelzebub-labs/beelzebub/v3/internal/resourceguard"
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promauto"
@@ -189,7 +188,10 @@ type tracer struct {
 	legacyDequeued            atomic.Uint64
 	legacyWaiters             atomic.Int64
 	legacyDisconnectedWaiters atomic.Int64
-	memoryCheck               func() error
+	// memoryCheck, when set, refuses volatile capture under memory pressure.
+	// Only tests set it: with the spool off, capture is bounded by count, as
+	// before durable delivery. The durable path runs its own check.
+	memoryCheck func() error
 }
 
 var lock = &sync.Mutex{}
@@ -200,9 +202,8 @@ func GetInstance(defaultStrategy Strategy) *tracer {
 	defer lock.Unlock()
 	if singleton == nil {
 		singleton = &tracer{
-			strategy:    defaultStrategy,
-			eventsChan:  make(chan Event, Workers),
-			memoryCheck: resourceguard.NewMemoryCheck(),
+			strategy:   defaultStrategy,
+			eventsChan: make(chan Event, Workers),
 			eventsTotal: promauto.NewCounter(prometheus.CounterOpts{
 				Namespace: "beelzebub",
 				Name:      "events_total",

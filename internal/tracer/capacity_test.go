@@ -140,6 +140,12 @@ func TestLegacyWaitingCapacityRemainsBoundedWithDeliveryProgress(t *testing.T) {
 	require.Equal(t, "recovered", (<-tr.eventsChan).ID)
 }
 
+// With the spool off, capture must not depend on host or cgroup memory use,
+// as before durable delivery existed: the memory queue is bounded by count.
+func TestDefaultTracerHasNoMemoryAdmission(t *testing.T) {
+	require.Nil(t, GetInstance(func(Event) {}).memoryCheck)
+}
+
 func TestLegacyMemoryPressureReleasesWaitersAndRecovers(t *testing.T) {
 	tr := capacityTracer()
 	for range Workers {
