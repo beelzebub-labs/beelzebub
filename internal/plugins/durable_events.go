@@ -905,16 +905,19 @@ func (d *DurableEvents) deliver(path string) (time.Duration, bool) {
 		return d.slowRetry, err == nil
 	}
 
+	// A record for another URI or token is never sent under this one, and must
+	// not hold the head of the queue for the records that can be sent.
+	if record.Destination != "" && record.Destination != d.destination {
+		err = d.quarantine(path, "destination")
+		d.mu.Unlock()
+		return d.slowRetry, err == nil
+	}
+
 	// Also makes a rename whose earlier directory fsync failed durable before POST.
 	err = d.syncDir(d.directory)
 	d.mu.Unlock()
 	if err != nil {
 		return 0, false
-	}
-
-	if record.Destination != "" && record.Destination != d.destination {
-		log.Error("Pending event destination or token changed; restore original settings before replay")
-		return d.slowRetry, false
 	}
 
 	result, err := d.post(d.ctx, record.Payload)

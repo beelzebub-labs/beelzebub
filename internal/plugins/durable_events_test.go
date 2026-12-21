@@ -375,8 +375,47 @@ func TestDurableEventsTokenChangeRetainsRecords(t *testing.T) {
 	}
 
 	_, done := changed.deliver(pendingFiles(t, directory)[0])
-	require.False(t, done)
-	require.Len(t, pendingFiles(t, directory), 1)
+	require.True(t, done)
+	require.Empty(t, pendingFiles(t, directory))
+	quarantined, err := filepath.Glob(filepath.Join(directory, "quarantine", "*.destination.*"))
+	require.NoError(t, err)
+	require.Len(t, quarantined, 1, "the old record is kept, not sent")
+}
+
+func TestDurableEventsDestinationChangeDoesNotBlockNewEvents(t *testing.T) {
+	var posts, stale atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "replacement-token" {
+			stale.Add(1)
+		}
+
+		posts.Add(1)
+		body, _ := io.ReadAll(r.Body)
+		w.Write(body)
+	}))
+	defer server.Close()
+
+	directory := t.TempDir()
+	old := testDelivery(t, server.URL, directory, 0, 0)
+	require.NoError(t, old.Enqueue(context.Background(), durableTestEvent()))
+	old.Close()
+
+	d, err := NewDurableEvents(server.URL, "replacement-token", directory, 0, 0)
+	require.NoError(t, err)
+	d.retryBase = 5 * time.Millisecond
+	d.slowRetry = 10 * time.Millisecond
+	defer d.Close()
+	d.Start()
+	for range 3 {
+		require.NoError(t, d.Enqueue(context.Background(), durableTestEvent()))
+	}
+
+	eventuallyEmpty(t, directory)
+	require.Equal(t, int32(3), posts.Load())
+	require.Zero(t, stale.Load(), "a record for the old token was sent")
+	quarantined, err := filepath.Glob(filepath.Join(directory, "quarantine", "*.destination.*"))
+	require.NoError(t, err)
+	require.Len(t, quarantined, 1)
 }
 
 func TestDurableEventsRetryAfter(t *testing.T) {
