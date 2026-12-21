@@ -125,6 +125,29 @@ func TestMemoryCgroupV1AndPrivateNamespace(t *testing.T) {
 	}
 }
 
+// A cgroup that no mount here reaches is skipped: a hybrid host lists a v2 path
+// with only v1 mounted, or the path lies outside the cgroup2 mount's root. The
+// visible groups and host memory are still checked.
+func TestMemorySkipsCgroupWithoutReachableMount(t *testing.T) {
+	const v1 = "/sys/fs/cgroup/memory/docker/abc/"
+	for _, tc := range []struct{ membership, mount, pressureFile, pressure string }{
+		{"12:memory:/docker/abc\n0::/system.slice/containerd.service\n", "10 1 0:1 / /sys/fs/cgroup/memory rw - cgroup cgroup rw,memory\n", v1 + "memory.usage_in_bytes", "80"},
+		{"0::/tenant/sensor\n", "malformed\n10 1 0:1 / /cg rw - tmpfs tmpfs rw\n", "/proc/meminfo", "MemTotal: 100 kB\nMemAvailable: 20 kB\n"},
+		{"0::/other\n", "10 1 0:1 /tenant /cg rw - cgroup2 cgroup rw\n", "/proc/meminfo", "MemTotal: 100 kB\nMemAvailable: 20 kB\n"},
+	} {
+		g, files := memoryFixture()
+		files["/proc/meminfo"] = "MemTotal: 100 kB\nMemAvailable: 90 kB\n"
+		files["/proc/self/cgroup"] = tc.membership
+		files["/proc/self/mountinfo"] = tc.mount
+		files[v1+"memory.limit_in_bytes"] = "100"
+		files[v1+"memory.usage_in_bytes"] = "50"
+		files[v1+"memory.stat"] = "total_inactive_file 0\n"
+		require.NoError(t, g.check(), tc.membership)
+		files[tc.pressureFile] = tc.pressure
+		require.ErrorIs(t, g.check(), ErrMemoryPressure, tc.membership)
+	}
+}
+
 func TestMemoryDiscoveryFailuresCanRecover(t *testing.T) {
 	for _, path := range []string{"/proc/self/cgroup", "/proc/self/mountinfo"} {
 		g, files := memoryFixture()
@@ -137,8 +160,6 @@ func TestMemoryDiscoveryFailuresCanRecover(t *testing.T) {
 
 	for _, tc := range []struct{ membership, mount string }{
 		{"malformed", ""},
-		{"0::/tenant/sensor", "malformed\n10 1 0:1 / /cg rw - tmpfs tmpfs rw"},
-		{"0::/other", "10 1 0:1 /tenant /cg rw - cgroup2 cgroup rw"},
 		{"0::relative", "10 1 0:1 / /cg rw - cgroup2 cgroup rw"},
 	} {
 		g, files := memoryFixture()

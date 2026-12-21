@@ -258,7 +258,10 @@ func (g *memoryGuard) discoverGroups() ([]memoryGroup, error) {
 		}
 
 		if !found {
-			return nil, errors.New("memory controller mount unavailable")
+			// No mount here reaches this cgroup: a hybrid host lists a v2 path
+			// with only v1 mounted, or the path lies outside the root of the
+			// cgroup2 mount. The visible groups and host memory are still checked.
+			log.WithField("cgroup", line).Warn("Memory cgroup not reachable through any mount here; its limit is not checked")
 		}
 	}
 
