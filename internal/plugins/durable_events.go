@@ -323,6 +323,8 @@ func syncEventDirectory(path string) error {
 // Persist each entry naming the spool, from the filesystem root down. Sync
 // existing entries too: a previous initialization may have created a directory
 // and then failed its parent fsync. A retry must not mistake that for durability.
+// The exception is a parent this process may traverse but not open: no retry can
+// sync it, so nothing is created there and an existing entry is accepted as is.
 // This runs only during initialization, never on the per-event capture path.
 func makeDurableEventDirectory(path string, syncDir func(string) error) error {
 	parent := filepath.Dir(path)
@@ -334,10 +336,22 @@ func makeDurableEventDirectory(path string, syncDir func(string) error) error {
 		return err
 	}
 
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		f, err := os.Open(parent)
+		if err != nil {
+			return fmt.Errorf("sync parent directory %q: %w", parent, err)
+		}
+
+		f.Close()
+	}
+
+	existed := false
 	if err := os.Mkdir(path, 0700); err != nil {
 		if !os.IsExist(err) {
 			return err
 		}
+
+		existed = true
 
 		info, statErr := os.Stat(path)
 		if statErr != nil {
@@ -350,6 +364,10 @@ func makeDurableEventDirectory(path string, syncDir func(string) error) error {
 	}
 
 	if err := syncDir(parent); err != nil {
+		if existed && errors.Is(err, os.ErrPermission) {
+			return nil
+		}
+
 		return fmt.Errorf("sync parent directory %q: %w", parent, err)
 	}
 

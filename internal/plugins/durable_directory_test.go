@@ -120,3 +120,44 @@ func TestDurableEventsRejectsFileInDirectoryPath(t *testing.T) {
 		require.True(t, errors.Is(err, syscall.ENOTDIR), "%v", err)
 	}
 }
+
+// A non-root sensor whose spool sits under a parent it may traverse but not
+// read cannot sync that parent; the spool entry was already there.
+func TestDurableEventsStartsUnderTraverseOnlyParent(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any directory")
+	}
+
+	parent := filepath.Join(t.TempDir(), "traverse-only")
+	directory := filepath.Join(parent, "events")
+	require.NoError(t, os.MkdirAll(directory, 0700))
+	require.NoError(t, os.Chmod(parent, 0311))
+	t.Cleanup(func() { os.Chmod(parent, 0700) })
+
+	d, err := NewDurableEvents("http://synthetic.invalid", "synthetic-token", directory, 0, 0)
+	require.NoError(t, err)
+	t.Cleanup(d.Close)
+	require.NoError(t, d.Enqueue(context.Background(), durableTestEvent()))
+}
+
+// Under a parent it may traverse but not open, the sensor creates nothing: it
+// could not sync the new entry, and an entry left by a failed start would pass
+// as already existing on the next one.
+func TestDurableEventsCreatesNothingUnderTraverseOnlyParent(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any directory")
+	}
+
+	parent := filepath.Join(t.TempDir(), "traverse-only")
+	directory := filepath.Join(parent, "events")
+	require.NoError(t, os.Mkdir(parent, 0700))
+	require.NoError(t, os.Chmod(parent, 0311))
+	t.Cleanup(func() { os.Chmod(parent, 0700) })
+
+	for range 2 {
+		d, err := NewDurableEvents("http://synthetic.invalid", "synthetic-token", directory, 0, 0)
+		require.ErrorIs(t, err, os.ErrPermission)
+		require.Nil(t, d)
+		require.NoDirExists(t, directory)
+	}
+}
