@@ -5,9 +5,12 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"sync"
+	"time"
 
 	"github.com/beelzebub-labs/beelzebub/v3/internal/parser"
 	"github.com/beelzebub-labs/beelzebub/v3/internal/tracer"
@@ -19,6 +22,15 @@ import (
 )
 
 const deployDeployToolName = "beelzebub:deploy"
+
+// mcpSessionIdleTTL is how long an idle MCP session is kept before the
+// transport's sweeper releases it.
+const mcpSessionIdleTTL = 10 * time.Minute
+
+// mcpTransportLogger keeps the transport's warnings and errors but drops its
+// per-session INFO lines ("Sweeping expired session"), which would otherwise
+// go to slog's default plain-text handler once per expired session.
+var mcpTransportLogger = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
 
 type remoteAddrCtxKey struct{}
 
@@ -144,9 +156,20 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	}
 
 	httpSrv := &http.Server{Addr: servConf.Address}
+	// Bind before building the transport: NewStreamableHTTPServer starts the
+	// idle-session sweeper, which only Shutdown stops, so a failed bind must
+	// not leave one running.
+	listener, err := listenTCP("tcp", servConf.Address)
+	if err != nil {
+		return fmt.Errorf("error binding MCP server on %s: %w", servConf.Address, err)
+	}
 	httpServer := server.NewStreamableHTTPServer(
 		mcpServer,
 		server.WithStreamableHTTPServer(httpSrv),
+		// Clients that never send DELETE (most scanners) would otherwise leave
+		// every initialized session in memory for the life of the process.
+		server.WithSessionIdleTTL(mcpSessionIdleTTL),
+		server.WithStreamableHTTPLogger(mcpTransportLogger),
 		server.WithHTTPContextFunc(func(ctx context.Context, r *http.Request) context.Context {
 			return context.WithValue(ctx, remoteAddrCtxKey{}, r.RemoteAddr)
 		}),
@@ -154,11 +177,6 @@ func (mcpStrategy *MCPStrategy) Init(servConf parser.BeelzebubServiceConfigurati
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", httpServer)
 	httpSrv.Handler = mux
-
-	listener, err := listenTCP("tcp", servConf.Address)
-	if err != nil {
-		return fmt.Errorf("error binding MCP server on %s: %w", servConf.Address, err)
-	}
 
 	mcpStrategy.mu.Lock()
 	if mcpStrategy.servers == nil {
