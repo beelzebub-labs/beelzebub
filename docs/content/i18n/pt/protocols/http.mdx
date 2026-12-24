@@ -7,4 +7,6 @@ As regexes de comandos HTTP são comparadas com a URI da requisição. `methods`
 
 Use `statusCode`, `headers` e `handler` para respostas estáticas. O `LLMHoneypot` pode ser usado como fallback para requisições sem correspondência, enquanto o `MazeHoneypot` gera um labirinto de diretórios em expansão, no estilo do Apache. O `MazeHoneypot` aplica escape HTML ao caminho da requisição em toda resposta servida como `text/html`. Configure os pares de certificado/chave TLS sempre em conjunto. Configure `trustedProxies` apenas para redes que você controla.
 
+Cada entrada de `headers` é dividida em nome e valor no primeiro dois-pontos, então um valor como uma URL absoluta em `Location` ou uma data mantém seus próprios dois-pontos.
+
 Experimente o [primeiro serviço](../../getting-started/first-service) e a [receita HTTP](../../recipes/http-decoy).

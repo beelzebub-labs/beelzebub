@@ -7,4 +7,6 @@ HTTP command regexes match the request URI. `methods` is optional; when present,
 
 Use `statusCode`, `headers`, and `handler` for static responses. `LLMHoneypot` can be used as a fallback for unmatched requests, while `MazeHoneypot` generates an expanding Apache-style directory maze. `MazeHoneypot` HTML-escapes the request path in every response it serves as `text/html`. Configure TLS certificate/key pairs together. Configure `trustedProxies` only for networks you control.
 
+Each `headers` entry is split at its first colon into name and value, so a value such as an absolute `Location` URL or a date keeps its own colons.
+
 Try the [first service](../../getting-started/first-service) and the [HTTP recipe](../../recipes/http-decoy).

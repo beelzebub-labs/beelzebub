@@ -7,4 +7,6 @@ Le regex dei comandi HTTP vengono confrontate con l'URI della richiesta. `method
 
 Usa `statusCode`, `headers` e `handler` per le risposte statiche. `LLMHoneypot` può essere usato come fallback per le richieste senza corrispondenza, mentre `MazeHoneypot` genera un labirinto di directory in stile Apache che si espande progressivamente. `MazeHoneypot` applica l'escape HTML al percorso della richiesta in ogni risposta servita come `text/html`. Configura sempre insieme certificato e chiave TLS. Configura `trustedProxies` solo per le reti sotto il tuo controllo.
 
+Ogni voce di `headers` viene divisa in nome e valore al primo due punti, quindi un valore come un URL assoluto in `Location` o una data mantiene i propri due punti.
+
 Prova [il primo servizio](../../getting-started/first-service) e la [ricetta HTTP](../../recipes/http-decoy).

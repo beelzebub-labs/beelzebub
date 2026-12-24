@@ -7,4 +7,6 @@ HTTP 命令的正则表达式匹配的是请求 URI。`methods` 是可选的；�
 
 使用 `statusCode`、`headers` 和 `handler` 定义静态响应。`LLMHoneypot` 可以用作未匹配请求的回退，而 `MazeHoneypot` 会生成一个不断扩展的 Apache 风格目录迷宫。`MazeHoneypot` 在每个以 `text/html` 返回的响应中都会对请求路径进行 HTML 转义。TLS 证书和密钥必须成对配置。请仅为你所掌控的网络配置 `trustedProxies`。
 
+`headers` 中的每一项都在第一个冒号处拆分为名称和值，因此绝对 URL 形式的 `Location` 或日期等值会保留自身的冒号。
+
 不妨试试[第一个服务](../../getting-started/first-service)和 [HTTP 实践示例](../../recipes/http-decoy)。
