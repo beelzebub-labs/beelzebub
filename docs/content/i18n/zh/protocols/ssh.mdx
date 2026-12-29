@@ -3,7 +3,7 @@ title: SSH 欺骗
 description: 通过静态命令或有状态的 LLM 响应来模拟交互式 SSH 会话。
 ---
 
-设置 `serverVersion`、`serverName` 和 `passwordRegex`，以塑造握手和认证面。命令处理器接收原始输入；LLM 会话还会收到每个会话的历史记录。请设置一个有限的 `deadlineTimeoutSeconds`，并使用虚构凭据。
+设置 `serverVersion`、`serverName` 和 `passwordRegex`，以塑造握手和认证面。命令处理器接收原始输入。LLM 会话还会收到与服务地址、客户端 IP 地址和用户名这一组合对应的对话历史记录。使用相同的 IP 地址和用户名重新连接到同一服务时，会保留之前的对话历史记录。每个 SSH 服务单独保存自己的历史记录。请设置一个有限的 `deadlineTimeoutSeconds`，并使用虚构凭据。
 
 Beelzebub 每次启动 SSH 服务时都会生成新的 RSA-2048 主机密钥，包括在配置更改后通过热重载重启该服务时，因此保存了先前密钥的客户端会看到主机密钥已更改。
 

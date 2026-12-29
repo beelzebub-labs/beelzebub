@@ -3,7 +3,7 @@ title: SSH-Deception
 description: Interaktive SSH-Sitzungen mit statischen Commands oder zustandsbehafteten LLM-Antworten emulieren.
 ---
 
-Setzen Sie `serverVersion`, `serverName` und `passwordRegex`, um den Handshake und die Authentifizierungsoberfläche zu gestalten. Command-Handler erhalten die rohe Eingabe; LLM-Sitzungen erhalten zusätzlich den Verlauf der jeweiligen Sitzung. Setzen Sie einen endlichen Wert für `deadlineTimeoutSeconds` und verwenden Sie synthetische Zugangsdaten.
+Setzen Sie `serverVersion`, `serverName` und `passwordRegex`, um den Handshake und die Authentifizierungsoberfläche zu gestalten. Command-Handler erhalten die rohe Eingabe. LLM-Sitzungen erhalten zusätzlich den Gesprächsverlauf für die jeweilige Kombination aus Dienstadresse, Client-IP-Adresse und Benutzernamen. Wenn Sie sich mit derselben IP-Adresse und demselben Benutzernamen erneut mit dem Dienst verbinden, bleibt der Verlauf erhalten. Jeder SSH-Dienst führt einen eigenen Verlauf. Setzen Sie einen endlichen Wert für `deadlineTimeoutSeconds` und verwenden Sie synthetische Zugangsdaten.
 
 Beelzebub erzeugt bei jedem Start eines SSH-Dienstes einen neuen RSA-2048-Hostschlüssel, auch wenn ein Hot-Reload ihn nach einer Konfigurationsänderung neu startet; Clients, die den vorherigen Schlüssel gespeichert haben, sehen daher einen geänderten Hostschlüssel.
 
