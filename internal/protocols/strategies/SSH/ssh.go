@@ -111,7 +111,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
-	sessionKey := "SSH" + host + sess.User()
+	sessionKey := "SSH|" + servConf.Address + "|" + host + "|" + sess.User()
 
 	if sess.RawCommand() != "" {
 		var histories []plugins.Message
