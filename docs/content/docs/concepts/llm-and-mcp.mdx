@@ -7,6 +7,8 @@ description: Use adaptive responses and decoy tools to study attacker behavior a
 
 Output validation sends the model-generated response (not the attacker's original command) to the validation model as a `user` message, following the system-role validation prompt, so OpenAI-compatible backends that require a user-role message (for example vLLM) accept the request. A response that fails validation is discarded rather than returned to the client.
 
+When OpenAI or Ollama returns an HTTP 4xx or 5xx response, `LLMHoneypot` propagates an error, allowing each protocol to apply its existing fallback behavior.
+
 MCP services expose decoy tools over Streamable HTTP at `/mcp`. A tool invocation that should never occur under normal agent behavior is a high-signal prompt-injection indicator. Make tool descriptions realistic, log the exact invocation, and isolate the MCP service from real tools and credentials.
 
 LLM output is untrusted input. Apply guardrails, limit egress, avoid real secrets, and test provider failure behavior before exposing a service.
