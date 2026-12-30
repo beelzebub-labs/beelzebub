@@ -7,4 +7,6 @@ Les regex des commandes HTTP sont appliquées à l'URI de la requête. `methods`
 
 Utilisez `statusCode`, `headers` et `handler` pour les réponses statiques. `LLMHoneypot` peut servir de fallback pour les requêtes sans correspondance, tandis que `MazeHoneypot` génère un labyrinthe de répertoires de style Apache qui s'étend au fil de l'exploration. `MazeHoneypot` échappe le chemin de la requête en HTML dans chaque réponse servie en `text/html`. Configurez les paires certificat/clé TLS ensemble. Ne configurez `trustedProxies` que pour des réseaux que vous contrôlez.
 
+Chaque entrée de `headers` est coupée en nom et valeur au premier deux-points, donc une valeur comme une URL absolue dans `Location` ou une date garde ses propres deux-points.
+
 Essayez le [premier service](../../getting-started/first-service) et la [recette HTTP](../../recipes/http-decoy).

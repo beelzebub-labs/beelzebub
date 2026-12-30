@@ -7,4 +7,6 @@ Las expresiones regulares de los comandos HTTP se comparan con la URI de la soli
 
 Usa `statusCode`, `headers` y `handler` para las respuestas estáticas. `LLMHoneypot` puede usarse como alternativa para las solicitudes sin coincidencia, mientras que `MazeHoneypot` genera un laberinto de directorios al estilo de Apache que se expande continuamente. `MazeHoneypot` aplica escape HTML a la ruta de la solicitud en cada respuesta que sirve como `text/html`. Configura conjuntamente el par de certificado y clave TLS. Configura `trustedProxies` únicamente para las redes que controles.
 
+Cada entrada de `headers` se divide en nombre y valor por su primer signo de dos puntos, así que un valor como una URL absoluta en `Location` o una fecha conserva sus propios dos puntos.
+
 Prueba el [primer servicio](../../getting-started/first-service) y la [receta HTTP](../../recipes/http-decoy).

@@ -7,4 +7,6 @@ Die Regexe von HTTP-Commands werden gegen die Request-URI geprüft. `methods` is
 
 Verwenden Sie `statusCode`, `headers` und `handler` für statische Antworten. `LLMHoneypot` kann als Fallback für nicht gematchte Requests dienen, während `MazeHoneypot` ein immer weiter wachsendes Verzeichnislabyrinth im Apache-Stil erzeugt. In jeder Antwort, die `MazeHoneypot` als `text/html` ausliefert, wird der Request-Pfad HTML-escapt. Konfigurieren Sie TLS-Zertifikat und -Schlüssel stets als Paar. Konfigurieren Sie `trustedProxies` nur für Netzwerke, die Sie kontrollieren.
 
+Jeder Eintrag in `headers` wird am ersten Doppelpunkt in Name und Wert geteilt, sodass ein Wert wie eine absolute `Location`-URL oder ein Datum seine eigenen Doppelpunkte behält.
+
 Probieren Sie den [ersten Dienst](../../getting-started/first-service) und das [HTTP-Rezept](../../recipes/http-decoy) aus.
