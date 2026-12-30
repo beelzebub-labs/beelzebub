@@ -393,6 +393,9 @@ func (llmHoneypot *LLMHoneypot) ollamaCaller(messages []Message) (string, error)
 	if err != nil {
 		return "", err
 	}
+	if response.IsError() {
+		return "", fmt.Errorf("Ollama returned HTTP %d", response.StatusCode())
+	}
 	log.Debug(response)
 
 	return removeQuotes(response.Result().(*Response).Message.Content), nil
