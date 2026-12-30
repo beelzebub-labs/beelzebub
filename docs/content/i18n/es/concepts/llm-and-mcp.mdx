@@ -5,6 +5,8 @@ description: Usa respuestas adaptativas y herramientas señuelo para estudiar el
 
 `LLMHoneypot` usa OpenAI u Ollama para generar respuestas con la forma del protocolo y puede mantener un historial por sesión. Configura el proveedor, el modelo, el host, los prompts de validación y la limitación de tasa cuando corresponda. Las credenciales de OpenAI deben proceder de `OPEN_AI_SECRET_KEY`.
 
+Si OpenAI u Ollama responde con un código HTTP 4xx o 5xx, `LLMHoneypot` propaga el error para que cada protocolo aplique su mecanismo de respaldo habitual.
+
 Los servicios MCP exponen herramientas señuelo mediante Streamable HTTP en `/mcp`. La invocación de una herramienta que nunca debería producirse con un comportamiento normal del agente es un indicador de inyección de prompts de alta fiabilidad. Haz que las descripciones de las herramientas sean realistas, registra la invocación exacta y aísla el servicio MCP de las herramientas y credenciales reales.
 
 La salida de un LLM es una entrada no confiable. Aplica barreras de seguridad, limita el tráfico saliente, evita los secretos reales y prueba el comportamiento ante fallos del proveedor antes de exponer un servicio.
