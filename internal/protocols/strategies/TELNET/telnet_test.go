@@ -750,7 +750,7 @@ func TestHandleTelnetConnection_PluginError(t *testing.T) {
 		Commands:               []parser.Command{{Regex: regexp.MustCompile("^ls$"), Plugin: "telnet-error-cmd", Handler: "fallback"}},
 	}
 	strategy := newTelnetStrategy()
-	strategy.Sessions.Append("TELNETadmin", plugins.Message{Role: plugins.USER.String(), Content: "old"})
+	strategy.Sessions.Append("TELNET|||admin", plugins.Message{Role: plugins.USER.String(), Content: "old"})
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
