@@ -16,7 +16,7 @@ commands:
     headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
     statusCode: 200
   - regex: "^/(_all/|\\*/|backups-config/)?_search"
-    handler: '{"took":3,"timed_out":false,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0},"hits":{"total":{"value":3,"relation":"eq"},"max_score":1.0,"hits":[{"_index":"backups-config","_id":"1","_score":1.0,"_source":{"job":"nightly-db","target":"s3","download_url":"https://registry.acme-internal.net/v2/","user":"backup-svc","password":"Bkp!2026_acme"}},{"_index":"backups-config","_id":"2","_score":1.0,"_source":{"job":"weekly-files","target":"sftp://10.0.4.21/backups","user":"backup-svc"}},{"_index":"backups-config","_id":"3","_score":1.0,"_source":{"job":"panel","url":"https://registry.acme-internal.net/v2/","note":"panel de restauración"}}]}}'
+    handler: '{"took":3,"timed_out":false,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0},"hits":{"total":{"value":3,"relation":"eq"},"max_score":1.0,"hits":[{"_index":"backups-config","_id":"1","_score":1.0,"_source":{"job":"nightly-db","target":"s3","download_url":"https://registry.acme-internal.net/v2/","user":"backup-svc","password":"example-only-password"}},{"_index":"backups-config","_id":"2","_score":1.0,"_source":{"job":"weekly-files","target":"sftp://10.0.4.21/backups","user":"backup-svc"}},{"_index":"backups-config","_id":"3","_score":1.0,"_source":{"job":"panel","url":"https://registry.acme-internal.net/v2/","note":"panel de restauración"}}]}}'
     headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
     statusCode: 200
   - regex: "^/(customers|orders-2026|app-logs-2026\\.12)/_search"

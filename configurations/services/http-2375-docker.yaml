@@ -20,7 +20,7 @@ commands:
     headers: ["Content-Type: application/json", "Api-Version: 1.47", "Server: Docker/27.5.1 (linux)"]
     statusCode: 200
   - regex: "^(/v1\\.[0-9]+)?/containers/[0-9a-zA-Z_.-]+/json"
-    handler: '{"Id":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789","Name":"/web","State":{"Status":"running","Running":true,"Pid":2481},"Image":"registry.acme-internal.net/web:2.14.3","Config":{"Hostname":"abcdef012345","Env":["NODE_ENV=production","DATABASE_URL=postgres://web:Pg_W3b_2026!@postgres:5432/web","REGISTRY_URL=https://registry.acme-internal.net/v2/","PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"],"Cmd":["node","server.js"],"Image":"registry.acme-internal.net/web:2.14.3"},"Mounts":[{"Type":"bind","Source":"/srv/web/uploads","Destination":"/app/uploads","RW":true}]}'
+    handler: '{"Id":"abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789","Name":"/web","State":{"Status":"running","Running":true,"Pid":2481},"Image":"registry.acme-internal.net/web:2.14.3","Config":{"Hostname":"abcdef012345","Env":["NODE_ENV=production","DATABASE_URL=postgres://web:example-only-password@postgres:5432/web","REGISTRY_URL=https://registry.acme-internal.net/v2/","PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"],"Cmd":["node","server.js"],"Image":"registry.acme-internal.net/web:2.14.3"},"Mounts":[{"Type":"bind","Source":"/srv/web/uploads","Destination":"/app/uploads","RW":true}]}'
     headers: ["Content-Type: application/json", "Api-Version: 1.47", "Server: Docker/27.5.1 (linux)"]
     statusCode: 200
   - regex: "^(/v1\\.[0-9]+)?/images/json"
