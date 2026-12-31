@@ -3,6 +3,7 @@ package plugins
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -408,6 +409,40 @@ func TestMazeHoneypot_FileResponse_HTML(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Contains(t, resp.ContentType, "text/html")
+}
+
+func TestMazeHoneypot_FileResponse_HTMLEscapesPath(t *testing.T) {
+	maze := &MazeHoneypot{}
+
+	tests := []struct {
+		target  string
+		raw     string
+		escaped string
+	}{
+		{"/x/%3Cscript%3Ealert(1)%3C/script%3E.htm", "<script>", "&lt;script&gt;"},
+		{"/x/%3Cimg%20src=x%20onerror=alert(1)%3E.html", "<img", "&lt;img"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.target, func(t *testing.T) {
+			resp := maze.HandleRequest(httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			assert.Equal(t, http.StatusOK, resp.StatusCode)
+			assert.Contains(t, resp.ContentType, "text/html")
+			assert.NotContains(t, resp.Body, tt.raw)
+			assert.Contains(t, resp.Body, tt.escaped)
+		})
+	}
+}
+
+func TestMazeHoneypot_FileResponse_PlainTextKeepsPath(t *testing.T) {
+	maze := &MazeHoneypot{}
+
+	resp := maze.HandleRequest(newRequest("/x/a<b>&c.cfg"))
+
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, resp.ContentType, "text/plain")
+	assert.Contains(t, resp.Body, "/x/a<b>&c.cfg")
 }
 
 func TestMazeHoneypot_FileResponse_BinaryFile(t *testing.T) {

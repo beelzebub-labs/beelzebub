@@ -3,7 +3,7 @@ title: Deception SSH
 description: Emula sessioni SSH interattive con comandi statici o risposte LLM con stato.
 ---
 
-Imposta `serverVersion`, `serverName` e `passwordRegex` per modellare l'handshake e la superficie di autenticazione. Gli handler di comando ricevono l'input grezzo; le sessioni LLM ricevono anche la cronologia per sessione. Imposta un valore finito per `deadlineTimeoutSeconds` e usa credenziali sintetiche.
+Imposta `serverVersion`, `serverName` e `passwordRegex` per modellare l'handshake e la superficie di autenticazione. Gli handler di comando ricevono l'input grezzo. Le sessioni LLM ricevono anche la cronologia della conversazione associata all'indirizzo del servizio, all'IP del client e al nome utente. Se ti riconnetti allo stesso servizio con lo stesso IP e lo stesso nome utente, ritrovi la cronologia precedente. Ogni servizio SSH mantiene una cronologia separata. Imposta un valore finito per `deadlineTimeoutSeconds` e usa credenziali sintetiche.
 
 Beelzebub genera una nuova chiave host RSA-2048 a ogni avvio di un servizio SSH, anche quando un hot-reload lo riavvia dopo una modifica della configurazione, quindi i client che hanno salvato la chiave precedente vedranno un cambio di chiave host.
 

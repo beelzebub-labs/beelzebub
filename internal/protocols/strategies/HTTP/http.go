@@ -432,9 +432,8 @@ func mapCookiesToString(cookies []*http.Cookie) string {
 
 func setResponseHeaders(responseWriter http.ResponseWriter, headers []string, statusCode int) {
 	for _, headerStr := range headers {
-		keyValue := strings.Split(headerStr, ":")
-		if len(keyValue) > 1 {
-			responseWriter.Header().Add(keyValue[0], keyValue[1])
+		if name, value, ok := strings.Cut(headerStr, ":"); ok {
+			responseWriter.Header().Add(name, value)
 		}
 	}
 	if len(http.StatusText(statusCode)) > 0 {

@@ -841,6 +841,34 @@ func TestSetResponseHeaders_HeaderWithoutColon(t *testing.T) {
 	setResponseHeaders(w, []string{"InvalidHeader"}, http.StatusOK)
 
 	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Empty(t, w.Header())
+}
+
+func TestSetResponseHeaders_ValueKeepsColons(t *testing.T) {
+	tests := []struct {
+		name, line, header, want string
+	}{
+		{"location with port", "Location: http://127.0.0.1:8443/login?next=/admin", "Location", "http://127.0.0.1:8443/login?next=/admin"},
+		{"date with time", "Date: Thu, 01 Jan 2026 10:11:12 GMT", "Date", "Thu, 01 Jan 2026 10:11:12 GMT"},
+		{"cookie with expiry", "Set-Cookie: id=1; Expires=Thu, 01 Jan 2026 10:00:00 GMT", "Set-Cookie", "id=1; Expires=Thu, 01 Jan 2026 10:00:00 GMT"},
+		{"value without colon", "Server: Apache", "Server", "Apache"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(newHTTPHandler(parser.BeelzebubServiceConfiguration{
+				Commands: []parser.Command{{Regex: regexp.MustCompile("^/$"), StatusCode: http.StatusFound, Headers: []string{tt.line}}},
+			}, &mockTracer{}))
+			t.Cleanup(srv.Close)
+			client := srv.Client()
+			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+			resp, err := client.Get(srv.URL + "/")
+			require.NoError(t, err)
+			defer resp.Body.Close()
+
+			assert.Equal(t, tt.want, resp.Header.Get(tt.header))
+		})
+	}
 }
 
 func TestTraceRequest_HTTP(t *testing.T) {
