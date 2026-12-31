@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -398,6 +399,23 @@ func TestBuildExecuteModelSSHWithResultsLLama(t *testing.T) {
 	//Then
 	assert.Nil(t, err)
 	assert.Equal(t, "prova.txt", str)
+}
+
+func TestExecuteModelOllamaHTTPError(t *testing.T) {
+	hp := InitLLMHoneypot(LLMHoneypot{Protocol: tracer.SSH, Provider: Ollama, Model: "llama3"})
+	httpmock.ActivateNonDefault(hp.client.GetClient())
+	defer httpmock.DeactivateAndReset()
+
+	for _, status := range []int{http.StatusNotFound, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			httpmock.RegisterResponder(http.MethodPost, ollamaEndpoint,
+				httpmock.NewJsonResponderOrPanic(status, map[string]string{"error": "provider error"}))
+
+			output, err := hp.ExecuteModel("pwd", "127.0.0.1")
+			assert.ErrorContains(t, err, fmt.Sprint(status))
+			assert.Empty(t, output)
+		})
+	}
 }
 
 func TestBuildExecuteModelSSHWithoutResults(t *testing.T) {

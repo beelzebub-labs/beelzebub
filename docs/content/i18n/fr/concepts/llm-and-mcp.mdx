@@ -5,6 +5,8 @@ description: Utilisez des réponses adaptatives et des outils decoy pour étudie
 
 `LLMHoneypot` utilise OpenAI ou Ollama pour générer des réponses conformes au protocole et peut conserver un historique par session. Configurez le fournisseur, le modèle, l'hôte, les prompts de validation et la limitation de débit selon les besoins. Les identifiants OpenAI doivent provenir de `OPEN_AI_SECRET_KEY`.
 
+Si OpenAI ou Ollama renvoie un code HTTP 4xx ou 5xx, `LLMHoneypot` propage l’erreur pour que chaque protocole puisse appliquer son mécanisme de repli habituel.
+
 Les services MCP exposent des outils decoy via Streamable HTTP sur `/mcp`. Une invocation d'outil qui ne devrait jamais se produire dans le comportement normal d'un agent constitue un indicateur de prompt injection à fort signal. Rédigez des descriptions d'outils réalistes, journalisez l'invocation exacte et isolez le service MCP des outils et identifiants réels.
 
 La sortie d'un LLM est une entrée non fiable. Appliquez des garde-fous, limitez le trafic sortant, évitez les secrets réels et testez le comportement en cas de défaillance du fournisseur avant d'exposer un service.

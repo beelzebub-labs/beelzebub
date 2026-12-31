@@ -50,6 +50,7 @@ var dirNames = []string{
 }
 
 // fileTemplate defines a single file entry with its generator.
+// genFunc gets fullPath HTML-escaped when the response is text/html; emit it only as HTML text.
 type fileTemplate struct {
 	name    string
 	ext     string
@@ -444,7 +445,12 @@ func (m *MazeHoneypot) generateFileResponse(reqPath string) MazeResponse {
 		contentType = "application/xml"
 	}
 
-	body := genFunc(r, reqPath)
+	// Generators may echo the path, so escape it in HTML as the listing does.
+	shownPath := reqPath
+	if strings.HasPrefix(contentType, "text/html") {
+		shownPath = htmlEscape(reqPath)
+	}
+	body := genFunc(r, shownPath)
 
 	serverVersion := m.ServerVersion
 	if serverVersion == "" {

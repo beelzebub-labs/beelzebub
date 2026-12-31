@@ -7,6 +7,8 @@ Le regex dei comandi HTTP vengono confrontate con l'URI della richiesta. `method
 
 Ogni listener HTTP chiude una connessione i cui header di richiesta impiegano più di 20 secondi ad arrivare, la cui richiesta impiega più di 60 secondi a essere letta o che resta inattiva per 60 secondi. Una risposta deve essere scritta entro 60 secondi; per le risposte dei plugin il tempo parte quando il plugin termina.
 
-Usa `statusCode`, `headers` e `handler` per le risposte statiche. `LLMHoneypot` può essere usato come fallback per le richieste senza corrispondenza, mentre `MazeHoneypot` genera un labirinto di directory in stile Apache che si espande progressivamente. Configura sempre insieme certificato e chiave TLS. Configura `trustedProxies` solo per le reti sotto il tuo controllo.
+Usa `statusCode`, `headers` e `handler` per le risposte statiche. `LLMHoneypot` può essere usato come fallback per le richieste senza corrispondenza, mentre `MazeHoneypot` genera un labirinto di directory in stile Apache che si espande progressivamente. `MazeHoneypot` applica l'escape HTML al percorso della richiesta in ogni risposta servita come `text/html`. Configura sempre insieme certificato e chiave TLS. Configura `trustedProxies` solo per le reti sotto il tuo controllo.
+
+Ogni voce di `headers` viene divisa in nome e valore al primo due punti, quindi un valore come un URL assoluto in `Location` o una data mantiene i propri due punti.
 
 Prova [il primo servizio](../../getting-started/first-service) e la [ricetta HTTP](../../recipes/http-decoy).

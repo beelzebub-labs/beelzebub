@@ -7,6 +7,8 @@ HTTP command regexes match the request URI. `methods` is optional; when present,
 
 Every HTTP listener closes a connection whose request headers take longer than 20 seconds to arrive, whose request takes longer than 60 seconds to read, or that stays idle for 60 seconds. A response must be written within 60 seconds; for plugin responses that time starts when the plugin returns.
 
-Use `statusCode`, `headers`, and `handler` for static responses. `LLMHoneypot` can be used as a fallback for unmatched requests, while `MazeHoneypot` generates an expanding Apache-style directory maze. Configure TLS certificate/key pairs together. Configure `trustedProxies` only for networks you control.
+Use `statusCode`, `headers`, and `handler` for static responses. `LLMHoneypot` can be used as a fallback for unmatched requests, while `MazeHoneypot` generates an expanding Apache-style directory maze. `MazeHoneypot` HTML-escapes the request path in every response it serves as `text/html`. Configure TLS certificate/key pairs together. Configure `trustedProxies` only for networks you control.
+
+Each `headers` entry is split at its first colon into name and value, so a value such as an absolute `Location` URL or a date keeps its own colons.
 
 Try the [first service](../../getting-started/first-service) and the [HTTP recipe](../../recipes/http-decoy).
