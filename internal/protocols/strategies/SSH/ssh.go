@@ -111,7 +111,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 	uuidSession := uuid.New()
 
 	host, port, _ := net.SplitHostPort(sess.RemoteAddr().String())
-	sessionKey := "SSH" + host + sess.User()
+	sessionKey := "SSH|" + servConf.Address + "|" + host + "|" + sess.User()
 
 	if sess.RawCommand() != "" {
 		var histories []plugins.Message
@@ -161,6 +161,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 					Command:       sess.RawCommand(),
 					CommandOutput: commandOutput,
 					Handler:       command.Name,
+					Severity:      command.Severity,
 				})
 				return
 			}
@@ -236,6 +237,7 @@ func handleSession(sess ssh.Session, servConf parser.BeelzebubServiceConfigurati
 					Protocol:      tracer.SSH.String(),
 					Description:   servConf.Description,
 					Handler:       command.Name,
+					Severity:      command.Severity,
 				})
 				break
 			}

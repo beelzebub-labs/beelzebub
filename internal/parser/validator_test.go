@@ -202,6 +202,62 @@ func TestValidateCommandPluginNamesRemainExtensible(t *testing.T) {
 	}
 }
 
+func TestIsValidSeverity(t *testing.T) {
+	for _, severity := range []string{"", SeverityLow, SeverityMedium, SeverityHigh} {
+		assert.True(t, IsValidSeverity(severity), "%q should be accepted", severity)
+	}
+	for _, severity := range []string{"critical", "info", "HIGH", "High", " high", "high "} {
+		assert.False(t, IsValidSeverity(severity), "%q should be rejected", severity)
+	}
+}
+
+func TestValidateCommandSeverity(t *testing.T) {
+	tests := []struct {
+		name      string
+		severity  string
+		wantError bool
+	}{
+		{name: "omitted", severity: ""},
+		{name: "low", severity: SeverityLow},
+		{name: "medium", severity: SeverityMedium},
+		{name: "high", severity: SeverityHigh},
+		{name: "unknown level", severity: "critical", wantError: true},
+		{name: "wrong case", severity: "HIGH", wantError: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "^/admin$", Handler: "ok", Severity: tt.severity}})
+			issues := findIssues(Validate([]BeelzebubServiceConfiguration{svc}, nil), "test.yaml")
+
+			want := fmt.Sprintf("command[0] has invalid severity %q, must be one of: low, medium, high", tt.severity)
+			assert.Equal(t, tt.wantError, hasIssue(issues, LevelError, want), "issues: %v", issues)
+		})
+	}
+}
+
+func TestValidateFallbackCommandSeverity(t *testing.T) {
+	tests := []struct {
+		name      string
+		fallback  Command
+		wantError bool
+	}{
+		{name: "valid severity", fallback: Command{Handler: "not found", Severity: SeverityLow}},
+		{name: "invalid severity", fallback: Command{Handler: "not found", Severity: "urgent"}, wantError: true},
+		{name: "unused fallback is not checked", fallback: Command{Severity: "urgent"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			svc := makeService("test.yaml", "http", ":8080", []Command{{RegexStr: "^/$", Handler: "ok"}})
+			svc.FallbackCommand = tt.fallback
+			issues := findIssues(Validate([]BeelzebubServiceConfiguration{svc}, nil), "test.yaml")
+
+			assert.Equal(t, tt.wantError, hasIssueContaining(issues, LevelError, "fallbackCommand has invalid severity"), "issues: %v", issues)
+		})
+	}
+}
+
 func TestValidateFallbackCommand(t *testing.T) {
 	RegisterServiceValidator(&SchemaValidator{})
 	defer ResetServiceValidators()

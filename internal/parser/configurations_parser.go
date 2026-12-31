@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -188,6 +189,25 @@ type Command struct {
 	// BinaryOutput marks a plugin's output as raw (Latin-1 encoded) bytes rather
 	// than UTF-8 text, so it is written byte-for-byte like a static handler.
 	BinaryOutput bool `yaml:"binaryOutput" json:"binaryOutput,omitempty"`
+	// Severity classifies the interactions this command matches: one of the
+	// Severity* constants. It is optional; empty leaves the events unclassified.
+	Severity string `yaml:"severity" json:"severity,omitempty"`
+}
+
+// Severity levels a Command can assign to the interactions it matches.
+const (
+	SeverityLow    = "low"
+	SeverityMedium = "medium"
+	SeverityHigh   = "high"
+)
+
+// Severities lists the accepted Command severity values, lowest first.
+var Severities = []string{SeverityLow, SeverityMedium, SeverityHigh}
+
+// IsValidSeverity reports whether severity is empty (unclassified) or one of
+// Severities. Values are case-sensitive.
+func IsValidSeverity(severity string) bool {
+	return severity == "" || slices.Contains(Severities, severity)
 }
 
 // Tool is the struct that contains the configurations of the MCP Honeypot

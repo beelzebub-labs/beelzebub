@@ -293,7 +293,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.BeelzebubServiceConfi
 	}
 
 	uuidSession := uuid.New()
-	sessionKey := "TELNET" + host + username
+	sessionKey := "TELNET|" + servConf.Address + "|" + host + "|" + username
 
 	tr.TraceEvent(tracer.Event{
 		Msg:         "New TELNET Terminal Session",
@@ -383,6 +383,7 @@ func handleTelnetConnection(conn net.Conn, servConf parser.BeelzebubServiceConfi
 					User:          username,
 					Description:   servConf.Description,
 					Handler:       handlerName,
+					Severity:      command.Severity,
 				})
 
 				break

@@ -841,6 +841,34 @@ func TestSetResponseHeaders_HeaderWithoutColon(t *testing.T) {
 	setResponseHeaders(w, []string{"InvalidHeader"}, http.StatusOK)
 
 	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Empty(t, w.Header())
+}
+
+func TestSetResponseHeaders_ValueKeepsColons(t *testing.T) {
+	tests := []struct {
+		name, line, header, want string
+	}{
+		{"location with port", "Location: http://127.0.0.1:8443/login?next=/admin", "Location", "http://127.0.0.1:8443/login?next=/admin"},
+		{"date with time", "Date: Thu, 01 Jan 2026 10:11:12 GMT", "Date", "Thu, 01 Jan 2026 10:11:12 GMT"},
+		{"cookie with expiry", "Set-Cookie: id=1; Expires=Thu, 01 Jan 2026 10:00:00 GMT", "Set-Cookie", "id=1; Expires=Thu, 01 Jan 2026 10:00:00 GMT"},
+		{"value without colon", "Server: Apache", "Server", "Apache"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(newHTTPHandler(parser.BeelzebubServiceConfiguration{
+				Commands: []parser.Command{{Regex: regexp.MustCompile("^/$"), StatusCode: http.StatusFound, Headers: []string{tt.line}}},
+			}, &mockTracer{}))
+			t.Cleanup(srv.Close)
+			client := srv.Client()
+			client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+			resp, err := client.Get(srv.URL + "/")
+			require.NoError(t, err)
+			defer resp.Body.Close()
+
+			assert.Equal(t, tt.want, resp.Header.Get(tt.header))
+		})
+	}
 }
 
 func TestTraceRequest_HTTP(t *testing.T) {
@@ -849,7 +877,7 @@ func TestTraceRequest_HTTP(t *testing.T) {
 	req.Header.Set("User-Agent", "TestAgent/1.0")
 	req.RemoteAddr = "127.0.0.1:12345"
 
-	cmd := parser.Command{Name: "test-handler"}
+	cmd := parser.Command{Name: "test-handler", Severity: parser.SeverityHigh}
 	traceRequest(req, mt, cmd, "test-honeypot", "body", nil)
 
 	assert.Len(t, mt.events, 1)
@@ -860,6 +888,41 @@ func TestTraceRequest_HTTP(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", event.SourceIp)
 	assert.Equal(t, "12345", event.SourcePort)
 	assert.Equal(t, "test-handler", event.Handler)
+	assert.Equal(t, parser.SeverityHigh, event.Severity)
+}
+
+func TestNewHTTPHandler_Severity(t *testing.T) {
+	commands := []parser.Command{
+		{RegexStr: "^/admin$", Regex: regexp.MustCompile("^/admin$"), Handler: "admin", Name: "admin", Severity: parser.SeverityHigh},
+		{RegexStr: "^/health$", Regex: regexp.MustCompile("^/health$"), Handler: "ok", Name: "health"},
+		{RegexStr: "^/login$", Regex: regexp.MustCompile("^/login$"), Methods: []string{http.MethodPost}, Handler: "login", Severity: parser.SeverityMedium},
+	}
+	tests := []struct {
+		name         string
+		method       string
+		path         string
+		fallback     parser.Command
+		wantSeverity string
+	}{
+		{name: "matched command carries its severity", method: http.MethodGet, path: "/admin", wantSeverity: parser.SeverityHigh},
+		{name: "matched command without severity stays unclassified", method: http.MethodGet, path: "/health", wantSeverity: ""},
+		{name: "method not allowed is unclassified", method: http.MethodGet, path: "/login", wantSeverity: ""},
+		{name: "fallback carries its severity", method: http.MethodGet, path: "/missing", fallback: parser.Command{Handler: "not found", Severity: parser.SeverityLow}, wantSeverity: parser.SeverityLow},
+		{name: "fallback without severity stays unclassified", method: http.MethodGet, path: "/missing", fallback: parser.Command{Handler: "not found"}, wantSeverity: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mt := &mockTracer{}
+			newHTTPHandler(parser.BeelzebubServiceConfiguration{
+				Commands:        commands,
+				FallbackCommand: tt.fallback,
+			}, mt).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(tt.method, tt.path, nil))
+
+			require.Len(t, mt.events, 1)
+			assert.Equal(t, tt.wantSeverity, mt.events[0].Severity)
+		})
+	}
 }
 
 func TestTraceRequest_WithCookiesAndHeaders(t *testing.T) {
