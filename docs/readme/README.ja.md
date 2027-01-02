@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — オープンソースのデセプションフレームワーク](../public/readme/cover.png)
+![Beelzebub — オープンソースのデセプションフレームワーク](../public/readme/cover.svg)
 
 # Beelzebub
 
@@ -32,7 +32,7 @@ LLM を利用したデコイが攻撃者の入力に応答する様子をご覧�
 
 ## 仕組み
 
-[![インタラクションはデコイサービスに到達し、Beelzebub ランタイムから応答を受け取り、セキュリティイベントを生成します。YAML 設定は検証を経てランタイムに読み込まれ、Go プラグインはランタイムにコンパイルされてサービスと応答を拡張します。イベントはログに出力され、オプションで RabbitMQ または Platform へレポートされます。Prometheus はメトリクスを別途公開します。](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
+[![インタラクションはデコイサービスに到達し、Beelzebub ランタイムから応答を受け取り、セキュリティイベントを生成します。YAML 設定は検証を経てランタイムに読み込まれ、Go プラグインはランタイムにコンパイルされてサービスと応答を拡張します。イベントはログに出力され、オプションで RabbitMQ または Platform へレポートされます。Prometheus はメトリクスを別途公開します。](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 サービスとルールを YAML で定義し、設定を検証してからランタイムを起動します。信頼できる Go プラグインはランタイムにコンパイルされ、サービスと応答を拡張します。各サービスは受信したインタラクションを処理し、設定されたイベント出力を通じて証跡を送出します。LLM による応答にはプロバイダーの設定が必要ですが、静的ハンドラーはプロバイダーなしで動作します。
 

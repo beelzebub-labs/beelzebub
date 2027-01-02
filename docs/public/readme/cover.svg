@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390" role="img" aria-labelledby="title description">
+  <title id="title">Beelzebub — open-source deception framework</title>
+  <desc id="description">An isometric stack of decoy services, the Beelzebub runtime and security evidence. A slow light pulse follows the flow from decoys to evidence while the upper and lower planes shift gently. Text and logo remain still. The artwork is static when reduced motion is preferred.</desc>
+  <!-- Original isometric geometry: top, left and right faces use separate material gradients. -->
+  <defs>
+    <radialGradient id="ambient">
+      <stop stop-color="#743bd0" stop-opacity=".2" />
+      <stop offset="1" stop-color="#743bd0" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#201132" stop-opacity=".5" />
+      <stop offset="1" stop-color="#100c18" stop-opacity="0" />
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3" />
+    </filter>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l5 3-5 3" fill="none" stroke="#bca4e9" stroke-width="1.3" />
+    </marker>
+    <linearGradient id="violet-top" x2=".7" y2="1">
+      <stop stop-color="#8752d9" />
+      <stop offset="1" stop-color="#472177" />
+    </linearGradient>
+    <linearGradient id="violet-left" x2=".7" y2="1">
+      <stop stop-color="#552687" />
+      <stop offset="1" stop-color="#2b1549" />
+    </linearGradient>
+    <linearGradient id="violet-right" x2=".7" y2="1">
+      <stop stop-color="#2e174b" />
+      <stop offset="1" stop-color="#160e25" />
+    </linearGradient>
+    <linearGradient id="glass-top" x2=".7" y2="1">
+      <stop stop-color="#292433" />
+      <stop offset="1" stop-color="#1b1722" />
+    </linearGradient>
+    <linearGradient id="glass-left" x2=".7" y2="1">
+      <stop stop-color="#24202d" />
+      <stop offset="1" stop-color="#131119" />
+    </linearGradient>
+    <linearGradient id="glass-right" x2=".7" y2="1">
+      <stop stop-color="#19151f" />
+      <stop offset="1" stop-color="#100e16" />
+    </linearGradient>
+    <linearGradient id="bright-top" x2=".7" y2="1">
+      <stop stop-color="#c4a1fb" />
+      <stop offset="1" stop-color="#713dc1" />
+    </linearGradient>
+    <linearGradient id="bright-left" x2=".7" y2="1">
+      <stop stop-color="#8550cc" />
+      <stop offset="1" stop-color="#42206f" />
+    </linearGradient>
+    <linearGradient id="bright-right" x2=".7" y2="1">
+      <stop stop-color="#60308c" />
+      <stop offset="1" stop-color="#26113f" />
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="1199" height="389" rx="18" fill="#0e0b14" stroke="#30263e" />
+  <style>
+    /* The unanimated artwork is the default, including reduced-motion readers.
+       One 12-second cycle: decoy -&gt; runtime -&gt; evidence, then a quiet pause.
+       Only the upper and lower planes move; all lettering and the logo stay fixed. */
+    @media (prefers-reduced-motion: no-preference) {
+      #decoy-plane { animation: decoy-lift 12s ease-in-out infinite; }
+      #evidence-plane { animation: evidence-drift 12s ease-in-out infinite; }
+      .decoy-light { animation: decoy-light 12s ease-in-out infinite; }
+      .runtime-light { animation: runtime-light 12s ease-in-out infinite; }
+      .evidence-light { animation: evidence-light 12s ease-in-out infinite; }
+      .signal { animation: signal-flow 12s ease-in-out infinite; }
+    }
+    @keyframes decoy-lift {
+      0%, 10%, 82%, 100% { transform: translateY(0); }
+      23%, 65% { transform: translateY(-4px); }
+    }
+    @keyframes evidence-drift {
+      0%, 40%, 86%, 100% { transform: translateY(0); }
+      64%, 72% { transform: translateY(2px); }
+    }
+    @keyframes decoy-light {
+      0%, 12%, 38%, 100% { opacity: 0; }
+      23% { opacity: .65; }
+    }
+    @keyframes runtime-light {
+      0%, 32%, 62%, 100% { opacity: 0; }
+      46% { opacity: .7; }
+    }
+    @keyframes evidence-light {
+      0%, 57%, 84%, 100% { opacity: 0; }
+      70% { opacity: .65; }
+    }
+    @keyframes signal-flow {
+      0%, 17% { opacity: 0; transform: translateY(-4px); }
+      23% { opacity: .95; transform: translateY(-4px); }
+      42%, 49% { opacity: .95; transform: translateY(96px); }
+      69% { opacity: .95; transform: translateY(189px); }
+      77%, 100% { opacity: 0; transform: translateY(189px); }
+    }
+</style>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <ellipse cx="930" cy="210" rx="295" ry="190" fill="url(#ambient)" />
+    <text x="62" y="83" fill="#bba6d8" font-size="16" font-weight="500" letter-spacing="2.7">DECEPTION, MADE OBSERVABLE</text>
+    <text x="58" y="173" fill="#f8f5ff" font-size="76" font-weight="650" letter-spacing="-3">Beelzebub</text>
+    <text x="62" y="225" fill="#d0bde9" font-size="29" font-weight="400">Open-source deception framework</text>
+    <polyline points="62,280 112,280" fill="none" stroke="#9f70e5" stroke-opacity="1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <text x="129" y="286" fill="#a79ab9" font-size="20" font-weight="400">Deploy. Observe. Investigate.</text>
+    <ellipse cx="939" cy="327" rx="155" ry="24" fill="#000" opacity=".7" filter="url(#shadow)" />
+    <g id="evidence-plane">
+      <polygon points="755,301 930,361 930,379 755,319" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,361 1105,301 1105,319 930,379" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,241 1105,301 930,361 755,301" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <polyline points="973.75,256 798.75,316" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="886.25,256 1061.25,316" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="1017.5,271 842.5,331" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="842.5,271 1017.5,331" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="1061.25,286 886.25,346" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="798.75,286 973.75,346" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polygon class="edge-light evidence-light" points="930,241 1105,301 930,361 755,301" fill="none" stroke="#e3c9ff" stroke-width="2" stroke-linejoin="round" opacity="0" aria-hidden="true" />
+    </g>
+    <g transform="matrix(1 -0.342857 0 1 946 371)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="13" font-weight="500">EVIDENCE</text>
+    </g>
+    <polyline points="755,248 755,301" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <polyline points="1105,248 1105,301" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <polyline points="930,308 930,361" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <g id="runtime-plane">
+      <polygon points="755,210 930,270 930,300 755,240" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,270 1105,210 1105,240 930,300" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,150 1105,210 930,270 755,210" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <rect x="928" y="148" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <rect x="1103" y="208" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <rect x="928" y="268" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <rect x="753" y="208" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <polygon class="edge-light runtime-light" points="930,150 1105,210 930,270 755,210" fill="none" stroke="#e3c9ff" stroke-width="2" stroke-linejoin="round" opacity="0" aria-hidden="true" />
+    </g>
+    <g transform="matrix(.866 .32 -.866 .32 930 210)">
+      <path transform="translate(4 4) scale(.42) translate(-103.2 -100)" fill="#fff" fill-rule="evenodd" d="M17 25H167V55A272.5 272.5 0 0 0 17 100ZM17 175H167V145A272.5 272.5 0 0 1 17 100ZM120.43 100a34.5 34.5 0 1 0 69 0a34.5 34.5 0 1 0-69 0ZM165.97 78.61A44.2 44.2 0 0 1 165.97 121.39A44.2 44.2 0 0 1 165.97 78.61Z" />
+    </g>
+    <g transform="matrix(1 -0.342857 0 1 946 292)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="15" font-weight="500">BEELZEBUB</text>
+    </g>
+    <polyline points="755,144 755,210" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <polyline points="1105,144 1105,210" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <polyline points="930,204 930,270" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <g id="decoy-plane">
+      <polygon points="755,114 930,174 930,188 755,128" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,174 1105,114 1105,128 930,188" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,54 1105,114 930,174 755,114" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <rect x="928" y="52" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <rect x="1103" y="112" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <rect x="928" y="172" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <rect x="753" y="112" width="4" height="4" rx=".6" fill="#e9dcff" />
+      <polyline points="973.75,69 798.75,129" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="886.25,69 1061.25,129" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="1017.5,84 842.5,144" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="842.5,84 1017.5,144" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="1061.25,99 886.25,159" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polyline points="798.75,99 973.75,159" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+      <polygon class="edge-light decoy-light" points="930,54 1105,114 930,174 755,114" fill="none" stroke="#e3c9ff" stroke-width="2" stroke-linejoin="round" opacity="0" aria-hidden="true" />
+      <polygon points="900,57.2 930,68.2 930,96.2 900,85.2" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,68.2 960,57.2 960,85.2 930,96.2" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,46.2 960,57.2 930,68.2 900,57.2" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <polyline points="914,65.2 914,81.2" fill="none" stroke="#e2cdff" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <polygon points="982.25,92.2 1012.25,103.2 1012.25,123.2 982.25,112.2" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="1012.25,103.2 1042.25,92.2 1042.25,112.2 1012.25,123.2" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="1012.25,81.2 1042.25,92.2 1012.25,103.2 982.25,92.2" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <polyline points="996.25,100.2 996.25,108.2" fill="none" stroke="#e2cdff" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <polygon points="817.75,92.2 847.75,103.2 847.75,123.2 817.75,112.2" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="847.75,103.2 877.75,92.2 877.75,112.2 847.75,123.2" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="847.75,81.2 877.75,92.2 847.75,103.2 817.75,92.2" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <polyline points="831.75,100.2 831.75,108.2" fill="none" stroke="#e2cdff" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+      <polygon points="900,108.4 930,119.4 930,151.4 900,140.4" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,119.4 960,108.4 960,140.4 930,151.4" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+      <polygon points="930,97.4 960,108.4 930,119.4 900,108.4" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+      <polyline points="914,116.4 914,136.4" fill="none" stroke="#e2cdff" stroke-opacity=".5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+    <g transform="matrix(1 -0.342857 0 1 946 180)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="12" font-weight="500">DECOYS</text>
+    </g>
+    <g class="signal" opacity="0" aria-hidden="true">
+      <circle cx="1105" cy="114" r="7" fill="#ba8af7" opacity=".65" filter="url(#glow)" />
+      <circle cx="1105" cy="114" r="2.8" fill="#f3e8ff" />
+    </g>
+  </g>
+</svg>

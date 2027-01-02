@@ -1,7 +1,0 @@
-/* Shared by cover.html and how-it-works.html, the sources of the README images. */
-@font-face { font-family: Archivo; src: url(../../public/fonts/archivo-latin.woff2); font-weight: 100 900; font-stretch: 62% 125%; }
-@font-face { font-family: 'IBM Plex Mono'; src: url(../../public/fonts/ibm-plex-mono-400-latin.woff2); font-weight: 400; }
-@font-face { font-family: 'IBM Plex Mono'; src: url(../../public/fonts/ibm-plex-mono-500-latin.woff2); font-weight: 500; }
-@font-face { font-family: 'IBM Plex Mono'; src: url(../../public/fonts/ibm-plex-mono-600-latin.woff2); font-weight: 600; }
-body { margin: 0; overflow: hidden; background: #000; color: #f5f5f5; font-family: Archivo; }
-.label { font: 500 19px 'IBM Plex Mono'; letter-spacing: 0.12em; text-transform: uppercase; color: #a6a6aa; }

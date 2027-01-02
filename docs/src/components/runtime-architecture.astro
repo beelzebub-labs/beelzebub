@@ -39,7 +39,7 @@
       <span class="runtime-architecture__step">6</span>
       <div>
         <strong>Destinations</strong>
-        <span>Logs, Prometheus, RabbitMQ, and Platform</span>
+        <span>Logs, Prometheus, RabbitMQ, and Cloud</span>
       </div>
     </li>
   </ol>
@@ -49,15 +49,21 @@
 </figure>
 
 <style>
-  /* A line with a stop for each step, like the schemas of the brand kit. */
   .runtime-architecture {
     margin-block: 1.5rem;
-    border-block: 1px solid var(--color-fd-border);
-    padding-block: 1.75rem 1.25rem;
+    border: 1px solid color-mix(in srgb, var(--color-fd-primary) 24%, var(--color-fd-border));
+    border-radius: 0.9rem;
+    background:
+      linear-gradient(145deg, color-mix(in srgb, var(--color-fd-primary) 8%, transparent), transparent 58%),
+      var(--color-fd-card);
+    padding: clamp(1rem, 3vw, 1.5rem);
   }
 
   .runtime-architecture ol {
-    margin: 0;
+    display: grid;
+    gap: 1.15rem;
+    margin: 0 auto;
+    max-width: 44rem;
     padding: 0;
     list-style: none;
   }
@@ -66,65 +72,59 @@
     position: relative;
     display: grid;
     grid-template-columns: 2rem minmax(0, 1fr);
-    gap: 1rem;
-  }
-
-  .runtime-architecture li:not(:last-child) {
-    padding-bottom: 1.6rem;
+    gap: 0.85rem;
+    align-items: center;
+    border: 1px solid var(--color-fd-border);
+    border-radius: 0.7rem;
+    background: color-mix(in srgb, var(--color-fd-background) 82%, transparent);
+    padding: 0.8rem 0.9rem;
   }
 
   .runtime-architecture li:not(:last-child)::after {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    left: calc(1rem - 1px);
-    border-left: 2px solid var(--color-fd-foreground);
+    top: calc(100% + 1px);
+    left: 1.85rem;
+    height: 1.15rem;
+    border-left: 2px solid color-mix(in srgb, var(--color-fd-primary) 65%, var(--color-fd-border));
     content: '';
   }
 
   .runtime-architecture__step {
-    z-index: 1;
     display: grid;
     width: 2rem;
     height: 2rem;
     place-items: center;
     border-radius: 999px;
-    background: var(--color-fd-foreground);
-    color: var(--color-fd-background);
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-    font-weight: 600;
-  }
-
-  /* The evidence is what the runtime is for. */
-  .runtime-architecture li:last-child .runtime-architecture__step {
-    background: var(--violet);
-    color: var(--ink);
+    background: var(--color-fd-primary);
+    color: var(--color-fd-primary-foreground);
+    font-size: 0.8rem;
+    font-weight: 750;
   }
 
   .runtime-architecture li div {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.1rem 0.75rem;
+    gap: 0.2rem 0.55rem;
     align-items: baseline;
     min-width: 0;
-    padding-top: 0.2rem;
   }
 
   .runtime-architecture strong {
-    font-stretch: 112%;
-    font-weight: 700;
+    color: var(--color-fd-foreground);
+    font-size: 0.95rem;
   }
 
   .runtime-architecture li div > span {
     color: var(--color-fd-muted-foreground);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     line-height: 1.5;
   }
 
   .runtime-architecture figcaption {
-    margin-top: 1.5rem;
+    margin: 1rem auto 0;
+    max-width: 44rem;
     color: var(--color-fd-muted-foreground);
-    font-size: 0.85rem;
+    font-size: 0.78rem;
+    text-align: center;
   }
 </style>

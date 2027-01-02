@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — framework de déception open source](../public/readme/cover.png)
+![Beelzebub — framework de déception open source](../public/readme/cover.svg)
 
 # Beelzebub
 
@@ -32,7 +32,7 @@ Regardez un decoy propulsé par LLM répondre aux entrées d'un attaquant. La d�
 
 ## Fonctionnement
 
-[![Les interactions atteignent les services leurres, reçoivent des réponses du runtime Beelzebub et produisent des événements de sécurité. La configuration YAML alimente le runtime après validation ; les plugins Go sont compilés dans le runtime pour étendre les services et les réponses. Les événements sont envoyés vers les logs, avec remontée optionnelle vers RabbitMQ ou Platform, tandis que Prometheus expose les métriques séparément.](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
+[![Les interactions atteignent les services leurres, reçoivent des réponses du runtime Beelzebub et produisent des événements de sécurité. La configuration YAML alimente le runtime après validation ; les plugins Go sont compilés dans le runtime pour étendre les services et les réponses. Les événements sont envoyés vers les logs, avec remontée optionnelle vers RabbitMQ ou Platform, tandis que Prometheus expose les métriques séparément.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 Définissez les services et les règles en YAML, validez la configuration, puis démarrez le runtime. Les plugins Go de confiance sont compilés dans le runtime pour étendre les services et les réponses. Chaque service traite les interactions entrantes et émet des preuves via la sortie d'événements configurée. Les réponses LLM nécessitent un fournisseur configuré ; les handlers statiques peuvent fonctionner sans.
 

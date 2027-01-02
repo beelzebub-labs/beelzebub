@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — 오픈소스 디셉션 프레임워크](../public/readme/cover.png)
+![Beelzebub — 오픈소스 디셉션 프레임워크](../public/readme/cover.svg)
 
 # Beelzebub
 
@@ -32,7 +32,7 @@ LLM 기반 decoy가 공격자의 입력에 응답하는 모습을 확인하세�
 
 ## 동작 방식
 
-[![상호작용이 decoy 서비스에 도달하면 Beelzebub runtime이 응답을 반환하고 보안 이벤트가 생성됩니다. YAML 설정은 검증을 거쳐 runtime에 전달되며, Go plugin은 runtime에 함께 컴파일되어 서비스와 응답을 확장합니다. 이벤트는 로그로 기록되고 선택적으로 RabbitMQ 또는 Platform 리포팅으로 전달되며, Prometheus는 메트릭을 별도로 노출합니다.](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
+[![상호작용이 decoy 서비스에 도달하면 Beelzebub runtime이 응답을 반환하고 보안 이벤트가 생성됩니다. YAML 설정은 검증을 거쳐 runtime에 전달되며, Go plugin은 runtime에 함께 컴파일되어 서비스와 응답을 확장합니다. 이벤트는 로그로 기록되고 선택적으로 RabbitMQ 또는 Platform 리포팅으로 전달되며, Prometheus는 메트릭을 별도로 노출합니다.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 서비스와 규칙을 YAML로 정의하고, 설정을 검증한 다음 runtime을 시작합니다. 신뢰할 수 있는 Go plugin은 runtime에 함께 컴파일되어 서비스와 응답을 확장합니다. 각 서비스는 들어오는 상호작용을 처리하고, 설정된 이벤트 출력을 통해 증거를 내보냅니다. LLM 응답에는 프로바이더 설정이 필요하며, 정적 핸들러는 프로바이더 없이도 동작합니다.
 

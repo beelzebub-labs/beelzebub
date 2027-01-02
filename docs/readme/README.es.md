@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — framework de engaño de código abierto](../public/readme/cover.png)
+![Beelzebub — framework de engaño de código abierto](../public/readme/cover.svg)
 
 # Beelzebub
 
@@ -32,7 +32,7 @@ Observa cómo un señuelo basado en LLM responde a la entrada de un atacante. La
 
 ## Cómo funciona
 
-[![Las interacciones llegan a los servicios señuelo, reciben respuestas del runtime de Beelzebub y producen eventos de seguridad. La configuración YAML alimenta el runtime tras pasar por la validación; los plugins de Go se compilan dentro del runtime para ampliar los servicios y las respuestas. Los eventos se envían a los registros, con envío opcional a RabbitMQ o a Platform, mientras que Prometheus expone las métricas por separado.](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
+[![Las interacciones llegan a los servicios señuelo, reciben respuestas del runtime de Beelzebub y producen eventos de seguridad. La configuración YAML alimenta el runtime tras pasar por la validación; los plugins de Go se compilan dentro del runtime para ampliar los servicios y las respuestas. Los eventos se envían a los registros, con envío opcional a RabbitMQ o a Platform, mientras que Prometheus expone las métricas por separado.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 Define los servicios y las reglas en YAML, valida la configuración e inicia el runtime. Los plugins de Go de confianza se compilan dentro del runtime para ampliar los servicios y las respuestas. Cada servicio gestiona las interacciones entrantes y emite evidencia a través de la salida de eventos configurada. Las respuestas de LLM requieren un proveedor configurado; los handlers estáticos pueden ejecutarse sin él.
 

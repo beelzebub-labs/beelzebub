@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — open-source-фреймворк для deception](../public/readme/cover.png)
+![Beelzebub — open-source-фреймворк для deception](../public/readme/cover.svg)
 
 # Beelzebub
 
@@ -32,7 +32,7 @@ Beelzebub даёт командам безопасности настраива�
 
 ## Как это работает
 
-[![Взаимодействия поступают в сервисы-ловушки, получают ответы от runtime Beelzebub и порождают события безопасности. YAML-конфигурация попадает в runtime после валидации; Go-плагины компилируются в runtime и расширяют сервисы и ответы. События записываются в логи и при необходимости отправляются в RabbitMQ или Platform, а Prometheus отдельно предоставляет метрики.](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
+[![Взаимодействия поступают в сервисы-ловушки, получают ответы от runtime Beelzebub и порождают события безопасности. YAML-конфигурация попадает в runtime после валидации; Go-плагины компилируются в runtime и расширяют сервисы и ответы. События записываются в логи и при необходимости отправляются в RabbitMQ или Platform, а Prometheus отдельно предоставляет метрики.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 Опишите сервисы и правила в YAML, проверьте конфигурацию и запустите runtime. Доверенные Go-плагины компилируются в runtime и расширяют сервисы и ответы. Каждый сервис обрабатывает входящие взаимодействия и передаёт свидетельства в настроенный канал вывода событий. Для ответов LLM требуется настроенный провайдер; статические обработчики работают и без него.
 

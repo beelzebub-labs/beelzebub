@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — 开源欺骗防御框架](../public/readme/cover.png)
+![Beelzebub — 开源欺骗防御框架](../public/readme/cover.svg)
 
 # Beelzebub
 
@@ -32,7 +32,7 @@ Beelzebub 为安全团队提供了一种可配置的方式，用于研究针对�
 
 ## 工作原理
 
-[![交互到达诱饵服务，由 Beelzebub 运行时返回响应，并产生安全事件。YAML 配置经过校验后提供给运行时；Go 插件被编译进运行时，用于扩展服务和响应。事件写入日志，并可选择上报到 RabbitMQ 或 Platform，而 Prometheus 则单独暴露指标。](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
+[![交互到达诱饵服务，由 Beelzebub 运行时返回响应，并产生安全事件。YAML 配置经过校验后提供给运行时；Go 插件被编译进运行时，用于扩展服务和响应。事件写入日志，并可选择上报到 RabbitMQ 或 Platform，而 Prometheus 则单独暴露指标。](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
 
 使用 YAML 定义服务和规则，校验配置，然后启动运行时。受信任的 Go 插件会被编译进运行时，用于扩展服务和响应。每个服务负责处理传入的交互，并通过已配置的事件输出产出证据。LLM 响应需要配置提供商；静态处理器则无需提供商即可运行。
 

@@ -1,0 +1,307 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1130" viewBox="0 0 1120 1130" role="img" aria-labelledby="title description">
+  <title id="title">Beelzebub — configurable, extensible deception</title>
+  <desc id="description">An isometric architecture diagram. Interactions reach decoy services, with SSH, Redis, WordPress, and MCP as representative examples. The Beelzebub runtime returns static or LLM-powered responses, and security events are collected in logs with optional RabbitMQ or Cloud reporting. YAML configuration feeds the runtime through validation. Go plugins are compiled into the runtime to extend services and responses. Prometheus metrics follow a separate output branch.</desc>
+  <defs>
+    <radialGradient id="ambient">
+      <stop stop-color="#743bd0" stop-opacity=".2" />
+      <stop offset="1" stop-color="#743bd0" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#201132" stop-opacity=".5" />
+      <stop offset="1" stop-color="#100c18" stop-opacity="0" />
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3" />
+    </filter>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1l5 3-5 3" fill="none" stroke="#bca4e9" stroke-width="1.3" />
+    </marker>
+    <linearGradient id="violet-top" x2=".7" y2="1">
+      <stop stop-color="#8752d9" />
+      <stop offset="1" stop-color="#472177" />
+    </linearGradient>
+    <linearGradient id="violet-left" x2=".7" y2="1">
+      <stop stop-color="#552687" />
+      <stop offset="1" stop-color="#2b1549" />
+    </linearGradient>
+    <linearGradient id="violet-right" x2=".7" y2="1">
+      <stop stop-color="#2e174b" />
+      <stop offset="1" stop-color="#160e25" />
+    </linearGradient>
+    <linearGradient id="glass-top" x2=".7" y2="1">
+      <stop stop-color="#292433" />
+      <stop offset="1" stop-color="#1b1722" />
+    </linearGradient>
+    <linearGradient id="glass-left" x2=".7" y2="1">
+      <stop stop-color="#24202d" />
+      <stop offset="1" stop-color="#131119" />
+    </linearGradient>
+    <linearGradient id="glass-right" x2=".7" y2="1">
+      <stop stop-color="#19151f" />
+      <stop offset="1" stop-color="#100e16" />
+    </linearGradient>
+    <linearGradient id="bright-top" x2=".7" y2="1">
+      <stop stop-color="#c4a1fb" />
+      <stop offset="1" stop-color="#713dc1" />
+    </linearGradient>
+    <linearGradient id="bright-left" x2=".7" y2="1">
+      <stop stop-color="#8550cc" />
+      <stop offset="1" stop-color="#42206f" />
+    </linearGradient>
+    <linearGradient id="bright-right" x2=".7" y2="1">
+      <stop stop-color="#60308c" />
+      <stop offset="1" stop-color="#26113f" />
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="1119" height="1129" rx="18" fill="#0e0b14" stroke="#30263e" />
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <ellipse cx="595" cy="530" rx="410" ry="460" fill="url(#ambient)" />
+    <text x="34" y="40" fill="#bba6d8" font-size="15" font-weight="500" letter-spacing="2.2">CONFIGURABLE. EXTENSIBLE. OBSERVABLE.</text>
+    <ellipse cx="600" cy="1022" rx="198" ry="26" fill="#000" opacity=".8" filter="url(#shadow)" />
+    <polygon points="600,960 830,1039 600,1118 370,1039" fill="url(#ground)" stroke="#c7b4ed" stroke-opacity=".07" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="657.5,979.75 427.5,1058.75" fill="none" stroke="#b9a0e7" stroke-opacity=".08" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="542.5,979.75 772.5,1058.75" fill="none" stroke="#b9a0e7" stroke-opacity=".08" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="715,999.5 485,1078.5" fill="none" stroke="#b9a0e7" stroke-opacity=".08" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="485,999.5 715,1078.5" fill="none" stroke="#b9a0e7" stroke-opacity=".08" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="772.5,1019.25 542.5,1098.25" fill="none" stroke="#b9a0e7" stroke-opacity=".08" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="427.5,1019.25 657.5,1098.25" fill="none" stroke="#b9a0e7" stroke-opacity=".08" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="410,230 410,942" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 7" />
+    <polyline points="790,230 790,942" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 7" />
+    <polyline points="600,294 600,1006" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 7" />
+    <polygon points="410,215 600,279 600,294 410,230" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,279 790,215 790,230 600,294" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,151 790,215 600,279 410,215" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="598" y="149" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="788" y="213" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="598" y="277" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="408" y="213" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <polyline points="647.5,167 457.5,231" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="552.5,167 742.5,231" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="695,183 505,247" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="505,183 695,247" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="742.5,199 552.5,263" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="457.5,199 647.5,263" fill="none" stroke="#b9a0e7" stroke-opacity=".13" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="607.6,155.16 607.6,179.16" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 5" />
+    <circle cx="607.6" cy="155.16" r="4.3" fill="#e6d8fc" />
+    <polyline points="693.1,169.8 693.1,211.8" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 5" />
+    <circle cx="693.1" cy="169.8" r="4.3" fill="#e6d8fc" />
+    <polyline points="535.4,175.72 535.4,213.72" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 5" />
+    <circle cx="535.4" cy="175.72" r="4.3" fill="#e6d8fc" />
+    <polyline points="605.7,222.08 605.7,245.08" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 5" />
+    <circle cx="605.7" cy="222.07999999999998" r="4.3" fill="#e6d8fc" />
+    <polyline points="607.6,160 607.6,215" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 5" />
+    <circle cx="607.6" cy="160.0" r="4.3" fill="#e6d8fc" />
+    <polyline points="600,121 600,151" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="410,185 410,215" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="790,185 790,215" fill="none" stroke="#b9a0e7" stroke-opacity=".25" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="410,185 600,121 790,185" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 5" />
+    <polygon points="410,450 600,514 600,536 410,472" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,514 790,450 790,472 600,536" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,386 790,450 600,514 410,450" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="598" y="384" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="788" y="448" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="598" y="512" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="408" y="448" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <polyline points="647.5,402 457.5,466" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="552.5,402 742.5,466" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="695,418 505,482" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="505,418 695,482" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="742.5,434 552.5,498" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="457.5,434 647.5,498" fill="none" stroke="#b9a0e7" stroke-opacity=".2" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="573.9,382.36 601.9,392.36 601.9,427.36 573.9,417.36" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="601.9,392.36 629.9,382.36 629.9,417.36 601.9,427.36" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="601.9,372.36 629.9,382.36 601.9,392.36 573.9,382.36" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="584.9,392.36 584.9,412.36" fill="none" stroke="#c4a1fb" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="614.9" cy="410.36" r="2" fill="#c4a1fb" />
+    <polygon points="661.3,418.8 689.3,428.8 689.3,456.8 661.3,446.8" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="689.3,428.8 717.3,418.8 717.3,446.8 689.3,456.8" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="689.3,408.8 717.3,418.8 689.3,428.8 661.3,418.8" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="672.3,428.8 672.3,441.8" fill="none" stroke="#c4a1fb" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="702.3" cy="439.8" r="2" fill="#c4a1fb" />
+    <polygon points="484.6,419.44 512.6,429.44 512.6,457.44 484.6,447.44" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="512.6,429.44 540.6,419.44 540.6,447.44 512.6,457.44" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="512.6,409.44 540.6,419.44 512.6,429.44 484.6,419.44" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="495.6,429.44 495.6,442.44" fill="none" stroke="#c4a1fb" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="525.6" cy="440.44" r="2" fill="#c4a1fb" />
+    <polygon points="572,402.44 600,412.44 600,457.44 572,447.44" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,412.44 628,402.44 628,447.44 600,457.44" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,392.44 628,402.44 600,412.44 572,402.44" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="583,412.44 583,442.44" fill="none" stroke="#c4a1fb" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="613.0" cy="440.44" r="2" fill="#c4a1fb" />
+    <polygon points="572,441.88 600,451.88 600,486.88 572,476.88" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,451.88 628,441.88 628,476.88 600,486.88" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,431.88 628,441.88 600,451.88 572,441.88" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="583,451.88 583,471.88" fill="none" stroke="#c4a1fb" stroke-opacity=".7" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <circle cx="613.0" cy="469.88" r="2" fill="#c4a1fb" />
+    <g transform="matrix(1 -0.336842 0 1 616 528)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="15" font-weight="500">DECOY SERVICES</text>
+    </g>
+    <polygon points="410,685 600,749 600,777 410,713" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,749 790,685 790,713 600,777" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,621 790,685 600,749 410,685" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="598" y="619" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="788" y="683" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="598" y="747" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="408" y="683" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <polyline points="647.5,637 457.5,701" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="552.5,637 742.5,701" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="695,653 505,717" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="505,653 695,717" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="742.5,669 552.5,733" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="457.5,669 647.5,733" fill="none" stroke="#b9a0e7" stroke-opacity=".18" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="507,661 600,693 600,716 507,684" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,693 693,661 693,684 600,716" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,629 693,661 600,693 507,661" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="598" y="627" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="691" y="659" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="598" y="691" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="505" y="659" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <g transform="matrix(.866 .32 -.866 .32 600 656)">
+      <path transform="scale(.35) translate(-103.2 -100)" fill="#fff" fill-rule="evenodd" d="M17 25H167V55A272.5 272.5 0 0 0 17 100ZM17 175H167V145A272.5 272.5 0 0 1 17 100ZM120.43 100a34.5 34.5 0 1 0 69 0a34.5 34.5 0 1 0-69 0ZM165.97 78.61A44.2 44.2 0 0 1 165.97 121.39A44.2 44.2 0 0 1 165.97 78.61Z" />
+    </g>
+    <polyline points="600,649.16 632.3,638.28" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="626.6,658.12 658.9,647.24" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="653.2,667.08 685.5,656.2" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="679.8,676.04 712.1,665.16" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="706.4,685 738.7,674.12" fill="none" stroke="#b9a0e7" stroke-opacity=".35" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <g transform="matrix(1 -0.336842 0 1 616 769)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="14" font-weight="500">BEELZEBUB RUNTIME</text>
+    </g>
+    <polygon points="410,920 600,984 600,1006 410,942" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,984 790,920 790,942 600,1006" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,856 790,920 600,984 410,920" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="598" y="854" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="788" y="918" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="598" y="982" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="408" y="918" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <polyline points="647.5,872 457.5,936" fill="none" stroke="#b9a0e7" stroke-opacity=".14" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="552.5,872 742.5,936" fill="none" stroke="#b9a0e7" stroke-opacity=".14" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="695,888 505,952" fill="none" stroke="#b9a0e7" stroke-opacity=".14" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="505,888 695,952" fill="none" stroke="#b9a0e7" stroke-opacity=".14" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="742.5,904 552.5,968" fill="none" stroke="#b9a0e7" stroke-opacity=".14" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="457.5,904 647.5,968" fill="none" stroke="#b9a0e7" stroke-opacity=".14" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="509,902 578,925 578,932 509,909" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="578,925 647,902 647,909 578,932" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="578,879 647,902 578,925 509,902" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="573.17,889.81 610.43,902.23" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="559.37,894.41 596.63,906.83" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="545.57,899.01 582.83,911.43" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="531,886 600,909 600,916 531,893" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,909 669,886 669,893 600,916" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="600,863 669,886 600,909 531,886" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="595.17,873.81 632.43,886.23" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="581.37,878.41 618.63,890.83" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="567.57,883.01 604.83,895.43" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="553,870 622,893 622,900 553,877" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="622,893 691,870 691,877 622,900" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="622,847 691,870 622,893 553,870" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="617.17,857.81 654.43,870.23" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="603.37,862.41 640.63,874.83" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="589.57,867.01 626.83,879.43" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <g transform="matrix(1 -0.336842 0 1 616 998)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="15" font-weight="500">SECURITY EVENTS</text>
+    </g>
+    <text x="600" y="74" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">01 / Interactions</text>
+    <text x="600" y="105" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Requests and commands</text>
+    <text x="600" y="332" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">02 / Decoy services</text>
+    <text x="600" y="363" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">SSH · Redis · WordPress · MCP</text>
+    <text x="600" y="579" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">03 / Beelzebub runtime</text>
+    <text x="600" y="610" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Static responses · LLM · Extensions</text>
+    <text x="600" y="814" fill="#f4efff" font-size="30" font-weight="600" text-anchor="middle">04 / Evidence</text>
+    <text x="600" y="845" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Captured interaction events</text>
+    <polyline points="410,230 385,230 385,450 400,450" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" />
+    <polyline points="410,472 385,472 385,685 400,685" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" />
+    <polyline points="410,713 385,713 385,920 400,920" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" />
+    <text x="34" y="357" fill="#f4efff" font-size="29" font-weight="600">YAML configuration</text>
+    <text x="34" y="389" fill="#b7a7c9" font-size="21" font-weight="400">Services · rules · settings</text>
+    <polygon points="76,480 176,514 176,532 76,498" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="176,514 276,480 276,498 176,532" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="176,446 276,480 176,514 76,480" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="174" y="444" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="274" y="478" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="174" y="512" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="74" y="478" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <polygon points="98,456 154,475 154,482 98,463" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="154,475 210,456 210,463 154,482" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="154,437 210,456 154,475 98,456" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="150.08,445.93 180.32,456.19" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="138.88,449.73 169.12,459.99" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="127.68,453.53 157.92,463.79" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="120,440 176,459 176,466 120,447" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="176,459 232,440 232,447 176,466" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="176,421 232,440 176,459 120,440" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="172.08,429.93 202.32,440.19" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="160.88,433.73 191.12,443.99" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="149.68,437.53 179.92,447.79" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="142,424 198,443 198,450 142,431" fill="url(#violet-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="198,443 254,424 254,431 198,450" fill="url(#violet-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="198,405 254,424 198,443 142,424" fill="url(#violet-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="194.08,413.93 224.32,424.19" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="182.88,417.73 213.12,427.99" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="171.68,421.53 201.92,431.79" fill="none" stroke="#e8dcfa" stroke-opacity=".6" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <g transform="matrix(1 -0.34 0 1 192 524)">
+      <text x="0" y="0" fill="#e6d7ff" font-size="15" font-weight="500">YAML</text>
+    </g>
+    <polyline points="176,534 176,548" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" />
+    <rect x="52" y="556" width="248" height="44" rx="9" fill="#191121" stroke="#765098" stroke-opacity=".8" />
+    <text x="176" y="585" fill="#decaf5" font-size="24" font-weight="500" text-anchor="middle">Validation</text>
+    <polyline points="176,600 176,630 325,630 325,675 400,675" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" />
+    <text x="219" y="654" fill="#b7a7c9" font-size="18" font-weight="400">Configures</text>
+    <text x="965" y="357" fill="#f4efff" font-size="29" font-weight="600" text-anchor="middle">Go plugin SDK</text>
+    <text x="965" y="389" fill="#b7a7c9" font-size="21" font-weight="400" text-anchor="middle">Custom extensions</text>
+    <polygon points="869,480 965,513 965,533 869,500" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="965,513 1061,480 1061,500 965,533" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="965,447 1061,480 965,513 869,480" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <rect x="963" y="445" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="1059" y="478" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="963" y="511" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <rect x="867" y="478" width="4" height="4" rx=".6" fill="#e9dcff" />
+    <polyline points="989,455.25 893,488.25" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="941,455.25 1037,488.25" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="1013,463.5 917,496.5" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="917,463.5 1013,496.5" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="1037,471.75 941,504.75" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="893,471.75 989,504.75" fill="none" stroke="#b9a0e7" stroke-opacity=".15" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="939.08,431.14 963.08,439.14 963.08,474.14 939.08,466.14" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="963.08,439.14 987.08,431.14 987.08,466.14 963.08,474.14" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="963.08,423.14 987.08,431.14 963.08,439.14 939.08,431.14" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="939.08,440.473 933.08,442.473" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="939.08,443.14 933.08,445.14" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="939.08,445.807 933.08,447.807" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="981.32,454.66 1005.32,462.66 1005.32,488.66 981.32,480.66" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="1005.32,462.66 1029.32,454.66 1029.32,480.66 1005.32,488.66" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="1005.32,446.66 1029.32,454.66 1005.32,462.66 981.32,454.66" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="981.32,463.993 975.32,465.993" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="981.32,466.66 975.32,468.66" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="981.32,469.327 975.32,471.327" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polygon points="924.68,448.91 948.68,456.91 948.68,496.91 924.68,488.91" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="948.68,456.91 972.68,448.91 972.68,488.91 948.68,496.91" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="948.68,440.91 972.68,448.91 948.68,456.91 924.68,448.91" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polyline points="924.68,458.243 918.68,460.243" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="924.68,460.91 918.68,462.91" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <polyline points="924.68,463.577 918.68,465.577" fill="none" stroke="#cfb0ff" stroke-opacity=".8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+    <text x="965" y="567" fill="#decaf5" font-size="22" font-weight="500" text-anchor="middle">Compiled into runtime</text>
+    <text x="965" y="597" fill="#b7a7c9" font-size="19" font-weight="400" text-anchor="middle">Extend services &amp; responses</text>
+    <polyline points="860,480 815,496 815,685 801,685" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)" />
+    <polyline points="790,709 835,727 835,920 880,920" fill="none" stroke="#b9a0e7" stroke-opacity=".72" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 6" marker-end="url(#arrow)" />
+    <polygon points="891,920 965,946 965,982 891,956" fill="url(#glass-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="965,946 1039,920 1039,956 965,982" fill="url(#glass-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="965,894 1039,920 965,946 891,920" fill="url(#glass-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="942.42,898.98 952.42,902.48 952.42,916.48 942.42,912.98" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="952.42,902.48 962.42,898.98 962.42,912.98 952.42,916.48" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="952.42,895.48 962.42,898.98 952.42,902.48 942.42,898.98" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="956.48,889.92 966.48,893.42 966.48,921.42 956.48,917.92" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="966.48,893.42 976.48,889.92 976.48,917.92 966.48,921.42" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="966.48,886.42 976.48,889.92 966.48,893.42 956.48,889.92" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="970.54,882.86 980.54,886.36 980.54,926.36 970.54,922.86" fill="url(#bright-left)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="980.54,886.36 990.54,882.86 990.54,922.86 980.54,926.36" fill="url(#bright-right)" stroke="#c7b4ed" stroke-opacity=".44" stroke-width="1.2" stroke-linejoin="round" />
+    <polygon points="980.54,879.36 990.54,882.86 980.54,886.36 970.54,882.86" fill="url(#bright-top)" stroke="#c7b4ed" stroke-opacity=".65" stroke-width="1.2" stroke-linejoin="round" />
+    <text x="965" y="1020" fill="#e5d6fa" font-size="24" font-weight="500" text-anchor="middle">Prometheus</text>
+    <text x="965" y="1051" fill="#b7a7c9" font-size="22" font-weight="400" text-anchor="middle">Metrics</text>
+    <text x="600" y="1050" fill="#e5d6fa" font-size="25" font-weight="500" text-anchor="middle">Logs + optional reporting</text>
+    <text x="600" y="1083" fill="#b7a7c9" font-size="23" font-weight="400" text-anchor="middle">RabbitMQ or Cloud</text>
+  </g>
+</svg>
