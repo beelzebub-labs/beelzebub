@@ -1,13 +1,13 @@
 ---
 title: Integraciones opcionales
-description: Conecta RabbitMQ, Prometheus, proveedores de LLM y Beelzebub Cloud con controles explícitos del flujo de datos.
+description: Conecta RabbitMQ, Prometheus, proveedores de LLM y Beelzebub Platform con controles explícitos del flujo de datos.
 ---
 
-## Beelzebub Cloud [#beelzebub-cloud]
+## Beelzebub Platform [#beelzebub-cloud]
 
-Beelzebub Cloud usa `core.beelzebub-cloud` o las variables `BEELZEBUB_CLOUD_*` y requiere tanto una URI como un token de autorización. El instalador puede verificar el endpoint de Cloud y escribe las credenciales en un archivo `.env` privado. Guarda el token en el entorno o en un secreto del orquestador en lugar de confirmarlo en el YAML.
+Beelzebub Platform usa `core.beelzebub-cloud` o las variables `BEELZEBUB_CLOUD_*` y requiere tanto una URI como un token de autorización. El instalador puede verificar el endpoint de Platform y escribe las credenciales en un archivo `.env` privado. Guarda el token en el entorno o en un secreto del orquestador en lugar de confirmarlo en el YAML.
 
-Cuando Cloud está habilitado, el runtime carga las configuraciones de los servicios al arrancar y las sincroniza periódicamente. Configura el intervalo con `beelzebub-cloud.pollingIntervalSeconds`; el valor predeterminado es 15 segundos y los valores menores o iguales a cero usan ese valor predeterminado.
+Cuando Platform está habilitado, el runtime carga las configuraciones de los servicios al arrancar y las sincroniza periódicamente. Configura el intervalo con `beelzebub-cloud.pollingIntervalSeconds`; el valor predeterminado es 15 segundos y los valores menores o iguales a cero usan ese valor predeterminado.
 
 ```yaml
 core:
@@ -25,7 +25,7 @@ Al detectar un cambio, Beelzebub aplica una recarga en caliente dentro del proce
 - si un servicio modificado no puede arrancar, sigue ejecutando su configuración anterior y se registra una advertencia; si la configuración anterior tampoco puede arrancar, el servicio queda caído;
 - un servicio caído se reintenta en cada sondeo sin volver a registrar el error, y se registra una línea `recovered` cuando arranca.
 
-Cada servicio se aplica por separado: un servicio que no puede arrancar no deshace los cambios en los demás. Tras el arranque, los errores de sondeo de Cloud se registran, la configuración actual permanece activa y el siguiente sondeo reintenta la sincronización. Al apagarse, las sesiones abiertas disponen de hasta 5 segundos para terminar antes de cerrarse. Un error durante la carga inicial desde Cloud impide el arranque. Detener el runtime también detiene el bucle de sondeo de Cloud. Valida las configuraciones con `beelzebub validate` antes de publicarlas en Cloud. Un YAML, expresiones regulares o proxies de confianza no válidos rechazan toda la respuesta; otros problemas de validación (por ejemplo, un protocolo no admitido o una regex de comando vacía) se registran como advertencias; las claves YAML desconocidas se ignoran, como antes, y la configuración se carga igualmente, de modo que un servicio imperfecto no bloquea a los demás.
+Cada servicio se aplica por separado: un servicio que no puede arrancar no deshace los cambios en los demás. Tras el arranque, los errores de sondeo de Platform se registran, la configuración actual permanece activa y el siguiente sondeo reintenta la sincronización. Al apagarse, las sesiones abiertas disponen de hasta 5 segundos para terminar antes de cerrarse. Un error durante la carga inicial desde Platform impide el arranque. Detener el runtime también detiene el bucle de sondeo de Platform. Valida las configuraciones con `beelzebub validate` antes de publicarlas en Platform. Un YAML, expresiones regulares o proxies de confianza no válidos rechazan toda la respuesta; otros problemas de validación (por ejemplo, un protocolo no admitido o una regex de comando vacía) se registran como advertencias; las claves YAML desconocidas se ignoran, como antes, y la configuración se carga igualmente, de modo que un servicio imperfecto no bloquea a los demás.
 
 RabbitMQ se configura en `core.tracings.rabbit-mq`.
 

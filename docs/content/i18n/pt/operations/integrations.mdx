@@ -1,13 +1,13 @@
 ---
 title: Integrações opcionais
-description: Conecte RabbitMQ, Prometheus, provedores de LLM e o Beelzebub Cloud com controles explícitos de fluxo de dados.
+description: Conecte RabbitMQ, Prometheus, provedores de LLM e o Beelzebub Platform com controles explícitos de fluxo de dados.
 ---
 
-## Beelzebub Cloud [#beelzebub-cloud]
+## Beelzebub Platform [#beelzebub-cloud]
 
-O Beelzebub Cloud usa `core.beelzebub-cloud` ou as variáveis `BEELZEBUB_CLOUD_*` e exige tanto uma URI quanto um token de autorização. O instalador pode verificar o endpoint do Cloud e grava as credenciais em um arquivo `.env` privado. Mantenha o token no ambiente ou em um segredo do orquestrador em vez de fazer commit dele no YAML.
+O Beelzebub Platform usa `core.beelzebub-cloud` ou as variáveis `BEELZEBUB_CLOUD_*` e exige tanto uma URI quanto um token de autorização. O instalador pode verificar o endpoint do Platform e grava as credenciais em um arquivo `.env` privado. Mantenha o token no ambiente ou em um segredo do orquestrador em vez de fazer commit dele no YAML.
 
-Quando o Cloud está habilitado, o runtime carrega as configurações dos serviços na inicialização e as sincroniza periodicamente. Configure o intervalo com `beelzebub-cloud.pollingIntervalSeconds`; o padrão é 15 segundos, e valores menores ou iguais a zero usam esse padrão.
+Quando o Platform está habilitado, o runtime carrega as configurações dos serviços na inicialização e as sincroniza periodicamente. Configure o intervalo com `beelzebub-cloud.pollingIntervalSeconds`; o padrão é 15 segundos, e valores menores ou iguais a zero usam esse padrão.
 
 ```yaml
 core:
@@ -25,7 +25,7 @@ Ao detectar uma alteração, o Beelzebub aplica um hot-reload dentro do processo
 - se um serviço alterado não conseguir iniciar, ele continua executando sua configuração anterior e um aviso é registrado; se a configuração anterior também não conseguir iniciar, o serviço fica fora do ar;
 - um serviço fora do ar é tentado novamente a cada polling sem registrar o erro outra vez, e uma linha `recovered` é registrada quando ele inicia.
 
-Cada serviço é aplicado de forma independente: um serviço que não consegue iniciar não desfaz as alterações nos demais. Após a inicialização, os erros de polling do Cloud são registrados, a configuração atual permanece ativa e o próximo polling tenta a sincronização novamente. No desligamento, as sessões abertas têm até 5 segundos para terminar antes de serem fechadas. Um erro durante o carregamento inicial do Cloud impede a inicialização. Parar o runtime também interrompe o loop de polling do Cloud. Valide as configurações com `beelzebub validate` antes de publicá-las no Cloud. YAML, expressões regulares ou trusted proxies inválidos rejeitam a resposta inteira; outros problemas de validação (por exemplo, um protocolo não suportado ou uma regex de comando vazia) são registrados como avisos; chaves YAML desconhecidas são ignoradas, como antes, e a configuração ainda é carregada, de modo que um serviço imperfeito não bloqueia os demais.
+Cada serviço é aplicado de forma independente: um serviço que não consegue iniciar não desfaz as alterações nos demais. Após a inicialização, os erros de polling do Platform são registrados, a configuração atual permanece ativa e o próximo polling tenta a sincronização novamente. No desligamento, as sessões abertas têm até 5 segundos para terminar antes de serem fechadas. Um erro durante o carregamento inicial do Platform impede a inicialização. Parar o runtime também interrompe o loop de polling do Platform. Valide as configurações com `beelzebub validate` antes de publicá-las no Platform. YAML, expressões regulares ou trusted proxies inválidos rejeitam a resposta inteira; outros problemas de validação (por exemplo, um protocolo não suportado ou uma regex de comando vazia) são registrados como avisos; chaves YAML desconhecidas são ignoradas, como antes, e a configuração ainda é carregada, de modo que um serviço imperfeito não bloqueia os demais.
 
 O RabbitMQ é configurado em `core.tracings.rabbit-mq`.
 

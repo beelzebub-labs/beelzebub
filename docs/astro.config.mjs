@@ -12,6 +12,7 @@ import {
   remarkNpm,
   remarkStructure,
 } from 'fumadocs-core/mdx-plugins';
+import { codeThemes } from './src/lib/code-theme.ts';
 
 const site = process.env.SITE_URL || 'https://docs.beelzebub.ai';
 
@@ -26,7 +27,7 @@ export default defineConfig({
         remarkNpm,
         [remarkStructure, { exportAs: 'structuredData' }],
       ],
-      rehypePlugins: [rehypeCode],
+      rehypePlugins: [[rehypeCode, { themes: codeThemes }]],
     }),
   },
   integrations: [

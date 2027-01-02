@@ -3,7 +3,7 @@ title: Arquitectura del runtime
 description: Cómo encajan la configuración, las estrategias de protocolo, los plugins y el trazado.
 ---
 
-Al arrancar, la CLI lee el YAML principal y, a continuación, los archivos YAML de servicios o el array JSON de `BEELZEBUB_SERVICES_CONFIG`. Valida el resultado, construye una estrategia de protocolo por servicio e inicia los listeners. Cada estrategia emite un evento de trazado común; la estrategia de trazado configurada escribe los registros y puede reenviar los eventos a RabbitMQ o a Beelzebub Cloud.
+Al arrancar, la CLI lee el YAML principal y, a continuación, los archivos YAML de servicios o el array JSON de `BEELZEBUB_SERVICES_CONFIG`. Valida el resultado, construye una estrategia de protocolo por servicio e inicia los listeners. Cada estrategia emite un evento de trazado común; la estrategia de trazado configurada escribe los registros y puede reenviar los eventos a RabbitMQ o a Beelzebub Platform.
 
 <RuntimeArchitecture />
 

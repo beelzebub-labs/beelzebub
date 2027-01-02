@@ -16,9 +16,9 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 | `BEELZEBUB_PROMETHEUS_ENABLED` | booleano | Abilita il listener delle metriche (predefinito `false`); sovrascrive `core.prometheus.enabled` |
 | `BEELZEBUB_PROMETHEUS_PATH` | stringa | Percorso HTTP delle metriche; non abilita il listener |
 | `BEELZEBUB_PROMETHEUS_PORT` | stringa | Indirizzo di ascolto delle metriche, ad esempio `:2112` |
-| `BEELZEBUB_CLOUD_ENABLED` | booleano | Abilita il reporting Cloud opzionale |
-| `BEELZEBUB_CLOUD_URI` | stringa | Endpoint Cloud |
-| `BEELZEBUB_CLOUD_AUTH_TOKEN` | stringa segreta | Credenziale Cloud |
+| `BEELZEBUB_CLOUD_ENABLED` | booleano | Abilita il reporting Platform opzionale |
+| `BEELZEBUB_CLOUD_URI` | stringa | Endpoint Platform |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | stringa segreta | Credenziale Platform |
 | `BEELZEBUB_SERVICES_CONFIG` | array JSON | Sostituisce il caricamento dalla directory dei servizi con oggetti di servizio inline |
 | `OPEN_AI_SECRET_KEY` | stringa segreta | Credenziale OpenAI usata dall'integrazione LLM |
 | `BEELZEBUB_GITHUB_TOKEN` | stringa segreta | Credenziale per repository GitHub privati, usata dai comandi dei plugin e dall'installer |
@@ -28,6 +28,6 @@ I valori non vuoti dell'ambiente del runtime sovrascrivono lo YAML core. I valor
 
 ## Variabili riservate all'installer [#installer-only-variables]
 
-Lo script di installazione accetta inoltre `BEELZEBUB_INSTALL_REF` per selezionare un tag, un branch o un commit Git e `BEELZEBUB_INSTALL_DIR` per scegliere la directory del clone. URI e token Cloud e il token GitHub possono anche precompilare le richieste dell'installer. Queste variabili controllano l'installazione e non sono override dello YAML core.
+Lo script di installazione accetta inoltre `BEELZEBUB_INSTALL_REF` per selezionare un tag, un branch o un commit Git e `BEELZEBUB_INSTALL_DIR` per scegliere la directory del clone. URI e token Platform e il token GitHub possono anche precompilare le richieste dell'installer. Queste variabili controllano l'installazione e non sono override dello YAML core.
 
-Non committare mai valori che contengono credenziali. Usa il secret store del tuo orchestratore e limita la retention di log, code e Cloud.
+Non committare mai valori che contengono credenziali. Usa il secret store del tuo orchestratore e limita la retention di log, code e Platform.

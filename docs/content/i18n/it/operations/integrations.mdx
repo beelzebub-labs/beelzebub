@@ -1,13 +1,13 @@
 ---
 title: Integrazioni opzionali
-description: Collega RabbitMQ, Prometheus, provider LLM e Beelzebub Cloud con controlli espliciti sul flusso dei dati.
+description: Collega RabbitMQ, Prometheus, provider LLM e Beelzebub Platform con controlli espliciti sul flusso dei dati.
 ---
 
-## Beelzebub Cloud [#beelzebub-cloud]
+## Beelzebub Platform [#beelzebub-cloud]
 
-Beelzebub Cloud usa `core.beelzebub-cloud` o le variabili `BEELZEBUB_CLOUD_*` e richiede sia un URI sia un token di autorizzazione. L'installer può verificare l'endpoint Cloud e scrive le credenziali in un file `.env` privato. Conserva il token nell'ambiente o in un segreto dell'orchestratore invece di salvarlo nello YAML con un commit.
+Beelzebub Platform usa `core.beelzebub-cloud` o le variabili `BEELZEBUB_CLOUD_*` e richiede sia un URI sia un token di autorizzazione. L'installer può verificare l'endpoint Platform e scrive le credenziali in un file `.env` privato. Conserva il token nell'ambiente o in un segreto dell'orchestratore invece di salvarlo nello YAML con un commit.
 
-Quando Cloud è abilitato, il runtime carica le configurazioni dei servizi all'avvio e le sincronizza periodicamente. Configura l'intervallo con `beelzebub-cloud.pollingIntervalSeconds`; il valore predefinito è 15 secondi e i valori minori o uguali a zero usano tale valore predefinito.
+Quando Platform è abilitato, il runtime carica le configurazioni dei servizi all'avvio e le sincronizza periodicamente. Configura l'intervallo con `beelzebub-cloud.pollingIntervalSeconds`; il valore predefinito è 15 secondi e i valori minori o uguali a zero usano tale valore predefinito.
 
 ```yaml
 core:
@@ -25,7 +25,7 @@ Quando rileva una modifica, Beelzebub applica un hot-reload in-process. I serviz
 - se un servizio modificato non riesce ad avviarsi, continua a eseguire la configurazione precedente e viene registrato un warning; se nemmeno la configurazione precedente riesce ad avviarsi, il servizio resta inattivo;
 - un servizio inattivo viene ritentato a ogni polling senza registrare di nuovo l'errore, e quando si avvia viene registrata una riga `recovered`.
 
-Ogni servizio viene applicato in modo indipendente: un servizio che non riesce ad avviarsi non annulla le modifiche agli altri. Dopo l'avvio, gli errori di polling di Cloud vengono registrati nei log, la configurazione corrente resta attiva e il polling successivo ritenta la sincronizzazione. All'arresto, le sessioni aperte hanno fino a 5 secondi per terminare prima di essere chiuse. Un errore durante il caricamento iniziale da Cloud impedisce l'avvio. L'arresto del runtime interrompe anche il ciclo di polling di Cloud. Valida le configurazioni con `beelzebub validate` prima di pubblicarle su Cloud. YAML, espressioni regolari o trusted proxy non validi causano il rifiuto dell'intera risposta; gli altri problemi di validazione (per esempio un protocollo non supportato o una regex di comando vuota) vengono registrati come warning; le chiavi YAML sconosciute vengono ignorate, come in precedenza, e la configurazione viene comunque caricata, così un singolo servizio imperfetto non blocca gli altri.
+Ogni servizio viene applicato in modo indipendente: un servizio che non riesce ad avviarsi non annulla le modifiche agli altri. Dopo l'avvio, gli errori di polling di Platform vengono registrati nei log, la configurazione corrente resta attiva e il polling successivo ritenta la sincronizzazione. All'arresto, le sessioni aperte hanno fino a 5 secondi per terminare prima di essere chiuse. Un errore durante il caricamento iniziale da Platform impedisce l'avvio. L'arresto del runtime interrompe anche il ciclo di polling di Platform. Valida le configurazioni con `beelzebub validate` prima di pubblicarle su Platform. YAML, espressioni regolari o trusted proxy non validi causano il rifiuto dell'intera risposta; gli altri problemi di validazione (per esempio un protocollo non supportato o una regex di comando vuota) vengono registrati come warning; le chiavi YAML sconosciute vengono ignorate, come in precedenza, e la configurazione viene comunque caricata, così un singolo servizio imperfetto non blocca gli altri.
 
 RabbitMQ si configura sotto `core.tracings.rabbit-mq`.
 

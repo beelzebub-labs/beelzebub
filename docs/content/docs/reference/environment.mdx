@@ -16,9 +16,9 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 | `BEELZEBUB_PROMETHEUS_ENABLED` | boolean | Enable the metrics listener (default `false`); overrides `core.prometheus.enabled` |
 | `BEELZEBUB_PROMETHEUS_PATH` | string | Metrics HTTP path; does not enable the listener |
 | `BEELZEBUB_PROMETHEUS_PORT` | string | Metrics listen address, such as `:2112` |
-| `BEELZEBUB_CLOUD_ENABLED` | boolean | Enable optional Cloud reporting |
-| `BEELZEBUB_CLOUD_URI` | string | Cloud endpoint |
-| `BEELZEBUB_CLOUD_AUTH_TOKEN` | secret string | Cloud credential |
+| `BEELZEBUB_CLOUD_ENABLED` | boolean | Enable optional Platform reporting |
+| `BEELZEBUB_CLOUD_URI` | string | Platform endpoint |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | secret string | Platform credential |
 | `BEELZEBUB_MCP_DEPLOY_ENABLED` | boolean | Enable the operator-only `beelzebub:deploy` MCP tool; overrides `core.mcp-deploy.enabled` |
 | `BEELZEBUB_MCP_DEPLOY_AUTH_TOKEN` | secret string | Token required by `beelzebub:deploy` calls |
 | `BEELZEBUB_SERVICES_CONFIG` | JSON array | Replace service-directory loading with inline service objects |
@@ -31,6 +31,6 @@ Non-empty runtime environment values override core YAML. Boolean values use Go's
 
 ## Installer-Only Variables
 
-The installation script also accepts `BEELZEBUB_INSTALL_REF` to select a Git tag, branch, or commit and `BEELZEBUB_INSTALL_DIR` to choose the clone directory. Cloud URI/token and the GitHub token can also seed installer prompts. These variables control installation and are not core YAML overrides.
+The installation script also accepts `BEELZEBUB_INSTALL_REF` to select a Git tag, branch, or commit and `BEELZEBUB_INSTALL_DIR` to choose the clone directory. Platform URI/token and the GitHub token can also seed installer prompts. These variables control installation and are not core YAML overrides.
 
-Never commit values containing credentials. Use your orchestrator's secret store and restrict log, queue, and Cloud retention.
+Never commit values containing credentials. Use your orchestrator's secret store and restrict log, queue, and Platform retention.

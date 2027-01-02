@@ -3,7 +3,7 @@ title: Architettura del runtime
 description: Come si integrano configurazione, strategie di protocollo, plugin e tracing.
 ---
 
-All'avvio la CLI legge lo YAML core e, in alternativa, i file YAML dei servizi oppure l'array JSON `BEELZEBUB_SERVICES_CONFIG`. Valida il risultato, costruisce una strategia di protocollo per ogni servizio e avvia i listener. Ogni strategia emette un evento tracer comune; la strategia di tracing configurata scrive i log e può inoltrare gli eventi a RabbitMQ o a Beelzebub Cloud.
+All'avvio la CLI legge lo YAML core e, in alternativa, i file YAML dei servizi oppure l'array JSON `BEELZEBUB_SERVICES_CONFIG`. Valida il risultato, costruisce una strategia di protocollo per ogni servizio e avvia i listener. Ogni strategia emette un evento tracer comune; la strategia di tracing configurata scrive i log e può inoltrare gli eventi a RabbitMQ o a Beelzebub Platform.
 
 <RuntimeArchitecture />
 
