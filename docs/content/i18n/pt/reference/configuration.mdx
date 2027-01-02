@@ -20,10 +20,10 @@ Todas as configurações core ficam aninhadas em `core`.
 | `prometheus.enabled` | boolean | `false` | Inicia o listener de métricas; quando false ou omitido, nenhuma porta de métricas é aberta |
 | `prometheus.path` | string | `/metrics` | Caminho HTTP das métricas, quando habilitadas |
 | `prometheus.port` | string | `:2112` | Endereço de escuta das métricas |
-| `beelzebub-cloud.enabled` | boolean | `false` | Habilita o envio de relatórios ao Beelzebub Cloud |
-| `beelzebub-cloud.uri` | string | vazio | Endpoint do Cloud |
-| `beelzebub-cloud.auth-token` | string | vazio | Credencial do Cloud; prefira um segredo de ambiente |
-| `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Segundos entre os pollings da configuração do Cloud; valores menores ou iguais a zero usam o padrão |
+| `beelzebub-cloud.enabled` | boolean | `false` | Habilita o envio de relatórios ao Beelzebub Platform |
+| `beelzebub-cloud.uri` | string | vazio | Endpoint do Platform |
+| `beelzebub-cloud.auth-token` | string | vazio | Credencial do Platform; prefira um segredo de ambiente |
+| `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Segundos entre os pollings da configuração do Platform; valores menores ou iguais a zero usam o padrão |
 | `mcp-deploy.enabled` | boolean | `false` | Habilita a ferramenta MCP `beelzebub:deploy`, exclusiva para operadores; exige `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | string | vazio | Token que toda chamada a `beelzebub:deploy` deve enviar como `auth_token`; prefira um segredo de ambiente |
 

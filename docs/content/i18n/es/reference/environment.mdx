@@ -16,9 +16,9 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 | `BEELZEBUB_PROMETHEUS_ENABLED` | booleano | Habilita el listener de métricas (valor predeterminado `false`); sobrescribe `core.prometheus.enabled` |
 | `BEELZEBUB_PROMETHEUS_PATH` | cadena | Ruta HTTP de las métricas; no habilita el listener |
 | `BEELZEBUB_PROMETHEUS_PORT` | cadena | Dirección de escucha de las métricas, como `:2112` |
-| `BEELZEBUB_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Cloud |
-| `BEELZEBUB_CLOUD_URI` | cadena | Endpoint de Cloud |
-| `BEELZEBUB_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Cloud |
+| `BEELZEBUB_CLOUD_ENABLED` | booleano | Habilita el envío opcional de informes a Platform |
+| `BEELZEBUB_CLOUD_URI` | cadena | Endpoint de Platform |
+| `BEELZEBUB_CLOUD_AUTH_TOKEN` | cadena secreta | Credencial de Platform |
 | `BEELZEBUB_SERVICES_CONFIG` | array JSON | Sustituye la carga desde el directorio de servicios por objetos de servicio en línea |
 | `OPEN_AI_SECRET_KEY` | cadena secreta | Credencial de OpenAI usada por la integración con LLM |
 | `BEELZEBUB_GITHUB_TOKEN` | cadena secreta | Credencial de repositorios privados de GitHub para los comandos de plugins y el instalador |
@@ -28,6 +28,6 @@ Los valores de entorno no vacíos del runtime sobrescriben el YAML principal. Lo
 
 ## Variables exclusivas del instalador [#installer-only-variables]
 
-El script de instalación también acepta `BEELZEBUB_INSTALL_REF` para seleccionar una etiqueta, una rama o un commit de Git, y `BEELZEBUB_INSTALL_DIR` para elegir el directorio de clonación. La URI y el token de Cloud, así como el token de GitHub, también pueden rellenar de antemano las preguntas del instalador. Estas variables controlan la instalación y no sobrescriben el YAML principal.
+El script de instalación también acepta `BEELZEBUB_INSTALL_REF` para seleccionar una etiqueta, una rama o un commit de Git, y `BEELZEBUB_INSTALL_DIR` para elegir el directorio de clonación. La URI y el token de Platform, así como el token de GitHub, también pueden rellenar de antemano las preguntas del instalador. Estas variables controlan la instalación y no sobrescriben el YAML principal.
 
-Nunca subas al repositorio valores que contengan credenciales. Usa el almacén de secretos de tu orquestador y restringe la retención de los registros, las colas y Cloud.
+Nunca subas al repositorio valores que contengan credenciales. Usa el almacén de secretos de tu orquestador y restringe la retención de los registros, las colas y Platform.

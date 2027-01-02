@@ -20,10 +20,10 @@ Beelzebub は、1 つのコア YAML ファイルと、サービス YAML ファ�
 | `prometheus.enabled` | 真偽値 | `false` | メトリクスのリスナーを起動する。false または省略時は、メトリクス用のポートをバインドしない |
 | `prometheus.path` | 文字列 | `/metrics` | 有効時のメトリクスの HTTP パス |
 | `prometheus.port` | 文字列 | `:2112` | メトリクスの待ち受けアドレス |
-| `beelzebub-cloud.enabled` | 真偽値 | `false` | Beelzebub Cloud へのレポートを有効にする |
-| `beelzebub-cloud.uri` | 文字列 | 空 | Cloud のエンドポイント |
-| `beelzebub-cloud.auth-token` | 文字列 | 空 | Cloud の認証情報。環境変数によるシークレットを推奨 |
-| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | Cloud の設定をポーリングする間隔 (秒)。0 以下の値はデフォルト値を使用する |
+| `beelzebub-cloud.enabled` | 真偽値 | `false` | Beelzebub Platform へのレポートを有効にする |
+| `beelzebub-cloud.uri` | 文字列 | 空 | Platform のエンドポイント |
+| `beelzebub-cloud.auth-token` | 文字列 | 空 | Platform の認証情報。環境変数によるシークレットを推奨 |
+| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | Platform の設定をポーリングする間隔 (秒)。0 以下の値はデフォルト値を使用する |
 | `mcp-deploy.enabled` | 真偽値 | `false` | オペレーター専用の MCP ツール `beelzebub:deploy` を有効にする。`mcp-deploy.auth-token` が必要 |
 | `mcp-deploy.auth-token` | 文字列 | 空 | すべての `beelzebub:deploy` 呼び出しが `auth_token` として送信する必要があるトークン。環境変数によるシークレットを推奨 |
 

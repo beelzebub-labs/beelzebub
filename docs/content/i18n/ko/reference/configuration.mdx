@@ -20,10 +20,10 @@ Beelzebub은 코어 YAML 파일 하나와 함께 서비스 YAML 파일 디렉터
 | `prometheus.enabled` | boolean | `false` | 메트릭 리스너를 시작합니다. false이거나 생략되면 메트릭 포트를 바인딩하지 않습니다 |
 | `prometheus.path` | string | `/metrics` | 활성화된 경우 메트릭의 HTTP 경로 |
 | `prometheus.port` | string | `:2112` | 메트릭 수신 주소 |
-| `beelzebub-cloud.enabled` | boolean | `false` | Beelzebub Cloud 리포팅을 활성화합니다 |
-| `beelzebub-cloud.uri` | string | 비어 있음 | Cloud 엔드포인트 |
-| `beelzebub-cloud.auth-token` | string | 비어 있음 | Cloud 자격 증명. 환경 변수 시크릿 사용을 권장합니다 |
-| `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Cloud 설정 폴링 간격(초). 0 이하의 값은 기본값을 사용합니다 |
+| `beelzebub-cloud.enabled` | boolean | `false` | Beelzebub Platform 리포팅을 활성화합니다 |
+| `beelzebub-cloud.uri` | string | 비어 있음 | Platform 엔드포인트 |
+| `beelzebub-cloud.auth-token` | string | 비어 있음 | Platform 자격 증명. 환경 변수 시크릿 사용을 권장합니다 |
+| `beelzebub-cloud.pollingIntervalSeconds` | integer | `15` | Platform 설정 폴링 간격(초). 0 이하의 값은 기본값을 사용합니다 |
 | `mcp-deploy.enabled` | boolean | `false` | 운영자 전용 MCP 도구 `beelzebub:deploy`를 활성화합니다. `mcp-deploy.auth-token`이 필요합니다 |
 | `mcp-deploy.auth-token` | string | 비어 있음 | 모든 `beelzebub:deploy` 호출이 `auth_token`으로 보내야 하는 토큰. 환경 변수 시크릿 사용을 권장합니다 |
 

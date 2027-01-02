@@ -8,7 +8,7 @@ Antes da exposição:
 - Obtenha autorização por escrito e defina o escopo monitorado, o período de retenção e o responsável por incidentes.
 - Isole o runtime de credenciais de produção, serviços de metadados, control planes e redes internas confiáveis.
 - Use listeners não privilegiados sempre que possível; se portas privilegiadas forem necessárias, aplique o princípio do menor privilégio e controles no host.
-- Restrinja o tráfego de saída, especialmente para provedores de LLM, plugins, filas e endpoints do Cloud.
+- Restrinja o tráfego de saída, especialmente para provedores de LLM, plugins, filas e endpoints do Platform.
 - Use identidades e segredos sintéticos. Nunca coloque uma chave da OpenAI ou uma credencial operacional no YAML de serviço.
 - Trate plugins externos como código arbitrário executado no mesmo processo; revise, fixe, teste e recompile de forma deliberada.
 - Configure `trustedProxies` apenas para CIDRs de proxies conhecidos e proteja as chaves TLS e os logs capturados.

@@ -20,10 +20,10 @@ Beelzebub 会读取一个核心 YAML 文件，以及一个存放服务 YAML 文�
 | `prometheus.enabled` | 布尔值 | `false` | 启动指标监听器；为 false 或省略时，不绑定任何指标端口 |
 | `prometheus.path` | 字符串 | `/metrics` | 启用时指标的 HTTP 路径 |
 | `prometheus.port` | 字符串 | `:2112` | 指标监听地址 |
-| `beelzebub-cloud.enabled` | 布尔值 | `false` | 启用 Beelzebub Cloud 上报 |
-| `beelzebub-cloud.uri` | 字符串 | 空 | Cloud 端点 |
-| `beelzebub-cloud.auth-token` | 字符串 | 空 | Cloud 凭据；建议通过环境密钥提供 |
-| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | 两次轮询 Cloud 配置之间的秒数；小于或等于零的值使用默认值 |
+| `beelzebub-cloud.enabled` | 布尔值 | `false` | 启用 Beelzebub Platform 上报 |
+| `beelzebub-cloud.uri` | 字符串 | 空 | Platform 端点 |
+| `beelzebub-cloud.auth-token` | 字符串 | 空 | Platform 凭据；建议通过环境密钥提供 |
+| `beelzebub-cloud.pollingIntervalSeconds` | 整数 | `15` | 两次轮询 Platform 配置之间的秒数；小于或等于零的值使用默认值 |
 | `mcp-deploy.enabled` | 布尔值 | `false` | 启用仅限运维人员使用的 MCP 工具 `beelzebub:deploy`；需要 `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | 字符串 | 空 | 每次调用 `beelzebub:deploy` 时都必须作为 `auth_token` 发送的令牌；建议通过环境密钥提供 |
 
