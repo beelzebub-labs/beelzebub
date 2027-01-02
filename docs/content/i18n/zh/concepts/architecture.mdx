@@ -3,7 +3,7 @@ title: 运行时架构
 description: 配置、协议策略、插件和追踪如何协同工作。
 ---
 
-启动时，CLI 会读取核心 YAML，以及服务 YAML 文件或 `BEELZEBUB_SERVICES_CONFIG` JSON 数组。它对结果进行校验，为每个服务构建一个协议策略，并启动监听器。每个策略都会发出统一的 tracer 事件；已配置的追踪策略负责写入日志，并可将事件转发到 RabbitMQ 或 Beelzebub Cloud。
+启动时，CLI 会读取核心 YAML，以及服务 YAML 文件或 `BEELZEBUB_SERVICES_CONFIG` JSON 数组。它对结果进行校验，为每个服务构建一个协议策略，并启动监听器。每个策略都会发出统一的 tracer 事件；已配置的追踪策略负责写入日志，并可将事件转发到 RabbitMQ 或 Beelzebub Platform。
 
 <RuntimeArchitecture />
 

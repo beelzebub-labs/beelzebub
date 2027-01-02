@@ -20,10 +20,10 @@ Beelzebub читает один YAML-файл ядра и либо катало�
 | `prometheus.enabled` | логический | `false` | Запустить listener метрик; если значение false или не указано, порт метрик не занимается |
 | `prometheus.path` | строка | `/metrics` | HTTP-путь метрик, когда они включены |
 | `prometheus.port` | строка | `:2112` | Адрес прослушивания для метрик |
-| `beelzebub-cloud.enabled` | логический | `false` | Включить отправку отчётов в Beelzebub Cloud |
-| `beelzebub-cloud.uri` | строка | пусто | Endpoint Cloud |
-| `beelzebub-cloud.auth-token` | строка | пусто | Учётные данные Cloud; предпочтительно использовать секрет из окружения |
-| `beelzebub-cloud.pollingIntervalSeconds` | целое число | `15` | Интервал в секундах между опросами конфигурации Cloud; значения меньше или равные нулю заменяются значением по умолчанию |
+| `beelzebub-cloud.enabled` | логический | `false` | Включить отправку отчётов в Beelzebub Platform |
+| `beelzebub-cloud.uri` | строка | пусто | Endpoint Platform |
+| `beelzebub-cloud.auth-token` | строка | пусто | Учётные данные Platform; предпочтительно использовать секрет из окружения |
+| `beelzebub-cloud.pollingIntervalSeconds` | целое число | `15` | Интервал в секундах между опросами конфигурации Platform; значения меньше или равные нулю заменяются значением по умолчанию |
 | `mcp-deploy.enabled` | логический | `false` | Включить MCP-инструмент `beelzebub:deploy`, доступный только операторам; требует `mcp-deploy.auth-token` |
 | `mcp-deploy.auth-token` | строка | пусто | Токен, который каждый вызов `beelzebub:deploy` должен передавать как `auth_token`; предпочтительно использовать секрет из окружения |
 

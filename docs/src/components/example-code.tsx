@@ -18,7 +18,7 @@ export type ExampleName = keyof typeof examples;
 
 export function ExampleCode({ name }: { name: ExampleName }) {
   return (
-    <figure className="not-prose my-6 overflow-hidden rounded-xl border border-fd-border bg-fd-card">
+    <figure className="not-prose my-6 overflow-hidden border border-fd-border bg-fd-card">
       <figcaption className="flex items-center justify-between border-b border-fd-border px-4 py-2 text-sm">
         <code>{name}</code>
         <a className="font-medium text-fd-primary hover:underline" href={`/examples/${name}`} download>

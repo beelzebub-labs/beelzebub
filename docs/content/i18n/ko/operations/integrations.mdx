@@ -1,13 +1,13 @@
 ---
 title: 선택적 통합
-description: 명시적인 데이터 흐름 제어와 함께 RabbitMQ, Prometheus, LLM 프로바이더, Beelzebub Cloud를 연결합니다.
+description: 명시적인 데이터 흐름 제어와 함께 RabbitMQ, Prometheus, LLM 프로바이더, Beelzebub Platform을 연결합니다.
 ---
 
-## Beelzebub Cloud [#beelzebub-cloud]
+## Beelzebub Platform [#beelzebub-cloud]
 
-Beelzebub Cloud는 `core.beelzebub-cloud` 또는 `BEELZEBUB_CLOUD_*` 변수를 사용하며 URI와 인증 토큰이 모두 필요합니다. 설치 프로그램은 Cloud 엔드포인트를 확인할 수 있으며 자격 증명을 비공개 `.env` 파일에 기록합니다. 토큰은 YAML에 커밋하지 말고 환경 변수나 오케스트레이터 시크릿에 보관하세요.
+Beelzebub Platform은 `core.beelzebub-cloud` 또는 `BEELZEBUB_CLOUD_*` 변수를 사용하며 URI와 인증 토큰이 모두 필요합니다. 설치 프로그램은 Platform 엔드포인트를 확인할 수 있으며 자격 증명을 비공개 `.env` 파일에 기록합니다. 토큰은 YAML에 커밋하지 말고 환경 변수나 오케스트레이터 시크릿에 보관하세요.
 
-Cloud가 활성화되면 runtime은 시작 시 서비스 설정을 불러오고 주기적으로 동기화합니다. 간격은 `beelzebub-cloud.pollingIntervalSeconds`로 설정합니다. 기본값은 15초이며, 0 이하의 값은 기본값을 사용합니다.
+Platform이 활성화되면 runtime은 시작 시 서비스 설정을 불러오고 주기적으로 동기화합니다. 간격은 `beelzebub-cloud.pollingIntervalSeconds`로 설정합니다. 기본값은 15초이며, 0 이하의 값은 기본값을 사용합니다.
 
 ```yaml
 core:
@@ -25,7 +25,7 @@ core:
 - 변경된 서비스가 시작되지 못하면 이전 설정으로 계속 실행되고 경고가 기록됩니다. 이전 설정으로도 시작되지 못하면 서비스는 중단된 상태로 남습니다.
 - 중단된 서비스는 오류를 다시 기록하지 않고 폴링할 때마다 재시도되며, 시작되면 `recovered` 줄이 기록됩니다.
 
-각 서비스는 개별적으로 적용됩니다. 시작하지 못한 서비스가 있어도 다른 서비스의 변경 사항은 되돌려지지 않습니다. 시작 이후 Cloud 폴링 오류는 로그에 기록되고, 현재 설정은 계속 활성 상태로 유지되며, 다음 폴링에서 동기화를 다시 시도합니다. 종료 시 열려 있는 세션에는 닫히기 전에 마무리할 수 있도록 최대 5초가 주어집니다. Cloud에서 초기 로드 중 오류가 발생하면 시작되지 않습니다. runtime을 중지하면 Cloud 폴링 루프도 중지됩니다. Cloud에 게시하기 전에 `beelzebub validate`로 설정을 검증하세요. 유효하지 않은 YAML, 정규식 또는 신뢰할 수 있는 프록시가 있으면 응답 전체가 거부됩니다. 그 밖의 검증 문제(예: 지원되지 않는 프로토콜이나 비어 있는 명령 정규식)는 경고로 기록됩니다. 알 수 없는 YAML 키는 이전과 같이 무시되고 설정은 그대로 로드되므로, 불완전한 서비스 하나가 다른 서비스를 막지 않습니다.
+각 서비스는 개별적으로 적용됩니다. 시작하지 못한 서비스가 있어도 다른 서비스의 변경 사항은 되돌려지지 않습니다. 시작 이후 Platform 폴링 오류는 로그에 기록되고, 현재 설정은 계속 활성 상태로 유지되며, 다음 폴링에서 동기화를 다시 시도합니다. 종료 시 열려 있는 세션에는 닫히기 전에 마무리할 수 있도록 최대 5초가 주어집니다. Platform에서 초기 로드 중 오류가 발생하면 시작되지 않습니다. runtime을 중지하면 Platform 폴링 루프도 중지됩니다. Platform에 게시하기 전에 `beelzebub validate`로 설정을 검증하세요. 유효하지 않은 YAML, 정규식 또는 신뢰할 수 있는 프록시가 있으면 응답 전체가 거부됩니다. 그 밖의 검증 문제(예: 지원되지 않는 프로토콜이나 비어 있는 명령 정규식)는 경고로 기록됩니다. 알 수 없는 YAML 키는 이전과 같이 무시되고 설정은 그대로 로드되므로, 불완전한 서비스 하나가 다른 서비스를 막지 않습니다.
 
 RabbitMQ는 `core.tracings.rabbit-mq` 아래에서 설정합니다.
 

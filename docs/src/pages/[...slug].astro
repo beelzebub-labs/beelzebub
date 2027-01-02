@@ -68,12 +68,22 @@ const title = `${page.data.title} | Beelzebub`;
     client:load
   >
     {!translated && (
-      <p class="mb-6 rounded-lg border bg-fd-card px-4 py-3 text-sm text-fd-muted-foreground" data-untranslated-notice>
+      <p class="mb-6 border bg-fd-card px-4 py-3 text-sm text-fd-muted-foreground" data-untranslated-notice>
         {untranslatedNotice(language)}
       </p>
     )}
     <div class="contents" lang={translated ? undefined : htmlLang(defaultLanguage)}>
-      <h1 class="font-semibold text-3xl">{page.data.title}</h1>
+      {slugs.length === 0 && (
+        <img
+          class="home-print"
+          src="/brand/beelzebub.png"
+          srcset="/brand/beelzebub.png 1x, /brand/beelzebub@2x.png 2x"
+          width="1000"
+          height="400"
+          alt=""
+        />
+      )}
+      <h1 class="text-4xl">{page.data.title}</h1>
       <p class="text-lg text-fd-muted-foreground mb-8">{page.data.description}</p>
       <div class="prose flex-1"><Content components={{ ...createMdxComponents(language), RuntimeArchitecture, BinaryTcpFlow, BeyondRuntime, ExampleCode }} /></div>
     </div>
