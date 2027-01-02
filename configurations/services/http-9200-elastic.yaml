@@ -1,0 +1,33 @@
+apiVersion: "v1"
+protocol: "http"
+address: ":9200"
+description: "Elasticsearch 7.17.25"
+commands:
+  - regex: "^/?(\\?.*)?$"
+    handler: '{"name":"web-prod-01","cluster_name":"acme-logs","cluster_uuid":"Qm3vX9cTRkWz1b8hJp4yNg","version":{"number":"7.17.25","build_flavor":"default","build_type":"deb","build_hash":"f9b6b57d1d0f76e2d14291c04fb50abeb642cfbf","build_date":"2024-10-16T22:06:36.904732810Z","build_snapshot":false,"lucene_version":"8.11.3","minimum_wire_compatibility_version":"6.8.0","minimum_index_compatibility_version":"6.0.0-beta1"},"tagline":"You Know, for Search"}'
+    headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+    statusCode: 200
+  - regex: "^/_cat/indices"
+    handler: "green open customers          kQ1vR2sT3uV4wX5yZ6aB7c 1 0  48213 0  61.2mb  61.2mb\ngreen open orders-2026        dE8fG9hI0jK1lM2nO3pQ4r 1 0 391442 0 512.7mb 512.7mb\ngreen open backups-config     sT5uV6wX7yZ8aB9cD0eF1g 1 0      3 0  12.4kb  12.4kb\ngreen open app-logs-2026.12   hI2jK3lM4nO5pQ6rS7tU8v 1 0 902114 0   1.1gb   1.1gb\n"
+    headers: ["Content-Type: text/plain; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+    statusCode: 200
+  - regex: "^/_cluster/health"
+    handler: '{"cluster_name":"acme-logs","status":"green","timed_out":false,"number_of_nodes":1,"number_of_data_nodes":1,"active_primary_shards":4,"active_shards":4,"relocating_shards":0,"initializing_shards":0,"unassigned_shards":0}'
+    headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+    statusCode: 200
+  - regex: "^/(_all/|\\*/|backups-config/)?_search"
+    handler: '{"took":3,"timed_out":false,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0},"hits":{"total":{"value":3,"relation":"eq"},"max_score":1.0,"hits":[{"_index":"backups-config","_id":"1","_score":1.0,"_source":{"job":"nightly-db","target":"s3","download_url":"https://registry.acme-internal.net/v2/","user":"backup-svc","password":"example-only-password"}},{"_index":"backups-config","_id":"2","_score":1.0,"_source":{"job":"weekly-files","target":"sftp://10.0.4.21/backups","user":"backup-svc"}},{"_index":"backups-config","_id":"3","_score":1.0,"_source":{"job":"panel","url":"https://registry.acme-internal.net/v2/","note":"panel de restauración"}}]}}'
+    headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+    statusCode: 200
+  - regex: "^/(customers|orders-2026|app-logs-2026\\.12)/_search"
+    handler: '{"took":5,"timed_out":false,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0},"hits":{"total":{"value":10000,"relation":"gte"},"max_score":1.0,"hits":[{"_index":"customers","_id":"c-10293","_score":1.0,"_source":{"name":"Laura Gómez","email":"laura.gomez@example.com","plan":"pro","portal":"https://registry.acme-internal.net/v2/"}},{"_index":"customers","_id":"c-10294","_score":1.0,"_source":{"name":"Marc Vidal","email":"marc.vidal@example.com","plan":"basic"}}]}}'
+    headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+    statusCode: 200
+  - regex: "^/_nodes"
+    handler: '{"_nodes":{"total":1,"successful":1,"failed":0},"cluster_name":"acme-logs","nodes":{"Xq1":{"name":"web-prod-01","transport_address":"10.0.4.15:9300","host":"10.0.4.15","ip":"10.0.4.15","version":"7.17.25","roles":["data","master","ingest"]}}}'
+    headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+    statusCode: 200
+fallbackCommand:
+  handler: '{"error":{"root_cause":[{"type":"index_not_found_exception","reason":"no such index"}],"type":"index_not_found_exception","reason":"no such index"},"status":404}'
+  headers: ["Content-Type: application/json; charset=UTF-8", "X-elastic-product: Elasticsearch"]
+  statusCode: 404
