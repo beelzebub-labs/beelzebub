@@ -5,4 +5,6 @@ description: Decoy-Tools bereitstellen, die Prompt-Injection-Versuche gegen KI-A
 
 Dienstdateien für MCP erfordern `tools` und verwenden keine `commands`. Jedes Tool hat einen Namen, eine Beschreibung, Parameter, optionale Annotationen und einen JSON-Handler. Der Streamable-HTTP-Endpunkt ist `/mcp` auf der konfigurierten Adresse.
 
+Inaktive MCP-Sitzungen werden nach 10 Minuten freigegeben, sodass Clients, die nie `DELETE` senden, wie die meisten Scanner, den Speicher nicht unbegrenzt wachsen lassen können.
+
 Halten Sie das Decoy-Tool außerhalb jeder Ausführungsgrenze echter Tools. Zeichnen Sie Aufrufe als Sicherheits-Events auf, alarmieren Sie bei unerwarteter Nutzung und testen Sie mit einem isolierten Agenten. Siehe das [Rezept für MCP-Tripwires](../../recipes/mcp-tripwire).

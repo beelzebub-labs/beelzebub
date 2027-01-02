@@ -8,6 +8,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -270,4 +272,50 @@ func TestMCP_StopAll_listenerClosedTwice(t *testing.T) {
 	s := &MCPStrategy{servers: map[string]*mcpService{"a": {stream: stream, http: rawSrv}}}
 	require.NoError(t, s.StopAll(context.Background()))
 	<-served
+}
+
+// sessionSweepers counts running mcp-go idle-session sweeper goroutines.
+func sessionSweepers() int {
+	buf := make([]byte, 1<<20)
+	n := runtime.Stack(buf, true)
+	count := 0
+	for _, g := range strings.Split(string(buf[:n]), "\n\n") {
+		if strings.Contains(g, "startSessionSweeper.func") && !strings.Contains(g, "created by testing") {
+			count++
+		}
+	}
+	return count
+}
+
+func TestMCP_SessionSweeperStopsWithService(t *testing.T) {
+	s, _ := newStopTestStrategy(t)
+	base := sessionSweepers()
+	for i := 0; i < 5; i++ {
+		cfg := stopTestConfig("127.0.0.1:0", "x")
+		require.NoError(t, s.Init(cfg, nil))
+		require.NoError(t, s.Stop(cfg))
+	}
+	assert.Eventually(t, func() bool { return sessionSweepers() == base }, 2*time.Second, 10*time.Millisecond)
+}
+
+func TestMCP_FailedInitStartsNoSessionSweeper(t *testing.T) {
+	orig := listenTCP
+	t.Cleanup(func() { listenTCP = orig })
+	listenTCP = func(string, string) (net.Listener, error) { return nil, errors.New("address in use") }
+	s, _ := newStopTestStrategy(t)
+	base := sessionSweepers()
+	require.Error(t, s.Init(stopTestConfig("127.0.0.1:0", "x"), nil))
+	time.Sleep(50 * time.Millisecond)
+	assert.Equal(t, base, sessionSweepers())
+}
+
+// Without an idle TTL mcp-go never releases sessions that are not DELETEd,
+// so a running service must have its sweeper.
+func TestMCP_InitStartsSessionSweeper(t *testing.T) {
+	s, _ := newStopTestStrategy(t)
+	base := sessionSweepers()
+	cfg := stopTestConfig("127.0.0.1:0", "x")
+	require.NoError(t, s.Init(cfg, nil))
+	assert.Eventually(t, func() bool { return sessionSweepers() == base+1 }, 2*time.Second, 10*time.Millisecond)
+	require.NoError(t, s.Stop(cfg))
 }
