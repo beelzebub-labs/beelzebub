@@ -1,67 +1,159 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/neutral.css';
 @import 'fumadocs-ui/css/preset.css';
+@import './fonts.css';
 
-.beelzebub-brand-mark {
-  filter: brightness(0);
-}
+/* The Beelzebub Labs design system on the documentation theme: ink, paper and one
+   violet, Archivo and IBM Plex Mono, no rounded corners, shadows or gradients. */
 
-.dark .beelzebub-brand-mark {
-  filter: none;
+@theme static {
+  --font-sans: Archivo, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
+
+  --shadow-2xs: none;
+  --shadow-xs: none;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-xl: none;
+  --shadow-2xl: none;
 }
 
 :root {
-  --color-fd-background: #fcfaff;
-  --color-fd-foreground: #21172e;
-  --color-fd-muted: #f4effb;
-  --color-fd-muted-foreground: #71667f;
-  --color-fd-card: #ffffff;
-  --color-fd-card-foreground: #21172e;
-  --color-fd-border: rgba(100, 57, 145, 0.18);
-  --color-fd-secondary: #f1eafb;
-  --color-fd-secondary-foreground: #38244f;
-  --color-fd-accent: #eee6fb;
-  --color-fd-accent-foreground: #35204d;
-  --color-fd-primary: #6930c3;
-  --color-fd-primary-foreground: #ffffff;
-  --color-fd-ring: #7c3aed;
+  --ink: #000000;
+  --paper: #f5f5f5;
+  --violet: #b29cff;
+  --violet-deep: #5b21d9; /* the same violet for text and thin lines on paper */
+
+  --color-fd-background: var(--paper);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: #ebebe9;
+  --color-fd-muted-foreground: #5a5a60;
+  --color-fd-popover: var(--paper);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--paper);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: rgba(0, 0, 0, 0.18);
+  --color-fd-secondary: #ebebe9;
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: #e2e2df;
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-primary: var(--violet-deep);
+  --color-fd-primary-foreground: var(--paper);
+  --color-fd-ring: var(--violet-deep);
+
+  /* One color only, so the kinds of callout differ by icon and title. */
+  --color-fd-info: var(--color-fd-foreground);
+  --color-fd-warning: var(--color-fd-foreground);
+  --color-fd-error: var(--color-fd-foreground);
+  --color-fd-success: var(--color-fd-foreground);
+  --color-fd-idea: var(--color-fd-foreground);
 }
 
-.dark {
-  --color-fd-primary: #b99cff;
-  --color-fd-primary-foreground: #190b2d;
-  --color-fd-ring: #c4b0ff;
-  --color-fd-background: #07020f;
-  --color-fd-foreground: #f8f6ff;
-  --color-fd-muted: #110b1f;
-  --color-fd-muted-foreground: #aaa0b8;
-  --color-fd-card: #0b0813;
-  --color-fd-card-foreground: #f8f6ff;
-  --color-fd-border: rgba(167, 139, 250, 0.18);
-  --color-fd-secondary: #110b1f;
-  --color-fd-secondary-foreground: #eee7ff;
-  --color-fd-accent: #1c1030;
-  --color-fd-accent-foreground: #f8f6ff;
-}
-
-:root:not(.dark) body {
-  background:
-    radial-gradient(circle at 50% -12%, rgba(124, 58, 237, 0.1), transparent 32rem),
-    radial-gradient(circle at 92% 72%, rgba(168, 85, 247, 0.07), transparent 28rem),
-    linear-gradient(180deg, #fcfaff, #ffffff 48%, #faf7ff);
-}
-
-.dark body {
-  background:
-    radial-gradient(circle at 50% -10%, rgba(91, 36, 242, 0.22), transparent 34rem),
-    radial-gradient(circle at 85% 70%, rgba(124, 60, 255, 0.12), transparent 30rem),
-    linear-gradient(180deg, #07020f, #050308 52%, #090317);
+.dark,
+.dark #nd-sidebar {
+  --color-fd-background: var(--ink);
+  --color-fd-foreground: var(--paper);
+  --color-fd-muted: #141416;
+  --color-fd-muted-foreground: #a6a6aa;
+  --color-fd-popover: var(--ink);
+  --color-fd-popover-foreground: var(--paper);
+  --color-fd-card: var(--ink);
+  --color-fd-card-foreground: var(--paper);
+  --color-fd-border: rgba(245, 245, 245, 0.2);
+  --color-fd-secondary: #141416;
+  --color-fd-secondary-foreground: var(--paper);
+  --color-fd-accent: #232327;
+  --color-fd-accent-foreground: var(--paper);
+  --color-fd-primary: var(--violet);
+  --color-fd-primary-foreground: var(--ink);
+  --color-fd-ring: var(--violet);
 }
 
 html {
   scroll-behavior: smooth;
 }
 
+::selection {
+  background: var(--violet);
+  color: var(--ink);
+}
+
+:is(h1, h2, h3, h4) {
+  font-stretch: 112%;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
 code {
   font-variant-ligatures: none;
+}
+
+:is(code, kbd) {
+  border-radius: 0;
+}
+
+/* Small labels: uppercase mono, as in the kit. Uppercase has no effect on the
+   scripts without case, and the tracking would only loosen them. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+:is(:lang(zh), :lang(ja), :lang(ko)) .label {
+  letter-spacing: 0.04em;
+}
+
+/* A button with corners stepped in pixels, like the website's. */
+.pixel-button {
+  --px: 2px;
+  display: inline-block;
+  background: var(--color-fd-foreground);
+  color: var(--color-fd-background);
+  padding: 0.7rem 1.1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+  clip-path: polygon(
+    0 calc(var(--px) * 2), var(--px) calc(var(--px) * 2), var(--px) var(--px), calc(var(--px) * 2) var(--px), calc(var(--px) * 2) 0,
+    calc(100% - var(--px) * 2) 0, calc(100% - var(--px) * 2) var(--px), calc(100% - var(--px)) var(--px), calc(100% - var(--px)) calc(var(--px) * 2), 100% calc(var(--px) * 2),
+    100% calc(100% - var(--px) * 2), calc(100% - var(--px)) calc(100% - var(--px) * 2), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px) * 2) calc(100% - var(--px)), calc(100% - var(--px) * 2) 100%,
+    calc(var(--px) * 2) 100%, calc(var(--px) * 2) calc(100% - var(--px)), var(--px) calc(100% - var(--px)), var(--px) calc(100% - var(--px) * 2), 0 calc(100% - var(--px) * 2)
+  );
+}
+
+.pixel-button:hover {
+  background: var(--color-fd-primary);
+  color: var(--color-fd-primary-foreground);
+}
+
+.pixel-button:focus-visible {
+  /* The stepped outline would clip a ring outside the button. */
+  outline: 2px solid var(--color-fd-background);
+  outline-offset: -5px;
+}
+
+/* The print of the home page, shown dot by dot: scaling it would blur the dots.
+   The box crops it around the two figures. */
+.home-print {
+  display: block;
+  width: 100%;
+  height: 280px;
+  margin-bottom: 2.5rem;
+  object-fit: none;
+  object-position: 70% 8%;
 }

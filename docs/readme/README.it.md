@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — framework di deception open source](../public/readme/cover.svg)
+![Beelzebub — framework di deception open source](../public/readme/cover.png)
 
 # Beelzebub
 
@@ -12,7 +12,7 @@ Distribuisci decoy realistici. Osserva il comportamento degli attaccanti. Trasfo
 
 [![CI](https://github.com/beelzebub-labs/beelzebub/actions/workflows/main.yml/badge.svg)](https://github.com/beelzebub-labs/beelzebub/actions/workflows/main.yml)
 [![Coverage](https://codecov.io/gh/beelzebub-labs/beelzebub/graph/badge.svg?token=8XTK7D4WHE)](https://codecov.io/gh/beelzebub-labs/beelzebub)
-[![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-000000.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/beelzebub-labs/beelzebub/v3.svg)](https://pkg.go.dev/github.com/beelzebub-labs/beelzebub/v3)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
 
@@ -32,7 +32,7 @@ Guarda un decoy basato su LLM rispondere all'input di un attaccante. La demo mos
 
 ## Come funziona
 
-[![Le interazioni raggiungono i servizi decoy, ricevono risposte dal runtime di Beelzebub e producono eventi di sicurezza. La configurazione YAML alimenta il runtime dopo la validazione; i plugin Go vengono compilati nel runtime per estendere servizi e risposte. Gli eventi finiscono nei log, con reporting opzionale verso RabbitMQ o Platform, mentre Prometheus espone le metriche separatamente.](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
+[![Le interazioni raggiungono i servizi decoy, ricevono risposte dal runtime di Beelzebub e producono eventi di sicurezza. La configurazione YAML alimenta il runtime dopo la validazione; i plugin Go vengono compilati nel runtime per estendere servizi e risposte. Gli eventi finiscono nei log, con reporting opzionale verso RabbitMQ o Platform, mentre Prometheus espone le metriche separatamente.](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
 
 Definisci servizi e regole in YAML, valida la configurazione e avvia il runtime. I plugin Go attendibili vengono compilati nel runtime per estendere servizi e risposte. Ogni servizio gestisce le interazioni in ingresso ed emette evidenze attraverso l'output degli eventi configurato. Le risposte LLM richiedono un provider configurato; gli handler statici possono funzionare senza.
 

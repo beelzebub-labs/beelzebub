@@ -1,6 +1,6 @@
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-![Beelzebub — オープンソースのデセプションフレームワーク](../public/readme/cover.svg)
+![Beelzebub — オープンソースのデセプションフレームワーク](../public/readme/cover.png)
 
 # Beelzebub
 
@@ -12,7 +12,7 @@
 
 [![CI](https://github.com/beelzebub-labs/beelzebub/actions/workflows/main.yml/badge.svg)](https://github.com/beelzebub-labs/beelzebub/actions/workflows/main.yml)
 [![Coverage](https://codecov.io/gh/beelzebub-labs/beelzebub/graph/badge.svg?token=8XTK7D4WHE)](https://codecov.io/gh/beelzebub-labs/beelzebub)
-[![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-6930c3.svg)](../../LICENSE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPL_v3-000000.svg)](../../LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/beelzebub-labs/beelzebub/v3.svg)](https://pkg.go.dev/github.com/beelzebub-labs/beelzebub/v3)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
 
@@ -32,7 +32,7 @@ LLM を利用したデコイが攻撃者の入力に応答する様子をご覧�
 
 ## 仕組み
 
-[![インタラクションはデコイサービスに到達し、Beelzebub ランタイムから応答を受け取り、セキュリティイベントを生成します。YAML 設定は検証を経てランタイムに読み込まれ、Go プラグインはランタイムにコンパイルされてサービスと応答を拡張します。イベントはログに出力され、オプションで RabbitMQ または Platform へレポートされます。Prometheus はメトリクスを別途公開します。](../public/readme/how-it-works.svg)](../public/readme/how-it-works.svg)
+[![インタラクションはデコイサービスに到達し、Beelzebub ランタイムから応答を受け取り、セキュリティイベントを生成します。YAML 設定は検証を経てランタイムに読み込まれ、Go プラグインはランタイムにコンパイルされてサービスと応答を拡張します。イベントはログに出力され、オプションで RabbitMQ または Platform へレポートされます。Prometheus はメトリクスを別途公開します。](../public/readme/how-it-works.png)](../public/readme/how-it-works.png)
 
 サービスとルールを YAML で定義し、設定を検証してからランタイムを起動します。信頼できる Go プラグインはランタイムにコンパイルされ、サービスと応答を拡張します。各サービスは受信したインタラクションを処理し、設定されたイベント出力を通じて証跡を送出します。LLM による応答にはプロバイダーの設定が必要ですが、静的ハンドラーはプロバイダーなしで動作します。
 
